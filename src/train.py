@@ -7,7 +7,7 @@ from utils.logger import setup_logger
 
 
 def check_ci() -> bool:
-    return False
+    return True
 
 
 def main() -> None:

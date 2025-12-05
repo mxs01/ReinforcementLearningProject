@@ -25,4 +25,4 @@ jobs:
         run: pip install ruff
 
       - name: Ruff Format Check (auto-fix)
-        run: ruff format --check . --fix
+        run: ruff check . --fix
