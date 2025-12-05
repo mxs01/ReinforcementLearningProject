@@ -24,5 +24,8 @@ jobs:
       - name: Install Ruff
         run: pip install ruff
 
-      - name: Ruff Format Check (auto-fix)
-        run: ruff check . --fix
+      - name: Ruff Lint (no auto-fix)
+        run: ruff check .
+
+      - name: Ruff Format Check (no auto-fix)
+        run: ruff format --check .
