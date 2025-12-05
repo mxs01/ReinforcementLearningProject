@@ -6,10 +6,6 @@ from utils.custom_parser import TrainingCLIParser
 from utils.logger import setup_logger
 
 
-def check_ci() -> bool:
-    return True
-
-
 def main() -> None:
     config = TrainingCLIParser().parse_to_dataclass()
 
