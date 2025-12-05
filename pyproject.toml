@@ -9,9 +9,9 @@ description = "Different RL Implementations for an OpenAI Gym Hockey environment
 requires-python = ">=3.13.5"
 version = "0.1.0"
 authors = [
-    {name = "Dominique Mayer}
+    {name = "Dominique Mayer"},
     {name = "Maximilian Schnitt"},
-    {name = "Selina Mail}
+    {name = "Selina Mail"}
 ]
 
 readme = {file = "README.md", content-type = "text/markdown"}
@@ -20,7 +20,7 @@ dependencies = [
     
 ]
 
-[dependecy-groups]
+[project.optional-dependencies]
 dev = [
     "pytest == 8.2.0",
     "ruff == 0.4.4",
@@ -50,13 +50,14 @@ select = [
     "I",   # isort
     "ANN", # flake8 type annotations
     "RUF", # ruff-specific rules
-    "D" # Docstring Styleguide
 ]
 fixable = ["ALL"]
 
 ignore = [
     "ANN101", # Missing type annotation for self in method
-    "ANN102", # Missing type annotation for cls in classmethod
+    "ANN102", # Missing type annotation for cls in classmethod,
+    "ANN204", # Return types __init__
+    "E501",   # Line too long
 ]
 
 [tool.ruff.lint.pydocstyle]

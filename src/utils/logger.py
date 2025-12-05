@@ -1,11 +1,12 @@
-"""
-    @fileoverview: Logger Utility Methods
+"""@fileoverview: Logger Utility Methods
 """
 
-import os
 import logging
+import os
 from datetime import datetime
-from .constants import LOGGING_FORMAT, LOGGING_DATEFMT, LOG_DIR
+
+from .constants import LOG_DIR, LOGGING_DATEFMT, LOGGING_FORMAT
+
 
 def setup_logger(log_level:str, enable_file_logging:bool=False, train:bool=True)->None:
     """Utility Method to setup and configure a logger instance
