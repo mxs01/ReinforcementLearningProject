@@ -1,16 +1,13 @@
-name: Ruff
+name: Code Quality
 
 on:
-  push:
-    paths:
-      - "**/*.py"
   pull_request:
     paths:
       - "**/*.py"
 
 jobs:
   lint:
-    name: Ruff Lint
+    name: Lint (Ruff)
     runs-on: ubuntu-latest
 
     steps:
@@ -19,10 +16,35 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v4
         with:
-          python-version: "3.11"
+          python-version: "3.13"
+          cache: "pip"  # aktiviert pip caching!
 
-      - name: Install Ruff
+      - name: Install dependencies (Ruff only)
         run: pip install ruff
 
-      - name: Ruff Format Check (auto-fix)
-        run: ruff check . --fix
+      - name: Ruff Lint
+        run: ruff check .
+
+      # Falls du format enforcement willst:
+      # run: ruff format --check .
+
+  test:
+    name: Test (pytest)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.13"
+          cache: "pip"  # aktiviert pip caching!
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install pytest
+
+      - name: Run tests
+        run: pytest --maxfail=1 --disable-warnings -q
