@@ -2,7 +2,6 @@ repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.4.4
     hooks:
-      - id: ruff 
-        args: ["--fix"]   # auto-fix before committing
-      - id: ruff-format   # ensure formatting
-
+      - id: ruff
+        args: ["--fix"]
+      - id: ruff-format

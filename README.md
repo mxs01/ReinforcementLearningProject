@@ -41,3 +41,11 @@ We only allow commits with linted and formatted code. Therefore we rely on git p
 We are also using Github Actions to fully ensure that branches can only be merged into main if the workflow succesfully exited. Otherwise the merge is blocked.
 
 
+### Tests
+We are using pytest to do basic unit and integration tests for the individual components. We have decided to apply a basic TDD in order to assure the correctness of the code, before we start a time intensive training on the cluster.
+
+If you add code to one of the following subtypes:
+- replay_buffer
+
+Add a test suite, which ensures the correctness of the new implementation. The file has to be named after the pattern `test_<filename>.py` and each function in this file needs the prefix `test_`.
+
