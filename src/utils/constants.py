@@ -17,8 +17,8 @@ if not os.path.exists(LOG_DIR):
 
 AVAILABLE_LOG_LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
-LOGGING_FORMAT = '%(asctime)s | %(funcName)s:%(lineno)d | %(levelname)s | %(message)s'
-LOGGING_DATEFMT = '%Y-%m-%d %H:%M:%S'
+LOGGING_FORMAT = "%(asctime)s | %(funcName)s:%(lineno)d | %(levelname)s | %(message)s"
+LOGGING_DATEFMT = "%Y-%m-%d %H:%M:%S"
 
 
 ##########################################################################################
