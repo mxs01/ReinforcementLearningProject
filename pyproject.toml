@@ -17,15 +17,15 @@ authors = [
 readme = {file = "README.md", content-type = "text/markdown"}
 
 dependencies = [
-    "numpy== 2.3.5"
-    "torch==2.9.1"
+    "numpy==2.3.5",
+    "torch==2.9.1",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest == 8.2.0",
-    "ruff == 0.4.4",
-    "pre-commit==4.5.0"
+    "pytest==8.2.0",
+    "ruff==0.4.4",
+    "pre-commit==4.5.0",
 ]
 
 [tool.setuptools]

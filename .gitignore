@@ -211,3 +211,7 @@ __marimo__/
 */**/dist/
 */**/__pycache__/
 */**/*.pyc
+
+
+# Weights & Biases
+wandb/

@@ -1,15 +1,22 @@
 """@fileoverview: This module contains the training logic and the arguments parser for the training script."""
 
 import logging
-
+import wandb
 from utils.custom_parser import TrainingCLIParser
 from utils.logger import setup_logger
+from replay_buffer.abstract import AbstractReplayBuffer
+import torch.nn as nn
+
+
+def train(replay_buffer: AbstractReplayBuffer, agent: nn.Module) -> None:
+    pass
 
 
 def main() -> None:
     config = TrainingCLIParser().parse_to_dataclass()
-
     setup_logger(config.log_level, config.file_logging)
+    # store CLI config as run config without creating a metric
+    wandb.config.update(vars(config))
 
     for key, value in vars(config).items():
         logging.info(f"{key:<15}: {value!s:>10}")
@@ -29,4 +36,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    with wandb.init(project="HockeyRLAgent", entity="reinforcement_learningws25"):
+        main()
