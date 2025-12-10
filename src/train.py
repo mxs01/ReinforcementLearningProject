@@ -11,8 +11,10 @@ import tempfile
 import os
 from utils.constants import ARTIFACT_NAME
 
+
 def train(replay_buffer: AbstractReplayBuffer, agent: nn.Module) -> None:
     pass
+
 
 def log_model_as_artifact(agent: nn.Module, artifact_name: str) -> None:
     """Log the trained model as an artifact in W&B
@@ -21,17 +23,21 @@ def log_model_as_artifact(agent: nn.Module, artifact_name: str) -> None:
         agent (nn.Module): RL Model
         artifact_name (str): Name of the model artifact
     """
-    with tempfile.TemporaryDirectory() as tmpdir:
-        model_name = f"{artifact_name}.pth"
-        out_file = os.path.join(tmpdir, model_name)
-        torch.save(agent.state_dict(), out_file)
-        artifact = wandb.Artifact(
-            name=artifact_name,
-            type="model",
-            description="Trained RL Agent Model",
-        )
-        artifact.add_file(out_file, name=model_name)
-        wandb.log_artifact(artifact)
+    try:
+        logging.info("Logging the trained model as a W&B artifact...")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            model_name = f"{artifact_name}.pth"
+            out_file = os.path.join(tmpdir, model_name)
+            torch.save(agent.state_dict(), out_file)
+            artifact = wandb.Artifact(
+                name=artifact_name,
+                type="model",
+                description="Trained RL Agent Model",
+            )
+            artifact.add_file(out_file, name=model_name)
+            wandb.log_artifact(artifact)
+    except Exception as e:
+        logging.error(f"Failed to log the model artifact: {e}")
 
 
 def main() -> None:
@@ -54,8 +60,7 @@ def main() -> None:
     # Start the training loop with the provided configurations
     agent = train(replay_buffer, agent)
     log_model_as_artifact(agent, artifact_name=ARTIFACT_NAME)
-    
-    
+
     # Return the loss metrics or any other relevant information
     return 0
 
