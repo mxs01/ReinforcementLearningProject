@@ -1,5 +1,8 @@
 import os
 
+
+ARTIFACT_NAME = "agent"
+
 ################################ Model Specific Constants ################################
 AVAILABLE_AGENTS = ["SAC"]
 

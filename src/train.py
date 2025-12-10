@@ -6,10 +6,32 @@ from utils.custom_parser import TrainingCLIParser
 from utils.logger import setup_logger
 from replay_buffer.abstract import AbstractReplayBuffer
 import torch.nn as nn
-
+import torch
+import tempfile
+import os
+from utils.constants import ARTIFACT_NAME
 
 def train(replay_buffer: AbstractReplayBuffer, agent: nn.Module) -> None:
     pass
+
+def log_model_as_artifact(agent: nn.Module, artifact_name: str) -> None:
+    """Log the trained model as an artifact in W&B
+
+    Args:
+        agent (nn.Module): RL Model
+        artifact_name (str): Name of the model artifact
+    """
+    with tempfile.TemporaryDirectory() as tmpdir:
+        model_name = f"{artifact_name}.pth"
+        out_file = os.path.join(tmpdir, model_name)
+        torch.save(agent.state_dict(), out_file)
+        artifact = wandb.Artifact(
+            name=artifact_name,
+            type="model",
+            description="Trained RL Agent Model",
+        )
+        artifact.add_file(out_file, name=model_name)
+        wandb.log_artifact(artifact)
 
 
 def main() -> None:
@@ -30,7 +52,10 @@ def main() -> None:
     # Setup optuna if config.optimize is True
 
     # Start the training loop with the provided configurations
-
+    agent = train(replay_buffer, agent)
+    log_model_as_artifact(agent, artifact_name=ARTIFACT_NAME)
+    
+    
     # Return the loss metrics or any other relevant information
     return 0
 
