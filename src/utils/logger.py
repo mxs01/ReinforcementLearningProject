@@ -1,5 +1,4 @@
 """
-@author: Maximilian Schnitt
 @fileoverview: Logger Utility Methods
 """
 
