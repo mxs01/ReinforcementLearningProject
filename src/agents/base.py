@@ -3,14 +3,18 @@
 Abstract class with clear interface to ensure easy swaps in the training logic.
 """
 
+import logging
+import os
+import tempfile
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-import logging
-import tempfile
-import os
+
 import numpy as np
 import torch
+
 import wandb
+
+from ..replay_buffer.base import AbstractReplayBuffer
 
 
 class AbstractAgent(ABC):
@@ -66,7 +70,7 @@ class AbstractAgent(ABC):
             logging.error(f"Failed to save checkpoint for step {step}: {e}")
 
     @abstractmethod
-    def select_action(self, state: np.ndarray):
+    def select_action(self, state: np.ndarray) -> np.ndarray:
         """Select an action based on the current state.
 
         Args:
@@ -78,7 +82,7 @@ class AbstractAgent(ABC):
         pass
 
     @abstractmethod
-    def train(self, replay_buffer):
+    def train(self, replay_buffer: AbstractReplayBuffer) -> None:
         """Train the agent using experiences from the replay buffer.
 
         Args:

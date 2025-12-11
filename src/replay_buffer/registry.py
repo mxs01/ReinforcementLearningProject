@@ -3,10 +3,11 @@
 """
 import importlib
 import pkgutil
-from typing import Any
-from replay_buffer import __path__ as replay_buffer_path
-from replay_buffer import AbstractReplayBuffer
+
 from utils.custom_parser import ReplayBufferConfig
+
+from replay_buffer import AbstractReplayBuffer
+from replay_buffer import __path__ as replay_buffer_path
 
 SKIPPED_MODULES = ["registry", "abstract_replay_buffer"]
 REPLAY_BUFFER_REGISTRY: dict[str, object] = {}

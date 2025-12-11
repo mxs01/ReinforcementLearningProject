@@ -1,6 +1,5 @@
 import os
 
-
 GYM_ENV = "Hockey-One-v0"
 
 ARTIFACT_NAME = "agent"

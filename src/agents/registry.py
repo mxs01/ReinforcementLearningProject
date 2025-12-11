@@ -1,11 +1,13 @@
 """
 	@fileoverview: Factory Module for Dynamic RL Agent Initialization
 """
-import torch.nn as nn
-from agents import __path__ as agents_path
-from utils.custom_parser import AgentConfig
 import importlib
 import pkgutil
+
+import torch.nn as nn
+from utils.custom_parser import AgentConfig
+
+from agents import __path__ as agents_path
 
 # Registry to hold all available RL Agents
 AGENT_REGISTRY: dict[str, nn.Module] = {

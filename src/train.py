@@ -1,20 +1,17 @@
 """@fileoverview: This module contains the training logic and the arguments parser for the training script."""
 
 import logging
-import wandb
+
+import torch
+from agents import AbstractAgent, init_agent
+from hockey.hockey_env import gym
+from replay_buffer import init_replay_buffer
+from replay_buffer.base import AbstractReplayBuffer
+from utils.constants import GYM_ENV
 from utils.custom_parser import TrainingCLIParser, TrainingConfig
 from utils.logger import setup_logger
-from replay_buffer.base import AbstractReplayBuffer
-from agents import AbstractAgent
-import torch.nn as nn
-import torch
-import tempfile
-import os
-from utils.constants import ARTIFACT_NAME
-from agents import init_agent
-from replay_buffer import init_replay_buffer
-from utils.constants import GYM_ENV
-from hockey.hockey_env import gym
+
+import wandb
 
 
 def train(replay_buffer: AbstractReplayBuffer, policy_net: AbstractAgent, target_net: AbstractAgent, optimizer: torch.optim.Optimizer, config: TrainingConfig) -> None:
@@ -28,6 +25,7 @@ def train(replay_buffer: AbstractReplayBuffer, policy_net: AbstractAgent, target
 
     for step in range(config.timesteps):
 
+        action = policy_net.select_action(state=state)
         for _ in range(env.action_repeats):
             next_state, reward, terminated, truncated, info = env.step(
                 action=action)
@@ -35,7 +33,6 @@ def train(replay_buffer: AbstractReplayBuffer, policy_net: AbstractAgent, target
             if done:
                 break
 
-        action = policy_net.select_action(state=state)
         # collect experience and store in replay buffer
         next_state, reward, terminated, truncated, info = env.step(
             action=action)
@@ -75,7 +72,7 @@ def main() -> None:
     # load the action space
 
     # initialize the agent based on the config.agent_mode
-    logging.info(f"Initializing agents")
+    logging.info("Initializing agents")
     policy_net = init_agent(config=config.agent,
                             state_dim=(...), action_dim=(...))
     target_net = init_agent(config=config.agent,
@@ -84,25 +81,28 @@ def main() -> None:
     policy_net.set_model_to_train()
     target_net.set_model_to_eval()
 
-    logging.info(f"Initialized agents.")
+    logging.info("Initialized agents.")
     # initialize the replay buffer based on config.replay_buffer
 
-    logging.info(f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
+    logging.info(
+        f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
     replay_buffer = init_replay_buffer(config.replay_buffer)
     logging.info(f"Replay buffer initialized: {replay_buffer}")
 
     # Initialize the optimizer
     logging.info("Setting up the optimizer...")
-    optimizer = torch.optim.AdamW(agent.parameters(), lr=config.learning_rate)
+    optimizer = torch.optim.AdamW(
+        policy_net.parameters(),
+        lr=config.learning_rate)
     logging.info(f"Optimizer set up: {optimizer}")
     # Setup optuna if config.optimize is True
 
     # Start the training loop with the provided configurations
-    trained_agent = train(replay_buffer=replay_buffer,
-                          policy_net=policy_net,
-                          target_net=target_net,
-                          optimizer=optimizer,
-                          config=config)
+    train(replay_buffer=replay_buffer,
+          policy_net=policy_net,
+          target_net=target_net,
+          optimizer=optimizer,
+          config=config)
 
 
 if __name__ == "__main__":
