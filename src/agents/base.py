@@ -1,37 +1,59 @@
 """
-        @fileoverview Abstract class with clear interface to ensure easy swaps in the training logic.
+@fileoverview
+Abstract class with clear interface to ensure easy swaps in the training logic.
 """
+
 from abc import ABC, abstractmethod
-import numpy as np
+from dataclasses import dataclass
 import logging
 import tempfile
-import wandb
 import os
+import numpy as np
 import torch
+import wandb
 
 
 class AbstractAgent(ABC):
 
+    def __init__(self, model: torch.nn.Module, config: dataclass) -> None:
+        super().__init__()
+        self.model = model
+        self.config = config
+
+    def set_model_to_eval(self) -> None:
+        """Set model settings to evaluation mode."""
+        logging.info("Setting model to evaluation mode.")
+        self.model.eval()
+        logging.info("Model set to evaluation mode.")
+
+    def set_model_to_train(self) -> None:
+        """Set model settings to training mode."""
+        logging.info("Setting model to training mode.")
+        self.model.train()
+        logging.info("Model set to training mode.")
+
     def save_checkpoint(self, artifact_name: str, step: int, optimizer: torch.optim.Optimizer) -> None:
-        """Log the trained model as an artifact in W&B
+        """Save model and optimizer states as a W&B artifact.
 
         Args:
-                agent (nn.Module): RL Model
-                artifact_name (str): Name of the model artifact
+            artifact_name (str): Name of the model artifact.
+            step (int): Training step number to associate with checkpoint.
+            optimizer (torch.optim.Optimizer): Optimizer instance.
         """
         try:
-            logging.info(f"Save the checkpoint at step {step}...")
+            logging.info(f"Saving checkpoint at step {step}...")
             with tempfile.TemporaryDirectory() as tmpdir:
                 model_name = f"{artifact_name}.pth"
                 out_file = os.path.join(tmpdir, model_name)
 
                 checkpoint = {
-                    'step': step,
-                    'model_state_dict': self.state_dict(),
-                    'optimizer_state_dict': optimizer.state_dict(),
+                    "step": step,
+                    "model_state_dict": self.model.state_dict(),
+                    "optimizer_state_dict": optimizer.state_dict(),
                 }
 
                 torch.save(checkpoint, out_file)
+
                 artifact = wandb.Artifact(
                     name=artifact_name,
                     type="model",
@@ -39,6 +61,7 @@ class AbstractAgent(ABC):
                 )
                 artifact.add_file(out_file, name=model_name)
                 wandb.log_artifact(artifact)
+
         except Exception as e:
             logging.error(f"Failed to save checkpoint for step {step}: {e}")
 
@@ -47,10 +70,10 @@ class AbstractAgent(ABC):
         """Select an action based on the current state.
 
         Args:
-            state (np.ndarray): The current state of the environment.
+            state (np.ndarray): Current environment state.
 
         Returns:
-            np.ndarray: The action to be taken.
+            np.ndarray: Action chosen by the agent.
         """
         pass
 
@@ -59,6 +82,6 @@ class AbstractAgent(ABC):
         """Train the agent using experiences from the replay buffer.
 
         Args:
-            replay_buffer (AbstractReplayBuffer): The replay buffer containing experiences.
+            replay_buffer (AbstractReplayBuffer): Replay buffer instance.
         """
         pass
