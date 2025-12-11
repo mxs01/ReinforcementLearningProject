@@ -27,7 +27,6 @@ def fill_agent_registry_dynamically() -> None:
             continue
 
         # import the module dynamically
-        print(__package__)
         module = importlib.import_module(f"replay_buffer.{model.name}")
 
         # iterate over all attributes in the module
@@ -67,3 +66,4 @@ def init_replay_buffer(config: ReplayBufferConfig) -> AbstractReplayBuffer:
 
 if __name__ == "__main__":
     print(REPLAY_BUFFER_REGISTRY)
+    print(repr(REPLAY_BUFFER_REGISTRY["STANDARD"](buffer_size=1000)))

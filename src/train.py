@@ -104,9 +104,9 @@ def main() -> None:
     logging.info(f"Optimizer set up: {optimizer}")
     # Setup optuna if config.optimize is True
 
-    # Start the training loop with the provided configurations
-    train(replay_buffer=replay_buffer, policy_net=policy_net,
-          target_net=target_net, optimizer=optimizer, device=device, config=config)
+    # # Start the training loop with the provided configurations
+    # train(replay_buffer=replay_buffer, policy_net=policy_net,
+    #       target_net=target_net, optimizer=optimizer, device=device, config=config)
 
 
 if __name__ == "__main__":

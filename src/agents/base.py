@@ -14,13 +14,13 @@ import torch
 
 import wandb
 
-from ..replay_buffer.base import AbstractReplayBuffer
+from replay_buffer.base import AbstractReplayBuffer
 
 
 class AbstractAgent(ABC):
-    def __init__(self, model: torch.nn.Module, config: dataclass) -> None:
+    def __init__(self, model: torch.nn.Module, state_dim, action_dim, config: dataclass) -> None:
         super().__init__()
-        self.model = model
+        self.model = model(state_dim, action_dim)
         self.config = config
 
     def to(self, device: torch.device) -> None:

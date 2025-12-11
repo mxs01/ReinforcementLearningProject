@@ -9,6 +9,7 @@ import torch.nn as nn
 from utils.custom_parser import AgentConfig
 
 from agents import __path__ as agents_path
+from agents import AbstractAgent
 
 # Registry to hold all available RL Agents
 AGENT_REGISTRY: dict[str, nn.Module] = {}
@@ -29,12 +30,12 @@ def fill_agent_registry_dynamically() -> None:
             rl_agent = getattr(module, subclass)
 
             # check if the attribute is a subclass of nn.Module and not nn.Module itself
-            if isinstance(rl_agent, type) and issubclass(rl_agent, nn.Module) and rl_agent is not nn.Module:
+            if isinstance(rl_agent, type) and issubclass(rl_agent, AbstractAgent) and rl_agent is not AbstractAgent:
                 AGENT_REGISTRY[model.name] = rl_agent
 
 
 fill_agent_registry_dynamically()
-
+print(AGENT_REGISTRY)
 
 def init_agent(config: AgentConfig, state_dim: tuple, action_dim: tuple) -> nn.Module:
     """Dynamic Initialization for RL Agent based on string
@@ -54,7 +55,8 @@ def init_agent(config: AgentConfig, state_dim: tuple, action_dim: tuple) -> nn.M
     try:
         agent_class = AGENT_REGISTRY[mode]
     except KeyError:
-        raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
+        raise ValueError(
+            f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
     return agent_class(state_dim, action_dim)
 
 

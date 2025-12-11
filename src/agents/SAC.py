@@ -6,7 +6,19 @@ import numpy as np
 
 from agents.base import AbstractAgent
 
-from ..replay_buffer.base import AbstractReplayBuffer
+from replay_buffer.base import AbstractReplayBuffer
+
+
+class SACNetwork(torch.nn.Module):
+    def __init__(self, state_dim: tuple, action_dim: tuple):
+        super().__init__()
+        self.state_dim = state_dim
+        self.action_dim = action_dim
+        pass
+
+    def forward(self, x):
+        # Define the forward pass
+        pass
 
 
 class SACAgent(AbstractAgent):
