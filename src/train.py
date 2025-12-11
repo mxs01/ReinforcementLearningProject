@@ -14,12 +14,11 @@ from utils.logger import setup_logger
 import wandb
 
 
-def train(replay_buffer: AbstractReplayBuffer, policy_net: AbstractAgent, target_net: AbstractAgent, optimizer: torch.optim.Optimizer, config: TrainingConfig) -> None:
+def train(replay_buffer: AbstractReplayBuffer, policy_net: AbstractAgent, target_net: AbstractAgent, optimizer: torch.optim.Optimizer, device: torch.device, config: TrainingConfig) -> None:
     logging.info("Starting training loop...")
-
     # Setup the Hockey environment
     env = gym.make(GYM_ENV)
-
+    logging.info(f"Using device: {device}")
     # reset the environment to get the initial state
     state, _ = env.reset()
 
@@ -55,7 +54,6 @@ def train(replay_buffer: AbstractReplayBuffer, policy_net: AbstractAgent, target
 
         if step % 1000 == 0:
             logging.info(f"Training step: {step}/{config.timesteps}")
-            logging.info("Log Checkpoint {step} to .")
             target_net.save_checkpoint(
                 artifact_name=config.agent_name, step=step, optimizer_checkpoint=optimizer)
 
@@ -72,11 +70,17 @@ def main() -> None:
     # load the action space
 
     # initialize the agent based on the config.agent_mode
+    device = torch.device(
+        "cuda") if torch.cuda.is_available() else torch.device("cpu")
+
     logging.info("Initializing agents")
     policy_net = init_agent(config=config.agent,
                             state_dim=(...), action_dim=(...))
     target_net = init_agent(config=config.agent,
                             state_dim=(...), action_dim=(...))
+
+    policy_net.to(device)
+    target_net.to(device)
 
     policy_net.set_model_to_train()
     target_net.set_model_to_eval()
@@ -102,6 +106,7 @@ def main() -> None:
           policy_net=policy_net,
           target_net=target_net,
           optimizer=optimizer,
+          device=device,
           config=config)
 
 

@@ -11,7 +11,6 @@ from dataclasses import dataclass
 
 import numpy as np
 import torch
-
 import wandb
 
 from ..replay_buffer.base import AbstractReplayBuffer
@@ -23,6 +22,16 @@ class AbstractAgent(ABC):
         super().__init__()
         self.model = model
         self.config = config
+
+    def to(self, device: torch.device) -> None:
+        """Move the model to the specified device.
+
+        Args:
+            device (torch.device): Target device (CPU or GPU).
+        """
+        logging.info(f"Moving model to device: {device}")
+        self.model.to(device)
+        logging.info("Model moved to device.")
 
     def set_model_to_eval(self) -> None:
         """Set model settings to evaluation mode."""
@@ -41,7 +50,7 @@ class AbstractAgent(ABC):
 
         Args:
             artifact_name (str): Name of the model artifact.
-            step (int): Training step number to associate with checkpoint.
+            step (int): Training step number associated with checkpoint.
             optimizer (torch.optim.Optimizer): Optimizer instance.
         """
         try:
