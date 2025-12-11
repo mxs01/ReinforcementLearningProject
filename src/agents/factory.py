@@ -1,9 +1,39 @@
+"""
+	@author: Maximilian Schnitt	
+	@fileoverview: Factory Module for Dynamic RL Agent Initialization
+"""
 import torch.nn as nn
-from .SAC import SACAgent
+from agents import __path__ as agents_path
+import importlib
+import pkgutil
 
+# Registry to hold all available RL Agents
 AGENT_REGISTRY: dict[str, nn.Module] = {
-    "SAC": SACAgent,
 }
+
+
+def fill_agent_registry_dynamically() -> None:
+    """Utility Method to dynamically fill registry with all models from agents module. It ignores the factory file.
+    """
+    for model in pkgutil.iter_modules(agents_path):
+        # skip the factory module
+        if model.name == "factory":
+            continue
+
+        # import the module dynamically
+        module = importlib.import_module(f"agents.{model.name}")
+
+        # iterate over all attributes in the module
+        for subclass in dir(module):
+            rl_agent = getattr(module, subclass)
+
+            # check if the attribute is a subclass of nn.Module and not nn.Module itself
+            if (isinstance(rl_agent, type) and issubclass(rl_agent, nn.Module) and rl_agent is not nn.Module):
+                AGENT_REGISTRY[model.name] = rl_agent
+
+
+fill_agent_registry_dynamically()
+
 
 def init_agent(agent_mode: str, state_dim: tuple, action_dim: tuple) -> nn.Module:
     """Dynamic Initialization for RL Agent based on string
@@ -26,3 +56,8 @@ def init_agent(agent_mode: str, state_dim: tuple, action_dim: tuple) -> nn.Modul
             f"Agent mode '{agent_mode}' is not recognized. Available agents: {list(AgentRegistry.keys())}"
         )
     return agent_class(state_dim, action_dim)
+
+
+if __name__ == "__main__":
+    fill_agent_registry_dynamically()
+    print(AGENT_REGISTRY)
