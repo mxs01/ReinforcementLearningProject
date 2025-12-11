@@ -54,7 +54,7 @@ def train(replay_buffer: AbstractReplayBuffer, policy_net: AbstractAgent, target
         if config.update_frequency > 0 and step % config.update_frequency == 0:
             # update the target network
             target_net.load_state_dict(policy_net.state_dict())
-            target_net.eval()
+            target_net.set_model_to_eval()
 
         if step % 1000 == 0:
             logging.info(f"Training step: {step}/{config.timesteps}")
@@ -80,6 +80,10 @@ def main() -> None:
                             state_dim=(...), action_dim=(...))
     target_net = init_agent(config=config.agent,
                             state_dim=(...), action_dim=(...))
+
+    policy_net.set_model_to_train()
+    target_net.set_model_to_eval()
+
     logging.info(
         f"Initialized agents.")
     # initialize the replay buffer based on config.replay_buffer
@@ -101,7 +105,6 @@ def main() -> None:
                           target_net=target_net,
                           optimizer=optimizer,
                           config=config)
-    
 
 
 if __name__ == "__main__":
