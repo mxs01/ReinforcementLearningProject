@@ -54,21 +54,26 @@ def main() -> None:
     # load the action space
 
     # initialize the agent based on the config.agent_mode
-    agent = init_agent(config.agent_mode, state_dim=(...), action_dim=(...))
-
+    logging.info(f"Initializing agent: {config.agent.agent_mode}")
+    agent = init_agent(config=config.agent, state_dim=(...), action_dim=(...))
+    logging.info(f"Agent initialized: {agent}")
     # initialize the replay buffer based on config.replay_buffer
-    replay_buffer = init_replay_buffer(replay_buffer_mode=config.replay_buffer.buffer_name,
-                                       buffer_size=config.replay_buffer.buffer_size,
-                                       kwargs=config.replay_buffer.kwargs or {})
 
-    # Setup optuna if config.optimize is True
+    logging.info(
+        f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
+    replay_buffer = init_replay_buffer(config.replay_buffer)
+    logging.info(f"Replay buffer initialized: {replay_buffer}")
 
     # Initialize the optimizer
-    optimizer = torch.optim.Adam(agent.parameters(), lr=config.learning_rate)
+    logging.info("Setting up the optimizer...")
+    optimizer = torch.optim.AdamW(agent.parameters(), lr=config.learning_rate)
+    logging.info(f"Optimizer set up: {optimizer}")
+    # Setup optuna if config.optimize is True
+
 
     # Start the training loop with the provided configurations
-    agent = train(replay_buffer, agent)
-    log_model_as_artifact(agent, artifact_name=ARTIFACT_NAME)
+    # trained_agent = train(replay_buffer, agent)
+    # log_model_as_artifact(trained_agent, artifact_name=ARTIFACT_NAME)
 
     # Return the loss metrics or any other relevant information
     return 0

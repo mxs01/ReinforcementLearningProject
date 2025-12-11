@@ -7,6 +7,7 @@ import pkgutil
 from typing import Any
 from replay_buffer import __path__ as replay_buffer_path
 from replay_buffer import AbstractReplayBuffer
+from utils.custom_parser import ReplayBufferConfig
 
 SKIPPED_MODULES = ["registry", "abstract_replay_buffer"]
 REPLAY_BUFFER_REGISTRY: dict[str, object] = {}
@@ -44,7 +45,7 @@ def fill_agent_registry_dynamically() -> None:
 fill_agent_registry_dynamically()
 
 
-def init_replay_buffer(replay_buffer_mode: str, buffer_size: int, kwargs: dict[str, Any]) -> AbstractReplayBuffer:
+def init_replay_buffer(config:ReplayBufferConfig) -> AbstractReplayBuffer:
     """Dynamic Initialization of the Replay Buffer.
 
     Args:
@@ -57,11 +58,14 @@ def init_replay_buffer(replay_buffer_mode: str, buffer_size: int, kwargs: dict[s
     Returns:
         nn.Module: Initialized Replay Buffer
     """
+    mode = config.buffer_name.upper()
+    buffer_size = config.buffer_size
     try:
-        agent_class = REPLAY_BUFFER_REGISTRY[replay_buffer_mode]
+        kwargs = config.kwargs if config.kwargs is not None else {}
+        agent_class = REPLAY_BUFFER_REGISTRY[mode]
     except KeyError:
         raise ValueError(
-            f"Agent mode '{replay_buffer_mode}' is not recognized. Available agents: {list(REPLAY_BUFFER_REGISTRY.keys())}"
+            f"Agent mode '{mode}' is not recognized. Available agents: {list(REPLAY_BUFFER_REGISTRY.keys())}"
         )
     return agent_class(buffer_size=buffer_size, **kwargs)
 

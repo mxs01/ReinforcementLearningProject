@@ -26,8 +26,13 @@ class ReplayBufferConfig:
 
 
 @dataclass
-class TrainingConfig(BaseConfig):
+class AgentConfig:
     agent_mode: str
+
+
+@dataclass
+class TrainingConfig(BaseConfig):
+    agent: AgentConfig
     replay_buffer: ReplayBufferConfig
     batch_size: int
     learning_rate: float
@@ -69,7 +74,7 @@ class TrainingCLIParser(BaseCLIParser):
         # e.g. self.add_argument('--agent_mode', type=str, choices=AVAILABLE_AGENTS, required=False, help='Mode of the agent.')
         # Add other training specific arguments as needed
         # model specific arguments
-        self.add_argument("--agent_mode", type=str, choices=AVAILABLE_AGENTS,
+        self.add_argument("--agent_mode", type=str, choices=AVAILABLE_AGENTS, default="SAC",
                           required=False, help="Mode of the agent.")
         self.add_argument(
             "--replay_buffer",
@@ -99,12 +104,16 @@ class TrainingCLIParser(BaseCLIParser):
     def parse_to_dataclass(self) -> TrainingConfig:
         args = vars(self.parse_args())
 
+        agent_config = AgentConfig(
+            agent_mode=args.pop("agent_mode"),
+        )
+
         replay_buffer_config = ReplayBufferConfig(
             buffer_name=args.pop("replay_buffer"),
             buffer_size=args.pop("buffer_size"),
         )
 
-        return TrainingConfig(replay_buffer=replay_buffer_config, **args)
+        return TrainingConfig(agent=agent_config, replay_buffer=replay_buffer_config, **args)
 
 
 class EvalCLIParser(BaseCLIParser):

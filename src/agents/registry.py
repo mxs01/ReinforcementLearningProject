@@ -4,6 +4,7 @@
 """
 import torch.nn as nn
 from agents import __path__ as agents_path
+from utils.custom_parser import AgentConfig
 import importlib
 import pkgutil
 
@@ -35,7 +36,7 @@ def fill_agent_registry_dynamically() -> None:
 fill_agent_registry_dynamically()
 
 
-def init_agent(agent_mode: str, state_dim: tuple, action_dim: tuple) -> nn.Module:
+def init_agent(config: AgentConfig, state_dim: tuple, action_dim: tuple) -> nn.Module:
     """Dynamic Initialization for RL Agent based on string
 
     Args:
@@ -49,11 +50,12 @@ def init_agent(agent_mode: str, state_dim: tuple, action_dim: tuple) -> nn.Modul
     Returns:
         nn.Module: Initialized RL Agent
     """
+    mode = config.agent_mode.upper()
     try:
-        agent_class = AGENT_REGISTRY[agent_mode]
+        agent_class = AGENT_REGISTRY[mode]
     except KeyError:
         raise ValueError(
-            f"Agent mode '{agent_mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}"
+            f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}"
         )
     return agent_class(state_dim, action_dim)
 
