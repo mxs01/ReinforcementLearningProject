@@ -6,7 +6,7 @@ import random
 
 import numpy as np
 
-from .abstract import AbstractReplayBuffer
+from replay_buffer import AbstractReplayBuffer
 
 
 class ReplayBuffer(AbstractReplayBuffer):
@@ -14,6 +14,7 @@ class ReplayBuffer(AbstractReplayBuffer):
         super().__init__(buffer_size)
 
     def sample_batch(self, batch_size: int) -> np.ndarray:
-        sampled_idxs = [random.randint(0, self.next_idx - 1) for _ in range(batch_size)]
+        sampled_idxs = [random.randint(0, self.next_idx - 1)
+                        for _ in range(batch_size)]
         # Extract the sampled experiences
         return super().get_samples(sampled_idxs)

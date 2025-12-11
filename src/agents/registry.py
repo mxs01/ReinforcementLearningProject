@@ -17,7 +17,7 @@ def fill_agent_registry_dynamically() -> None:
     """
     for model in pkgutil.iter_modules(agents_path):
         # skip the factory module
-        if model.name == "factory":
+        if model.name == __file__.split("/")[-1].replace(".py", ""):
             continue
 
         # import the module dynamically
@@ -53,7 +53,7 @@ def init_agent(agent_mode: str, state_dim: tuple, action_dim: tuple) -> nn.Modul
         agent_class = AGENT_REGISTRY[agent_mode]
     except KeyError:
         raise ValueError(
-            f"Agent mode '{agent_mode}' is not recognized. Available agents: {list(AgentRegistry.keys())}"
+            f"Agent mode '{agent_mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}"
         )
     return agent_class(state_dim, action_dim)
 

@@ -1,3 +1,3 @@
-from .factory import init_agent
+from .registry import init_agent
 
 __all__ = ["init_agent"]

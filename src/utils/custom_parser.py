@@ -6,8 +6,8 @@
 from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 from dataclasses import dataclass
-
-from .constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS
+from typing import Any, Optional
+from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS
 
 
 @dataclass
@@ -19,13 +19,19 @@ class BaseConfig:
 
 
 @dataclass
+class ReplayBufferConfig:
+    buffer_name: str
+    buffer_size: int
+    kwargs: Optional[dict[str, Any]] = None
+
+
+@dataclass
 class TrainingConfig(BaseConfig):
     agent_mode: str
-    replay_buffer: str
+    replay_buffer: ReplayBufferConfig
     batch_size: int
     learning_rate: float
     gamma: float
-    buffer_size: int
     optimize: bool
     n_trials: int
 
@@ -92,7 +98,13 @@ class TrainingCLIParser(BaseCLIParser):
 
     def parse_to_dataclass(self) -> TrainingConfig:
         args = vars(self.parse_args())
-        return TrainingConfig(**args)
+
+        replay_buffer_config = ReplayBufferConfig(
+            buffer_name=args.pop("replay_buffer"),
+            buffer_size=args.pop("buffer_size"),
+        )
+
+        return TrainingConfig(replay_buffer=replay_buffer_config, **args)
 
 
 class EvalCLIParser(BaseCLIParser):

@@ -4,7 +4,7 @@
 
 import numpy as np
 import pytest
-from replay_buffer.replay_buffer import ReplayBuffer
+from replay_buffer.standard import ReplayBuffer
 
 
 def test_replay_buffer_negative_buffer_size() -> None:
