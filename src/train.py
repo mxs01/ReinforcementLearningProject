@@ -10,6 +10,7 @@ import torch
 import tempfile
 import os
 from utils.constants import ARTIFACT_NAME
+from agents.factory import init_agent
 
 
 def train(replay_buffer: AbstractReplayBuffer, agent: nn.Module) -> None:
@@ -48,15 +49,20 @@ def main() -> None:
 
     for key, value in vars(config).items():
         logging.info(f"{key:<15}: {value!s:>10}")
+        
 
     # load the action space
 
     # initialize the agent based on the config.agent_mode
+    agent = init_agent(config.agent_mode, state_dim=(...), action_dim=(...))
 
     # initialize the replay buffer based on config.replay_buffer
 
     # Setup optuna if config.optimize is True
 
+    # Initialize the optimizer
+    optimizer = torch.optim.Adam(agent.parameters(), lr=config.learning_rate)
+    
     # Start the training loop with the provided configurations
     agent = train(replay_buffer, agent)
     log_model_as_artifact(agent, artifact_name=ARTIFACT_NAME)
