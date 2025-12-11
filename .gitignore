@@ -215,3 +215,7 @@ __marimo__/
 
 # Weights & Biases
 wandb/
+
+
+# vscode configs
+.vscode/
