@@ -2,9 +2,9 @@
 
 import logging
 import wandb
-from utils.custom_parser import TrainingCLIParser
+from utils.custom_parser import TrainingCLIParser, TrainingConfig
 from utils.logger import setup_logger
-from replay_buffer.abstract import AbstractReplayBuffer
+from replay_buffer.base import AbstractReplayBuffer
 import torch.nn as nn
 import torch
 import tempfile
@@ -13,9 +13,34 @@ from utils.constants import ARTIFACT_NAME
 from agents import init_agent
 from replay_buffer import init_replay_buffer
 
+from hockey.hockey_env import gym
 
-def train(replay_buffer: AbstractReplayBuffer, agent: nn.Module) -> None:
-    pass
+
+def train(replay_buffer: AbstractReplayBuffer, policy_net: nn.Module, target_net:nn.Module, config:TrainingConfig) -> None:
+
+    logging.info("Starting training loop...")
+    
+    # Setup the Hockey environment
+    env = gym.make("Hockey-One-v0")
+    
+    # reset the environment to get the initial state
+    env.reset()
+    
+    # state = env.
+    
+    for step in range(config.timesteps):
+        
+        if step < config.warmup_steps:
+            action = env.action_space.sample()  # take random action during warmup
+        # collect experience and store in replay buffer
+        state = env.step()
+        buffer.add(...)  # Add experience to the buffer
+    
+
+        
+
+    
+    
 
 
 def log_model_as_artifact(agent: nn.Module, artifact_name: str) -> None:
@@ -70,10 +95,9 @@ def main() -> None:
     logging.info(f"Optimizer set up: {optimizer}")
     # Setup optuna if config.optimize is True
 
-
     # Start the training loop with the provided configurations
-    # trained_agent = train(replay_buffer, agent)
-    # log_model_as_artifact(trained_agent, artifact_name=ARTIFACT_NAME)
+    trained_agent = train(replay_buffer, agent)
+    log_model_as_artifact(trained_agent, artifact_name=ARTIFACT_NAME)
 
     # Return the loss metrics or any other relevant information
     return 0

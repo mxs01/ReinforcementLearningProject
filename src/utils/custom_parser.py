@@ -1,5 +1,4 @@
 """
-@author: Maximilian Schnitt
 @fileoverview: Custom Argument Parser for Training and Evaluation to ensure DRY principles.
 """
 
@@ -39,6 +38,8 @@ class TrainingConfig(BaseConfig):
     gamma: float
     optimize: bool
     n_trials: int
+    warmup_steps: int
+    timesteps: int
 
 
 @dataclass
@@ -94,6 +95,12 @@ class TrainingCLIParser(BaseCLIParser):
                           help="Discount factor for future rewards.")
         self.add_argument("--buffer_size", type=int,
                           default=1000000, help="Replay buffer size.")
+
+        self.add_argument("--warmup_steps", type=int, default=2000,
+                          help="Number of warmup steps before training starts.")
+
+        self.add_argument("--timesteps", type=int, default=100000,
+                          help="Total number of training timesteps.")
 
         # optimizer arguments
         self.add_argument("--optimize", action="store_true", default=False,

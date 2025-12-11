@@ -1,5 +1,4 @@
 """
-	@author: Maximilian Schnitt	
 	@fileoverview: Factory Module for Dynamic RL Agent Initialization
 """
 import torch.nn as nn

@@ -1,11 +1,17 @@
 """
-@author: Max Schnitt
 @fileoverview: This module contains the training logic and the arguments parser for the training script.
 """
 
-import torch.nn as nn
+from agents.base import AbstractAgent
 
-class SACAgent(nn.Module):
-    def __init__(self, state_dim: tuple, action_dim: tuple):
-        super(SACAgent, self).__init__()
-        # Initialize SAC agent components here
+
+class SACAgent(AbstractAgent):
+    def __init__(self, config) -> None:
+        super().__init__(config)
+        # Initialize SAC-specific components here
+
+    def select_action(self, state):
+        raise NotImplementedError("SAC action selection not implemented yet.")
+
+    def train(self, replay_buffer):
+        raise NotImplementedError("SAC training logic not implemented yet.")

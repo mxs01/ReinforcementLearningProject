@@ -1,5 +1,4 @@
 """
-	@author: Maximilian Schnitt
 	@fileoverview: Registry Module for Dynamic Replay Buffer Initialization
 """
 import importlib
