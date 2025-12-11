@@ -1,14 +1,11 @@
 """@fileoverview: This module contains the training logic and the arguments parser for the training script."""
 
-from utils.custom_parser import EvalCLIParser, EvalConfig
+from utils.custom_parser import EvalCLIParser
 
 
-def parse_arguments() -> EvalConfig:
-    """Utility Method to parse arguments from the CLI
+def main() -> None:
+    """Main logic for the model evaluation"""
+    config = EvalCLIParser().parse_to_dataclass()
+    return config
 
-    Returns:
-        TrainingConfig: Dataclass containing all training configurations.
-    """
-    parser = EvalCLIParser()
-
-    return parser.parse_to_dataclass()
+    # load agent from W&B

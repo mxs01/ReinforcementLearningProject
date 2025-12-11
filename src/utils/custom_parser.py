@@ -100,6 +100,7 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--agent_name", type=str, default="agent", help="Name of the agent for logging purposes.")
 
         # optimizer arguments
+        # TODO: integrate optuna optimization
         self.add_argument("--optimize", action="store_true", default=False, help="Flag to enable Optuna optimization during training.")
         self.add_argument("--n_trials", type=int, default=50, help="Number of trials for Optuna optimization.")
 
