@@ -5,6 +5,7 @@ import wandb
 from utils.custom_parser import TrainingCLIParser, TrainingConfig
 from utils.logger import setup_logger
 from replay_buffer.base import AbstractReplayBuffer
+from agents import AbstractAgent
 import torch.nn as nn
 import torch
 import tempfile
@@ -12,35 +13,31 @@ import os
 from utils.constants import ARTIFACT_NAME
 from agents import init_agent
 from replay_buffer import init_replay_buffer
-
+from utils.constants import GYM_ENV
 from hockey.hockey_env import gym
 
 
-def train(replay_buffer: AbstractReplayBuffer, policy_net: nn.Module, target_net:nn.Module, config:TrainingConfig) -> None:
-
+def train(replay_buffer: AbstractReplayBuffer, policy_net: AbstractAgent, target_net: AbstractAgent, config: TrainingConfig) -> None:
     logging.info("Starting training loop...")
-    
+
     # Setup the Hockey environment
-    env = gym.make("Hockey-One-v0")
-    
+    env = gym.make(GYM_ENV)
+
     # reset the environment to get the initial state
-    env.reset()
-    
-    # state = env.
-    
+    state, _ = env.reset()
+
     for step in range(config.timesteps):
-        
+
         if step < config.warmup_steps:
-            action = env.action_space.sample()  # take random action during warmup
-        # collect experience and store in replay buffer
-        state = env.step()
-        buffer.add(...)  # Add experience to the buffer
-    
-
-        
-
-    
-    
+            action = policy_net.select_action(state=state)
+            # collect experience and store in replay buffer
+            next_state, reward, terminated, truncated, info = env.step(
+                action=action)
+            replay_buffer.add_experience(
+                state=state, action=action, reward=reward, next_state=next_state, done=(terminated or truncated))
+        else:
+            raise NotImplementedError(
+                "Training logic after warmup not implemented yet.")
 
 
 def log_model_as_artifact(agent: nn.Module, artifact_name: str) -> None:
