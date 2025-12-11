@@ -84,12 +84,10 @@ def main() -> None:
     policy_net.set_model_to_train()
     target_net.set_model_to_eval()
 
-    logging.info(
-        f"Initialized agents.")
+    logging.info(f"Initialized agents.")
     # initialize the replay buffer based on config.replay_buffer
 
-    logging.info(
-        f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
+    logging.info(f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
     replay_buffer = init_replay_buffer(config.replay_buffer)
     logging.info(f"Replay buffer initialized: {replay_buffer}")
 
