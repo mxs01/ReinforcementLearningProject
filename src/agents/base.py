@@ -11,17 +11,24 @@ from dataclasses import dataclass
 
 import numpy as np
 import torch
+from replay_buffer.base import AbstractReplayBuffer
 
 import wandb
 
-from replay_buffer.base import AbstractReplayBuffer
-
 
 class AbstractAgent(ABC):
-    def __init__(self, model: torch.nn.Module, state_dim, action_dim, config: dataclass) -> None:
+    def __init__(self, model: torch.nn, state_dim: tuple, action_dim: tuple, config: dataclass) -> None:
         super().__init__()
         self.model = model(state_dim, action_dim)
         self.config = config
+
+    def get_parameters(self) -> dict:
+        """Get model parameters.
+
+        Returns:
+            dict: Model parameters.
+        """
+        return (p for p in self.model.parameters() if p.requires_grad)
 
     def to(self, device: torch.device) -> None:
         """Move the model to the specified device.
@@ -88,7 +95,7 @@ class AbstractAgent(ABC):
         Returns:
             np.ndarray: Action chosen by the agent.
         """
-        pass
+        raise NotImplementedError("select_action method must be implemented in subclasses.")
 
     @abstractmethod
     def train(self, replay_buffer: AbstractReplayBuffer) -> None:
@@ -97,4 +104,4 @@ class AbstractAgent(ABC):
         Args:
             replay_buffer (AbstractReplayBuffer): Replay buffer instance.
         """
-        pass
+        raise NotImplementedError("train method must be implemented in subclasses.")

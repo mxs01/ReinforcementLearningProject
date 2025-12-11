@@ -2,12 +2,12 @@
 
 import logging
 
+import gymnasium as gym
+import hockey.hockey_env as hockey_env
 import torch
 from agents import AbstractAgent, init_agent
-from hockey.hockey_env import gym
 from replay_buffer import init_replay_buffer
 from replay_buffer.base import AbstractReplayBuffer
-from utils.constants import GYM_ENV
 from utils.custom_parser import TrainingCLIParser, TrainingConfig
 from utils.logger import setup_logger
 
@@ -15,34 +15,29 @@ import wandb
 
 
 def train(
+    env: gym.Env,
     replay_buffer: AbstractReplayBuffer,
     policy_net: AbstractAgent,
     target_net: AbstractAgent,
     optimizer: torch.optim.Optimizer,
-    device: torch.device,
     config: TrainingConfig,
 ) -> None:
     logging.info("Starting training loop...")
-    # Setup the Hockey environment
-    env = gym.make(GYM_ENV)
-    logging.info(f"Using device: {device}")
+
     # reset the environment to get the initial state
     state, _ = env.reset()
 
     for step in range(config.timesteps):
         action = policy_net.select_action(state=state)
         for _ in range(env.action_repeats):
-            next_state, reward, terminated, truncated, info = env.step(
-                action=action)
+            next_state, reward, terminated, truncated, info = env.step(action=action)
             done = terminated or truncated
             if done:
                 break
 
         # collect experience and store in replay buffer
-        next_state, reward, terminated, truncated, info = env.step(
-            action=action)
-        replay_buffer.add_experience(
-            state=state, action=action, reward=reward, next_state=next_state, done=done)
+        next_state, reward, terminated, truncated, info = env.step(action=action)
+        replay_buffer.add_experience(state=state, action=action, reward=reward, next_state=next_state, done=done)
 
         if step > config.warmup_steps and step % config.train_frequency == 0:
             # sample a batch from the replay buffer
@@ -57,8 +52,7 @@ def train(
 
         if step % 1000 == 0:
             logging.info(f"Training step: {step}/{config.timesteps}")
-            target_net.save_checkpoint(
-                artifact_name=config.agent_name, step=step, optimizer_checkpoint=optimizer)
+            target_net.save_checkpoint(artifact_name=config.agent_name, step=step, optimizer_checkpoint=optimizer)
 
 
 def main() -> None:
@@ -70,17 +64,27 @@ def main() -> None:
     for key, value in vars(config).items():
         logging.info(f"{key:<15}: {value!s:>10}")
 
+    # Setup the Hockey environment
+    env = hockey_env.HockeyEnv()
+    state_shape = env.observation_space.shape
+
+    # continous action space
+    if isinstance(env.action_space, gym.spaces.Box):
+        action_dim = env.action_space.shape[0]
+    # discrete action space
+    else:
+        action_dim = env.action_space.n
+
+    logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")
     # load the action space
 
     # initialize the agent based on the config.agent_mode
-    device = torch.device(
-        "cuda") if torch.cuda.is_available() else torch.device("cpu")
+    device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
+    logging.info(f"Using device: {device}")
 
     logging.info("Initializing agents")
-    policy_net = init_agent(config=config.agent,
-                            state_dim=(...), action_dim=(...))
-    target_net = init_agent(config=config.agent,
-                            state_dim=(...), action_dim=(...))
+    policy_net = init_agent(config=config.agent, state_dim=state_shape, action_dim=action_dim)
+    target_net = init_agent(config=config.agent, state_dim=state_shape, action_dim=action_dim)
 
     # move agents to device
     policy_net.to(device)
@@ -92,15 +96,13 @@ def main() -> None:
     logging.info("Initialized agents.")
     # initialize the replay buffer based on config.replay_buffer
 
-    logging.info(
-        f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
+    logging.info(f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
     replay_buffer = init_replay_buffer(config.replay_buffer)
     logging.info(f"Replay buffer initialized: {replay_buffer}")
 
     # Initialize the optimizer
     logging.info("Setting up the optimizer...")
-    optimizer = torch.optim.AdamW(
-        policy_net.parameters(), lr=config.learning_rate)
+    optimizer = torch.optim.AdamW(policy_net.get_parameters(), lr=config.learning_rate)
     logging.info(f"Optimizer set up: {optimizer}")
     # Setup optuna if config.optimize is True
 

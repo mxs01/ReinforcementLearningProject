@@ -8,8 +8,8 @@ import pkgutil
 import torch.nn as nn
 from utils.custom_parser import AgentConfig
 
-from agents import __path__ as agents_path
 from agents import AbstractAgent
+from agents import __path__ as agents_path
 
 # Registry to hold all available RL Agents
 AGENT_REGISTRY: dict[str, nn.Module] = {}
@@ -37,7 +37,8 @@ def fill_agent_registry_dynamically() -> None:
 fill_agent_registry_dynamically()
 print(AGENT_REGISTRY)
 
-def init_agent(config: AgentConfig, state_dim: tuple, action_dim: tuple) -> nn.Module:
+
+def init_agent(config: AgentConfig, state_dim: tuple, action_dim: tuple) -> AbstractAgent:
     """Dynamic Initialization for RL Agent based on string
 
     Args:
@@ -55,9 +56,8 @@ def init_agent(config: AgentConfig, state_dim: tuple, action_dim: tuple) -> nn.M
     try:
         agent_class = AGENT_REGISTRY[mode]
     except KeyError:
-        raise ValueError(
-            f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
-    return agent_class(state_dim, action_dim)
+        raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
+    return agent_class(state_dim=state_dim, action_dim=action_dim, config=config)
 
 
 if __name__ == "__main__":

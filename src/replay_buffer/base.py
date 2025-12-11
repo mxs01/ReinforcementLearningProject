@@ -80,4 +80,4 @@ class AbstractReplayBuffer(ABC):
         Returns:
             np.ndarray: Batch of sampled experiences
         """
-        pass
+        raise NotImplementedError("sample_batch method must be implemented in subclasses.")
