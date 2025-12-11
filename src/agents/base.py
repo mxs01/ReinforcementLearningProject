@@ -11,13 +11,13 @@ from dataclasses import dataclass
 
 import numpy as np
 import torch
+
 import wandb
 
 from ..replay_buffer.base import AbstractReplayBuffer
 
 
 class AbstractAgent(ABC):
-
     def __init__(self, model: torch.nn.Module, config: dataclass) -> None:
         super().__init__()
         self.model = model

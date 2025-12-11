@@ -1,6 +1,7 @@
 """
-	@fileoverview: Factory Module for Dynamic RL Agent Initialization
+@fileoverview: Factory Module for Dynamic RL Agent Initialization
 """
+
 import importlib
 import pkgutil
 
@@ -10,13 +11,11 @@ from utils.custom_parser import AgentConfig
 from agents import __path__ as agents_path
 
 # Registry to hold all available RL Agents
-AGENT_REGISTRY: dict[str, nn.Module] = {
-}
+AGENT_REGISTRY: dict[str, nn.Module] = {}
 
 
 def fill_agent_registry_dynamically() -> None:
-    """Utility Method to dynamically fill registry with all models from agents module. It ignores the factory file.
-    """
+    """Utility Method to dynamically fill registry with all models from agents module. It ignores the factory file."""
     for model in pkgutil.iter_modules(agents_path):
         # skip the factory module
         if model.name == __file__.split("/")[-1].replace(".py", ""):
@@ -30,7 +29,7 @@ def fill_agent_registry_dynamically() -> None:
             rl_agent = getattr(module, subclass)
 
             # check if the attribute is a subclass of nn.Module and not nn.Module itself
-            if (isinstance(rl_agent, type) and issubclass(rl_agent, nn.Module) and rl_agent is not nn.Module):
+            if isinstance(rl_agent, type) and issubclass(rl_agent, nn.Module) and rl_agent is not nn.Module:
                 AGENT_REGISTRY[model.name] = rl_agent
 
 
@@ -55,9 +54,7 @@ def init_agent(config: AgentConfig, state_dim: tuple, action_dim: tuple) -> nn.M
     try:
         agent_class = AGENT_REGISTRY[mode]
     except KeyError:
-        raise ValueError(
-            f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}"
-        )
+        raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
     return agent_class(state_dim, action_dim)
 
 

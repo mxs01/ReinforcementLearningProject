@@ -10,7 +10,6 @@ from ..replay_buffer.base import AbstractReplayBuffer
 
 
 class SACAgent(AbstractAgent):
-
     def select_action(self, state: np.ndarray) -> np.ndarray:
         raise NotImplementedError("SAC action selection not implemented yet.")
 

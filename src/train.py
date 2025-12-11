@@ -14,7 +14,14 @@ from utils.logger import setup_logger
 import wandb
 
 
-def train(replay_buffer: AbstractReplayBuffer, policy_net: AbstractAgent, target_net: AbstractAgent, optimizer: torch.optim.Optimizer, device: torch.device, config: TrainingConfig) -> None:
+def train(
+    replay_buffer: AbstractReplayBuffer,
+    policy_net: AbstractAgent,
+    target_net: AbstractAgent,
+    optimizer: torch.optim.Optimizer,
+    device: torch.device,
+    config: TrainingConfig,
+) -> None:
     logging.info("Starting training loop...")
     # Setup the Hockey environment
     env = gym.make(GYM_ENV)
@@ -23,23 +30,16 @@ def train(replay_buffer: AbstractReplayBuffer, policy_net: AbstractAgent, target
     state, _ = env.reset()
 
     for step in range(config.timesteps):
-
         action = policy_net.select_action(state=state)
         for _ in range(env.action_repeats):
-            next_state, reward, terminated, truncated, info = env.step(
-                action=action)
+            next_state, reward, terminated, truncated, info = env.step(action=action)
             done = terminated or truncated
             if done:
                 break
 
         # collect experience and store in replay buffer
-        next_state, reward, terminated, truncated, info = env.step(
-            action=action)
-        replay_buffer.add_experience(state=state,
-                                     action=action,
-                                     reward=reward,
-                                     next_state=next_state,
-                                     done=done)
+        next_state, reward, terminated, truncated, info = env.step(action=action)
+        replay_buffer.add_experience(state=state, action=action, reward=reward, next_state=next_state, done=done)
 
         if step > config.warmup_steps and step % config.train_frequency == 0:
             # sample a batch from the replay buffer
@@ -54,8 +54,7 @@ def train(replay_buffer: AbstractReplayBuffer, policy_net: AbstractAgent, target
 
         if step % 1000 == 0:
             logging.info(f"Training step: {step}/{config.timesteps}")
-            target_net.save_checkpoint(
-                artifact_name=config.agent_name, step=step, optimizer_checkpoint=optimizer)
+            target_net.save_checkpoint(artifact_name=config.agent_name, step=step, optimizer_checkpoint=optimizer)
 
 
 def main() -> None:
@@ -70,14 +69,11 @@ def main() -> None:
     # load the action space
 
     # initialize the agent based on the config.agent_mode
-    device = torch.device(
-        "cuda") if torch.cuda.is_available() else torch.device("cpu")
+    device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
 
     logging.info("Initializing agents")
-    policy_net = init_agent(config=config.agent,
-                            state_dim=(...), action_dim=(...))
-    target_net = init_agent(config=config.agent,
-                            state_dim=(...), action_dim=(...))
+    policy_net = init_agent(config=config.agent, state_dim=(...), action_dim=(...))
+    target_net = init_agent(config=config.agent, state_dim=(...), action_dim=(...))
 
     policy_net.to(device)
     target_net.to(device)
@@ -88,26 +84,18 @@ def main() -> None:
     logging.info("Initialized agents.")
     # initialize the replay buffer based on config.replay_buffer
 
-    logging.info(
-        f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
+    logging.info(f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
     replay_buffer = init_replay_buffer(config.replay_buffer)
     logging.info(f"Replay buffer initialized: {replay_buffer}")
 
     # Initialize the optimizer
     logging.info("Setting up the optimizer...")
-    optimizer = torch.optim.AdamW(
-        policy_net.parameters(),
-        lr=config.learning_rate)
+    optimizer = torch.optim.AdamW(policy_net.parameters(), lr=config.learning_rate)
     logging.info(f"Optimizer set up: {optimizer}")
     # Setup optuna if config.optimize is True
 
     # Start the training loop with the provided configurations
-    train(replay_buffer=replay_buffer,
-          policy_net=policy_net,
-          target_net=target_net,
-          optimizer=optimizer,
-          device=device,
-          config=config)
+    train(replay_buffer=replay_buffer, policy_net=policy_net, target_net=target_net, optimizer=optimizer, device=device, config=config)
 
 
 if __name__ == "__main__":
