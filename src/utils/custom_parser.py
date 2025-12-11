@@ -40,6 +40,9 @@ class TrainingConfig(BaseConfig):
     n_trials: int
     warmup_steps: int
     timesteps: int
+    train_frequency: int
+    update_frequency: int
+    agent_name: str
 
 
 @dataclass
@@ -101,6 +104,15 @@ class TrainingCLIParser(BaseCLIParser):
 
         self.add_argument("--timesteps", type=int, default=100000,
                           help="Total number of training timesteps.")
+
+        self.add_argument("--train_frequency", type=int, default=1,
+                          help="Frequency of training steps.")
+
+        self.add_argument("--update_frequency", type=int, default=1000,
+                          help="Frequency of target network updates.")
+
+        self.add_argument("--agent_name", type=str, default="agent",
+                          help="Name of the agent for logging purposes.")
 
         # optimizer arguments
         self.add_argument("--optimize", action="store_true", default=False,

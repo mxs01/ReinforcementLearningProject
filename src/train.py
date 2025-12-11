@@ -17,7 +17,7 @@ from utils.constants import GYM_ENV
 from hockey.hockey_env import gym
 
 
-def train(replay_buffer: AbstractReplayBuffer, policy_net: AbstractAgent, target_net: AbstractAgent, config: TrainingConfig) -> None:
+def train(replay_buffer: AbstractReplayBuffer, policy_net: AbstractAgent, target_net: AbstractAgent, optimizer: torch.optim.Optimizer, config: TrainingConfig) -> None:
     logging.info("Starting training loop...")
 
     # Setup the Hockey environment
@@ -28,40 +28,39 @@ def train(replay_buffer: AbstractReplayBuffer, policy_net: AbstractAgent, target
 
     for step in range(config.timesteps):
 
-        if step < config.warmup_steps:
-            action = policy_net.select_action(state=state)
-            # collect experience and store in replay buffer
+        for _ in range(env.action_repeats):
             next_state, reward, terminated, truncated, info = env.step(
                 action=action)
-            replay_buffer.add_experience(
-                state=state, action=action, reward=reward, next_state=next_state, done=(terminated or truncated))
-        else:
-            raise NotImplementedError(
-                "Training logic after warmup not implemented yet.")
+            done = terminated or truncated
+            if done:
+                break
 
+        action = policy_net.select_action(state=state)
+        # collect experience and store in replay buffer
+        next_state, reward, terminated, truncated, info = env.step(
+            action=action)
+        replay_buffer.add_experience(state=state,
+                                     action=action,
+                                     reward=reward,
+                                     next_state=next_state,
+                                     done=done)
 
-def log_model_as_artifact(agent: nn.Module, artifact_name: str) -> None:
-    """Log the trained model as an artifact in W&B
+        if step > config.warmup_steps and step % config.train_frequency == 0:
+            # sample a batch from the replay buffer
+            batch = replay_buffer.sample_batch(batch_size=config.batch_size)
+            # train the policy network
+            policy_net.train(batch)
 
-    Args:
-        agent (nn.Module): RL Model
-        artifact_name (str): Name of the model artifact
-    """
-    try:
-        logging.info("Logging the trained model as a W&B artifact...")
-        with tempfile.TemporaryDirectory() as tmpdir:
-            model_name = f"{artifact_name}.pth"
-            out_file = os.path.join(tmpdir, model_name)
-            torch.save(agent.state_dict(), out_file)
-            artifact = wandb.Artifact(
-                name=artifact_name,
-                type="model",
-                description="Trained RL Agent Model",
-            )
-            artifact.add_file(out_file, name=model_name)
-            wandb.log_artifact(artifact)
-    except Exception as e:
-        logging.error(f"Failed to log the model artifact: {e}")
+        if config.update_frequency > 0 and step % config.update_frequency == 0:
+            # update the target network
+            target_net.load_state_dict(policy_net.state_dict())
+            target_net.eval()
+
+        if step % 1000 == 0:
+            logging.info(f"Training step: {step}/{config.timesteps}")
+            logging.info("Log Checkpoint {step} to .")
+            target_net.save_checkpoint(
+                artifact_name=config.agent_name, step=step, optimizer_checkpoint=optimizer)
 
 
 def main() -> None:
@@ -76,9 +75,13 @@ def main() -> None:
     # load the action space
 
     # initialize the agent based on the config.agent_mode
-    logging.info(f"Initializing agent: {config.agent.agent_mode}")
-    agent = init_agent(config=config.agent, state_dim=(...), action_dim=(...))
-    logging.info(f"Agent initialized: {agent}")
+    logging.info(f"Initializing agents")
+    policy_net = init_agent(config=config.agent,
+                            state_dim=(...), action_dim=(...))
+    target_net = init_agent(config=config.agent,
+                            state_dim=(...), action_dim=(...))
+    logging.info(
+        f"Initialized agents.")
     # initialize the replay buffer based on config.replay_buffer
 
     logging.info(
@@ -93,11 +96,12 @@ def main() -> None:
     # Setup optuna if config.optimize is True
 
     # Start the training loop with the provided configurations
-    trained_agent = train(replay_buffer, agent)
-    log_model_as_artifact(trained_agent, artifact_name=ARTIFACT_NAME)
-
-    # Return the loss metrics or any other relevant information
-    return 0
+    trained_agent = train(replay_buffer=replay_buffer,
+                          policy_net=policy_net,
+                          target_net=target_net,
+                          optimizer=optimizer,
+                          config=config)
+    
 
 
 if __name__ == "__main__":
