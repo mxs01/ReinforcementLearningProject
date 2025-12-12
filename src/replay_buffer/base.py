@@ -51,7 +51,10 @@ class AbstractReplayBuffer(ABC):
         return len(self.storage) if self.storage[-1] is not None else self.next_idx
 
     def __repr__(self) -> str:
-        return f"AbstractReplayBuffer(buffer_size={self.buffer_size}, current_size={len(self)})"
+        return f"{self.__class__.__name__}(buffer_size={self.buffer_size}, current_size={len(self)})"
+
+    def __str__(self):
+        return f"{self.__class__.__name__} with size {self.buffer_size} and {len(self)} experiences stored."
 
     def add_experience(self, state: np.ndarray, action: np.ndarray, reward: float, next_state: np.ndarray, done: bool) -> None:
         """Add an experience to the replay buffer.
@@ -77,4 +80,4 @@ class AbstractReplayBuffer(ABC):
         Returns:
             np.ndarray: Batch of sampled experiences
         """
-        pass
+        raise NotImplementedError("sample_batch method must be implemented in subclasses.")

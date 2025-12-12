@@ -6,7 +6,7 @@ import random
 
 import numpy as np
 
-from .abstract import AbstractReplayBuffer
+from replay_buffer import AbstractReplayBuffer
 
 
 class ReplayBuffer(AbstractReplayBuffer):

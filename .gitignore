@@ -211,3 +211,15 @@ __marimo__/
 */**/dist/
 */**/__pycache__/
 */**/*.pyc
+
+
+# Weights & Biases
+wandb/
+downloaded_models/
+
+
+# vscode configs
+.vscode/
+
+# MacOS files
+.DS_Store

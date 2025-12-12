@@ -1,20 +1,22 @@
-"""@fileoverview: Logger Utility Methods"""
+"""
+@fileoverview: Logger Utility Methods
+"""
 
 import logging
 import os
 from datetime import datetime
 
-from .constants import LOG_DIR, LOGGING_DATEFMT, LOGGING_FORMAT
+from .constants import LOGGING_DATEFMT, LOGGING_FORMAT, LOGS_DIR
 
 
-def setup_logger(log_level: str, enable_file_logging: bool = False, train: bool = True) -> None:
+def setup_logger(log_level: str, enable_file_logging: bool = True, train: bool = True) -> None:
     """Utility Method to setup and configure a logger instance
 
     Args:
         log_level (str): log level
         enable_file_logging (bool, optional): Flag to enable file based logging. Defaults to False.
     """
-    logger = logging.getLogger("rl_logger")
+    logger = logging.getLogger()
     logger_level = getattr(logging, log_level, logging.INFO)
     logging.basicConfig(level=logger_level, format=LOGGING_FORMAT, datefmt=LOGGING_DATEFMT)
     if enable_file_logging:
@@ -23,7 +25,7 @@ def setup_logger(log_level: str, enable_file_logging: bool = False, train: bool 
             filename = f"training_{timestamp}.log"
         else:
             filename = f"evaluation_{timestamp}.log"
-        out_dir = os.path.join(LOG_DIR, filename)
+        out_dir = os.path.join(LOGS_DIR, filename)
         file_handler = logging.FileHandler(out_dir, mode="a", encoding="utf-8")
         file_handler.setLevel(logger_level)
         file_handler.setFormatter(logging.Formatter(LOGGING_FORMAT, datefmt=LOGGING_DATEFMT))
