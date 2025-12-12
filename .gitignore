@@ -219,3 +219,6 @@ wandb/
 
 # vscode configs
 .vscode/
+
+# MacOS files
+.DS_Store

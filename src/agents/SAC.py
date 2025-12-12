@@ -4,10 +4,11 @@
 
 from dataclasses import dataclass
 
+import gymnasium as gym
 import numpy as np
 import torch
 from replay_buffer.base import AbstractReplayBuffer
-import gymnasium as gym
+
 from agents.base import AbstractAgent
 
 
@@ -34,14 +35,9 @@ class SACAgent(AbstractAgent):
             train_env (gym.Env): the training gymnasium environment
             eval_env (gym.Env): the evaluation gymnasium environment
         """
-        super().__init__(model=SACNetwork,
-                         state_dim=state_dim,
-                         action_dim=action_dim,
-                         agent_config=agent_config,
-                         opponent_config=opponent_config,
-                         train_env=train_env,
-                         eval_env=eval_env
-                         )
+        super().__init__(
+            model=SACNetwork, state_dim=state_dim, action_dim=action_dim, agent_config=agent_config, opponent_config=opponent_config, train_env=train_env, eval_env=eval_env
+        )
 
     def select_action(self, state: np.ndarray) -> np.ndarray:
         pass

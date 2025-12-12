@@ -5,9 +5,10 @@
 import importlib
 import pkgutil
 
+import gymnasium as gym
 import torch.nn as nn
 from utils.custom_parser import AgentConfig, OpponentConfig
-import gymnasium as gym
+
 from agents import AbstractAgent
 from agents import __path__ as agents_path
 
@@ -31,7 +32,7 @@ def fill_agent_registry_dynamically() -> None:
 
             # check if the attribute is a subclass of nn.Module and not nn.Module itself
             if isinstance(rl_agent, type) and issubclass(rl_agent, AbstractAgent) and rl_agent is not AbstractAgent:
-                AGENT_REGISTRY[model.name] = rl_agent
+                AGENT_REGISTRY[model.name.upper()] = rl_agent
 
 
 fill_agent_registry_dynamically()
@@ -56,8 +57,7 @@ def init_agent(agent_config: AgentConfig, opponent_config: OpponentConfig, state
     try:
         agent_class = AGENT_REGISTRY[mode]
     except KeyError:
-        raise ValueError(
-            f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
+        raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
     return agent_class(state_dim=state_dim, action_dim=action_dim, agent_config=agent_config, opponent_config=opponent_config, train_env=train_env, eval_env=eval_env)
 
 

@@ -13,7 +13,6 @@ import gymnasium as gym
 import numpy as np
 import torch
 from hockey.hockey_env import BasicOpponent, HumanOpponent
-from replay_buffer.base import AbstractReplayBuffer
 from utils.constants import EVALUATION_SEEDS
 from utils.custom_parser import OpponentConfig
 
@@ -33,6 +32,23 @@ class AbstractAgent(ABC):
         self._avg_eval_reward = -float("Inf")
 
         self.dynamically_load_opponent(opponent_config)
+
+    def load_state_dict(self, state_dict: dict) -> None:
+        """Load model state dict.
+
+        Args:
+            state_dict (dict): Model state dictionary.
+        """
+        self.model.load_state_dict(state_dict)
+        logging.info("Model state dict loaded successfully.")
+
+    def get_state_dict(self) -> dict:
+        """Get model state dict.
+
+        Returns:
+            dict: Model state dictionary.
+        """
+        return self.model.state_dict()
 
     def get_parameters(self) -> dict:
         """Get model parameters.
@@ -75,33 +91,32 @@ class AbstractAgent(ABC):
         if op_cfg.opponent_name == "basic":
             self.opponent = BasicOpponent(weak=op_cfg.weak_opponent)
         elif op_cfg.opponent_name == "human":
-            self.opponent = HumanOpponent(
-                env=self._train_env, player=op_cfg.player)
+            self.opponent = HumanOpponent(env=self._train_env, player=op_cfg.player)
         else:
-            raise ValueError(
-                f"Opponent '{op_cfg.opponent_name}' is not recognized.")
+            raise ValueError(f"Opponent '{op_cfg.opponent_name}' is not recognized.")
 
-    def train(self, replay_buffer: AbstractReplayBuffer, step: int) -> float:
+    def train(self, samples_batched: np.ndarray, step: int) -> float:
         """Wrapper to ensure consistent W&B logging
 
         Args:
-            replay_buffer (AbstractReplayBuffer): _description_
+            samples_batched (np.ndarray): Sampled batch of experiences.
+            step (int): current step in training loop
 
         Returns:
-            float: _description_
+            float: loss value
         """
 
-        training_metrics = self._train(replay_buffer)
+        training_metrics = self._train(samples_batched)
 
         if "loss" not in training_metrics:
-            raise KeyError(
-                "Training metrics must include 'loss' key for logging.")
+            raise KeyError("Training metrics must include 'loss' key for logging.")
 
         # log metrics to W&B with train prefix.
-        metrics = {f"train/{key}": value for key,
-                   value in training_metrics.items()}
+        metrics = {f"train/{key}": value for key, value in training_metrics.items()}
 
         metrics["step"] = step
+
+        print("METRICS:", metrics)
 
         wandb.log(metrics)
         return training_metrics["loss"].item()
@@ -133,8 +148,7 @@ class AbstractAgent(ABC):
                     state_opp = self._eval_env.obs_agent_two()
                     op_action = self.opponent.act(state_opp)
                     # swapped the actions here for right player
-                    next_state, reward, terminated, truncated, info = self._eval_env.step(
-                        np.hstack((action, op_action)))
+                    next_state, reward, terminated, truncated, info = self._eval_env.step(np.hstack((action, op_action)))
 
                     done = terminated or truncated
 
@@ -158,8 +172,7 @@ class AbstractAgent(ABC):
                         episode_wins.append(winner)
                         break
 
-                logging.info(
-                    f"Evaluation Episode {episode + 1:>8}: Reward = {total_episode_reward::>10.2f} | Outcome={outcome} | Started: {self._eval_env.one_starts}")
+                logging.info(f"Evaluation Episode {episode + 1:>8}: Reward = {total_episode_reward::>10.2f} | Outcome={outcome} | Started: {self._eval_env.one_starts}")
 
         episode_rewards = np.array(episode_rewards, np.float32)
         episode_wins = np.array(episode_wins, np.int8)
@@ -223,8 +236,7 @@ class AbstractAgent(ABC):
                         name=artifact_name,
                         type="model",
                         description="Trained RL Agent Model",
-                        metadata={
-                            "step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
+                        metadata={"step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
                     )
                     artifact.add_file(out_file, name=model_name)
                     wandb.log_artifact(artifact, aliases=["latest", "best"])
@@ -246,18 +258,16 @@ class AbstractAgent(ABC):
         Returns:
             np.ndarray: Action chosen by the agent.
         """
-        raise NotImplementedError(
-            "select_action method must be implemented in subclasses.")
+        raise NotImplementedError("select_action method must be implemented in subclasses.")
 
     @abstractmethod
-    def _train(self, replay_buffer: AbstractReplayBuffer) -> dict:
+    def _train(self, samples_batched: np.ndarray) -> dict:
         """Train the agent using experiences from the replay buffer.
 
         Args:
-            replay_buffer (AbstractReplayBuffer): Replay buffer instance.
+            samples_batched (np.ndarray): Sampled batch of experiences.
 
         Returns:
             dict: training metrics to log to W&B.
         """
-        raise NotImplementedError(
-            "train method must be implemented in subclasses.")
+        raise NotImplementedError("train method must be implemented in subclasses.")
