@@ -38,16 +38,14 @@ def main() -> None:
     else:
         action_dim = env.action_space.n
 
-    logging.info(
-        f"State space shape: {state_shape} | Action space dimension: {action_dim}")
+    logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")
 
     artifact_dir = download_model_artifact(
         artifact_name="dummy",
         run_path=config.run_path,
         tag=config.tag,
     )
-    checkpoint = torch.load(os.path.join(
-        artifact_dir, f"{config.agent_filename}.pth"), weights_only=False)
+    checkpoint = torch.load(os.path.join(artifact_dir, f"{config.agent_filename}.pth"), weights_only=False)
 
     state_dict = checkpoint.get("model_state_dict", checkpoint)
     if not state_dict:
