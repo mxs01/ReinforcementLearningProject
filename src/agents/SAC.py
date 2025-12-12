@@ -24,8 +24,7 @@ class SACNetwork(torch.nn.Module):
 
 class SACAgent(AbstractAgent):
     def __init__(self, state_dim: tuple, action_dim: tuple, config: dataclass) -> None:
-        super().__init__(state_dim=state_dim, action_dim=action_dim,
-                         agent_config=config, model=SACNetwork)
+        super().__init__(state_dim=state_dim, action_dim=action_dim, agent_config=config, model=SACNetwork)
 
     def select_action(self, state: np.ndarray) -> np.ndarray:
         raise NotImplementedError("SAC action selection not implemented yet.")

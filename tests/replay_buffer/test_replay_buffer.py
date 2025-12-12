@@ -21,8 +21,12 @@ def test_replay_buffer_add() -> None:
     done = False
     buffer.add_experience(state=state, action=action, reward=reward, next_state=next_state, done=done)
     assert len(buffer) == 1, f"Buffer length should be 1 after adding one experience, got {len(buffer)}"
-    assert (
-        buffer.storage[0] == (state, action, reward, next_state, done)
+    assert buffer.storage[0] == (
+        state,
+        action,
+        reward,
+        next_state,
+        done,
     ), f"Stored experience does not match the added experience. Expected {(state, action, reward, next_state, done)}, got {buffer.storage[0]}"
     assert buffer.next_idx == 1, f"Next index should be 1 after adding one experience, got {buffer.next_idx}"
 

@@ -56,8 +56,7 @@ def init_agent(agent_config: AgentConfig, opponent_config: OpponentConfig, state
     try:
         agent_class = AGENT_REGISTRY[mode]
     except KeyError:
-        raise ValueError(
-            f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
+        raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
     return agent_class(state_dim=state_dim, action_dim=action_dim, agent_config=agent_config, opponent_config=opponent_config)
 
 

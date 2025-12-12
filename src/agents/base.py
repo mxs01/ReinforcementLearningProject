@@ -8,13 +8,15 @@ import os
 import tempfile
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+
 import gymnasium as gym
-from hockey.hockey_env import HockeyEnv_BasicOpponent, HumanOpponent
 import numpy as np
 import torch
+from hockey.hockey_env import HockeyEnv_BasicOpponent, HumanOpponent
 from replay_buffer.base import AbstractReplayBuffer
-from utils.constants import EVALUATION_SEEDS, AVAILABLE_OPPONENTS
+from utils.constants import EVALUATION_SEEDS
 from utils.custom_parser import OpponentConfig
+
 import wandb
 
 
@@ -72,7 +74,6 @@ class AbstractAgent(ABC):
             optimizer (torch.optim.Optimizer): Optimizer instance.
         """
         try:
-
             logging.info(f"Evaluating model for checkpoint at step {step}...")
 
             val_loss, val_reward, win_ratio = self.eval()
@@ -93,19 +94,17 @@ class AbstractAgent(ABC):
                     torch.save(checkpoint, out_file)
 
                     artifact = wandb.Artifact(
-                        name=artifact_name,
-                        type="model",
-                        description="Trained RL Agent Model",
-                        metadata={"step": step,
-                                  "val_reward": val_reward,
-                                  "val_loss": val_loss
-                                  }
+                        name=artifact_name, type="model", description="Trained RL Agent Model", metadata={"step": step, "val_reward": val_reward, "val_loss": val_loss}
                     )
                     artifact.add_file(out_file, name=model_name)
                     wandb.log_artifact(artifact, aliases=["latest", "best"])
 
         except Exception as e:
             logging.error(f"Failed to save checkpoint for step {step}: {e}")
+
+        finally:
+            logging.info("Checkpoint process completed.")
+            self.set_model_to_train()
 
     @abstractmethod
     def select_action(self, state: np.ndarray) -> np.ndarray:
@@ -117,8 +116,7 @@ class AbstractAgent(ABC):
         Returns:
             np.ndarray: Action chosen by the agent.
         """
-        raise NotImplementedError(
-            "select_action method must be implemented in subclasses.")
+        raise NotImplementedError("select_action method must be implemented in subclasses.")
 
     def dynamically_load_opponent(self, op_cfg: OpponentConfig) -> None:
         """Dynamically load an opponent agent based on the provided name.
@@ -127,16 +125,12 @@ class AbstractAgent(ABC):
             op_cfg (OpponentConfig): Configuration for the opponent agent.
         """
         logging.info(f"Loading opponent agent: {op_cfg.opponent_name}")
-        if op_cfg.opponent_name == 'basic':
-            self.opponent = HockeyEnv_BasicOpponent(env=self._train_env,
-                                                    mode=op_cfg.mode,
-                                                    weak_opponent=op_cfg.weak_opponent)
-        elif op_cfg.opponent_name == 'human':
-            self.opponent = HumanOpponent(
-                env=self._train_env,  player=op_cfg.player)
+        if op_cfg.opponent_name == "basic":
+            self.opponent = HockeyEnv_BasicOpponent(env=self._train_env, mode=op_cfg.mode, weak_opponent=op_cfg.weak_opponent)
+        elif op_cfg.opponent_name == "human":
+            self.opponent = HumanOpponent(env=self._train_env, player=op_cfg.player)
         else:
-            raise ValueError(
-                f"Opponent '{op_cfg.opponent_name}' is not recognized.")
+            raise ValueError(f"Opponent '{op_cfg.opponent_name}' is not recognized.")
 
     @abstractmethod
     def train(self, replay_buffer: AbstractReplayBuffer) -> None:
@@ -145,8 +139,7 @@ class AbstractAgent(ABC):
         Args:
             replay_buffer (AbstractReplayBuffer): Replay buffer instance.
         """
-        raise NotImplementedError(
-            "train method must be implemented in subclasses.")
+        raise NotImplementedError("train method must be implemented in subclasses.")
 
     def eval(self) -> None:
         """Evaluate the agent's performance."""
@@ -157,7 +150,6 @@ class AbstractAgent(ABC):
         self.set_model_to_eval()
 
         with torch.no_grad():
-
             for episode, seed in enumerate(EVALUATION_SEEDS):
                 total_episode_reward = 0.0
                 outcome = False
@@ -166,8 +158,7 @@ class AbstractAgent(ABC):
                 while True:
                     action = self.select_action(state)
                     # swapped the actions here for right player
-                    next_state, reward, terminated, truncated, info = self._eval_env.step(
-                        action)
+                    next_state, reward, terminated, truncated, info = self._eval_env.step(action)
 
                     done = terminated or truncated
 
@@ -191,8 +182,7 @@ class AbstractAgent(ABC):
                         episode_wins.append(winner)
                         break
 
-                logging.info(
-                    f"Evaluation Episode {episode + 1:>8}: Reward = {total_episode_reward::>10.2f} | Outcome={outcome} | Started: {self._eval_env.one_starts}")
+                logging.info(f"Evaluation Episode {episode + 1:>8}: Reward = {total_episode_reward::>10.2f} | Outcome={outcome} | Started: {self._eval_env.one_starts}")
 
         episode_rewards = np.array(episode_rewards, np.float32)
         episode_wins = np.array(episode_wins, np.int8)
