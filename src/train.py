@@ -50,8 +50,8 @@ def train(
             target_net.load_state_dict(policy_net.state_dict())
             target_net.set_model_to_eval()
 
-        if step % 1000 == 0:
-            logging.info(f"Training step: {step}/{config.timesteps}")
+        if step % config.checkpoint_frequency == 0 and step > 0:
+            
             target_net.save_checkpoint(artifact_name=config.agent_name, step=step, optimizer_checkpoint=optimizer)
 
 
@@ -66,6 +66,7 @@ def main() -> None:
 
     # Setup the Hockey environment
     env = hockey_env.HockeyEnv()
+    
     state_shape = env.observation_space.shape
 
     # continous action space
