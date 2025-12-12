@@ -116,7 +116,8 @@ class AbstractAgent(ABC):
         Returns:
             np.ndarray: Action chosen by the agent.
         """
-        raise NotImplementedError("select_action method must be implemented in subclasses.")
+        raise NotImplementedError(
+            "select_action method must be implemented in subclasses.")
 
     def dynamically_load_opponent(self, op_cfg: OpponentConfig) -> None:
         """Dynamically load an opponent agent based on the provided name.
@@ -126,20 +127,41 @@ class AbstractAgent(ABC):
         """
         logging.info(f"Loading opponent agent: {op_cfg.opponent_name}")
         if op_cfg.opponent_name == "basic":
-            self.opponent = HockeyEnv_BasicOpponent(env=self._train_env, mode=op_cfg.mode, weak_opponent=op_cfg.weak_opponent)
+            self.opponent = HockeyEnv_BasicOpponent(
+                env=self._train_env, mode=op_cfg.mode, weak_opponent=op_cfg.weak_opponent)
         elif op_cfg.opponent_name == "human":
-            self.opponent = HumanOpponent(env=self._train_env, player=op_cfg.player)
+            self.opponent = HumanOpponent(
+                env=self._train_env, player=op_cfg.player)
         else:
-            raise ValueError(f"Opponent '{op_cfg.opponent_name}' is not recognized.")
+            raise ValueError(
+                f"Opponent '{op_cfg.opponent_name}' is not recognized.")
 
     @abstractmethod
-    def train(self, replay_buffer: AbstractReplayBuffer) -> None:
+    def _train(self, replay_buffer: AbstractReplayBuffer) -> torch.Tensor:
         """Train the agent using experiences from the replay buffer.
 
         Args:
             replay_buffer (AbstractReplayBuffer): Replay buffer instance.
+
+        Returns:
+            float: Training loss value.
         """
-        raise NotImplementedError("train method must be implemented in subclasses.")
+        raise NotImplementedError(
+            "train method must be implemented in subclasses.")
+
+    def train(self, replay_buffer: AbstractReplayBuffer) -> float:
+        """Wrapper to ensure consistent W&B logging
+
+        Args:
+            replay_buffer (AbstractReplayBuffer): _description_
+
+        Returns:
+            float: _description_
+        """
+
+        loss = self._train(replay_buffer).item()
+        wandb.log({"train/loss": loss})
+        return loss
 
     def eval(self) -> None:
         """Evaluate the agent's performance."""
@@ -158,7 +180,8 @@ class AbstractAgent(ABC):
                 while True:
                     action = self.select_action(state)
                     # swapped the actions here for right player
-                    next_state, reward, terminated, truncated, info = self._eval_env.step(action)
+                    next_state, reward, terminated, truncated, info = self._eval_env.step(
+                        action)
 
                     done = terminated or truncated
 
@@ -182,7 +205,8 @@ class AbstractAgent(ABC):
                         episode_wins.append(winner)
                         break
 
-                logging.info(f"Evaluation Episode {episode + 1:>8}: Reward = {total_episode_reward::>10.2f} | Outcome={outcome} | Started: {self._eval_env.one_starts}")
+                logging.info(
+                    f"Evaluation Episode {episode + 1:>8}: Reward = {total_episode_reward::>10.2f} | Outcome={outcome} | Started: {self._eval_env.one_starts}")
 
         episode_rewards = np.array(episode_rewards, np.float32)
         episode_wins = np.array(episode_wins, np.int8)
