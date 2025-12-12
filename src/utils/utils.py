@@ -1,6 +1,7 @@
 """
-	@fileoverview Utility functions for reinforcement learning project.
+@fileoverview Utility functions for reinforcement learning project.
 """
+
 import numpy as np
 
 
