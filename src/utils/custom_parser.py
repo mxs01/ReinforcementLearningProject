@@ -80,8 +80,7 @@ class BaseCLIParser(ArgumentParser, ABC):
         self.add_argument("--weak_opponent", action="store_true", default=False, help="Flag to indicate if the opponent is weak.")
         self.add_argument("--player", type=int, choices=[0, 1], default=None, help="Player number for the agent (0 or 1). If None, assigned randomly.")
 
-    def _create_opponent_config(self) -> OpponentConfig:
-        args = vars(self.parse_args())
+    def _create_opponent_config(self, args: dict) -> OpponentConfig:
         opponent_config = OpponentConfig(
             opponent_name=args.pop("opponent_name"),
             weak_opponent=args.pop("weak_opponent"),
@@ -142,14 +141,14 @@ class TrainingCLIParser(BaseCLIParser):
     def parse_to_dataclass(self) -> TrainingConfig:
         args = vars(self.parse_args())
 
-        agent_config = AgentConfig(agent_mode=args.pop("agent_mode"), agent_filename=args.pop("agent_filename"))
+        agent_config = AgentConfig(agent_mode=args.pop("agent_mode"), agent_filename=args["agent_filename"])
 
         replay_buffer_config = ReplayBufferConfig(
             buffer_name=args.pop("replay_buffer"),
             buffer_size=args.pop("buffer_size"),
         )
 
-        opponent_config = self._create_opponent_config()
+        opponent_config = self._create_opponent_config(args)
 
         return TrainingConfig(agent=agent_config, replay_buffer=replay_buffer_config, opponent=opponent_config, **args)
 
@@ -166,5 +165,5 @@ class EvalCLIParser(BaseCLIParser):
 
     def parse_to_dataclass(self) -> EvalConfig:
         args = vars(self.parse_args())
-        opponent_config = self._create_opponent_config()
+        opponent_config = self._create_opponent_config(args)
         return EvalConfig(opponent=opponent_config, **args)

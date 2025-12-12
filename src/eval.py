@@ -7,9 +7,12 @@ import gymnasium as gym
 import torch
 from agents import AbstractAgent, init_agent
 from hockey.hockey_env import HockeyEnv
-from utils.constants import EVALUATION_SEEDS
+from utils.constants import ENTITY_NAME, EVALUATION_SEEDS, PROJECT_NAME
 from utils.custom_parser import AgentConfig, EvalCLIParser, EvalConfig
+from utils.logger import setup_logger
 from utils.wb import download_model_artifact
+
+import wandb
 
 
 def eval_agent(cfg: EvalConfig, agent: AbstractAgent) -> None:
@@ -20,8 +23,8 @@ def eval_agent(cfg: EvalConfig, agent: AbstractAgent) -> None:
 def main() -> None:
     """Main logic for the model evaluation"""
     config = EvalCLIParser().parse_to_dataclass()
+    setup_logger(config.log_level, config.file_logging)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
     env = HockeyEnv()
 
     state, _ = env.reset()
@@ -42,7 +45,7 @@ def main() -> None:
         run_path=config.run_path,
         tag=config.tag,
     )
-    checkpoint = torch.load(os.path.join(artifact_dir, f"{config.agent_filename}.pth"))
+    checkpoint = torch.load(os.path.join(artifact_dir, f"{config.agent_filename}.pth"), weights_only=False)
 
     state_dict = checkpoint.get("model_state_dict", checkpoint)
     if not state_dict:
@@ -71,4 +74,10 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    with wandb.init(
+        project=PROJECT_NAME,
+        entity=ENTITY_NAME,
+        mode="disabled",
+        job_type="evaluation",
+    ):
+        main()

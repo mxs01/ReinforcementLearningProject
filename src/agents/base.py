@@ -139,7 +139,6 @@ class AbstractAgent(ABC):
         with torch.no_grad():
             for episode, seed in enumerate(seeds):
                 total_episode_reward = 0.0
-                outcome = False
                 state, _ = self._eval_env.reset(seed=seed)
 
                 while True:
@@ -161,19 +160,14 @@ class AbstractAgent(ABC):
                         # Winner logic
                         # -1 = loss, 0 = draw, 1 = win
                         winner = info.get("winner", -1)
-                        if winner == 1:
-                            outcome = "Win"
-                        elif winner == 0:
-                            outcome = "Draw"
-                        else:
-                            outcome = "Loss"
 
                         episode_rewards.append(total_episode_reward)
                         episode_wins.append(winner)
                         break
 
-                logging.info(f"Evaluation Episode {episode + 1:>8}: Reward = {total_episode_reward::>10.2f} | Outcome={outcome} | Started: {self._eval_env.one_starts}")
-
+                logging.info(
+                    f"Evaluation Episode {episode + 1:>8}: Started: {self._eval_env.one_starts} | Wins: {episode_wins.count(1):>7}/{len(episode_wins):>7} | Draws: {episode_wins.count(0):>7}/{len(episode_wins):>7} | Losses: {episode_wins.count(-1):>7}/{len(episode_wins):>7}"
+                )
         episode_rewards = np.array(episode_rewards, np.float32)
         episode_wins = np.array(episode_wins, np.int8)
 
@@ -195,6 +189,7 @@ class AbstractAgent(ABC):
             }
         )
 
+        logging.info("########################################################################")
         logging.info("Performance over Evaluation Episodes:")
         logging.info(f"Average Reward: {avg_reward::>10.2f}")
         logging.info(f"Median Reward: {median_reward::>10.2f}")
