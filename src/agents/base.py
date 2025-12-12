@@ -16,7 +16,7 @@ from hockey.hockey_env import HockeyEnv_BasicOpponent, HumanOpponent
 from replay_buffer.base import AbstractReplayBuffer
 from utils.constants import EVALUATION_SEEDS
 from utils.custom_parser import OpponentConfig
-
+from utils.utils import compute_running_mean
 import wandb
 
 
@@ -30,7 +30,7 @@ class AbstractAgent(ABC):
         self._eval_env = eval_env
 
         self.device = torch.device("cpu")
-        self._val_best_ratio = -float("Inf")
+        self._avg_eval_reward = -float("Inf")
 
         self.dynamically_load_opponent(opponent_config)
 
@@ -65,60 +65,6 @@ class AbstractAgent(ABC):
         self.model.train()
         logging.info("Model set to training mode.")
 
-    def save_checkpoint(self, artifact_name: str, step: int, optimizer: torch.optim.Optimizer) -> None:
-        """Save model and optimizer states as a W&B artifact.
-
-        Args:
-            artifact_name (str): Name of the model artifact.
-            step (int): Training step number associated with checkpoint.
-            optimizer (torch.optim.Optimizer): Optimizer instance.
-        """
-        try:
-            logging.info(f"Evaluating model for checkpoint at step {step}...")
-
-            val_loss, val_reward, win_ratio = self.eval()
-
-            if win_ratio > self._val_best_ratio:
-                self._val_best_ratio = win_ratio
-                logging.info(f"Saving checkpoint at step {step}...")
-                with tempfile.TemporaryDirectory() as tmpdir:
-                    model_name = f"{artifact_name}.pth"
-                    out_file = os.path.join(tmpdir, model_name)
-
-                    checkpoint = {
-                        "step": step,
-                        "model_state_dict": self.model.state_dict(),
-                        "optimizer_state_dict": optimizer.state_dict(),
-                    }
-
-                    torch.save(checkpoint, out_file)
-
-                    artifact = wandb.Artifact(
-                        name=artifact_name, type="model", description="Trained RL Agent Model", metadata={"step": step, "val_reward": val_reward, "val_loss": val_loss}
-                    )
-                    artifact.add_file(out_file, name=model_name)
-                    wandb.log_artifact(artifact, aliases=["latest", "best"])
-
-        except Exception as e:
-            logging.error(f"Failed to save checkpoint for step {step}: {e}")
-
-        finally:
-            logging.info("Checkpoint process completed.")
-            self.set_model_to_train()
-
-    @abstractmethod
-    def select_action(self, state: np.ndarray) -> np.ndarray:
-        """Select an action based on the current state.
-
-        Args:
-            state (np.ndarray): Current environment state.
-
-        Returns:
-            np.ndarray: Action chosen by the agent.
-        """
-        raise NotImplementedError(
-            "select_action method must be implemented in subclasses.")
-
     def dynamically_load_opponent(self, op_cfg: OpponentConfig) -> None:
         """Dynamically load an opponent agent based on the provided name.
 
@@ -136,19 +82,6 @@ class AbstractAgent(ABC):
             raise ValueError(
                 f"Opponent '{op_cfg.opponent_name}' is not recognized.")
 
-    @abstractmethod
-    def _train(self, replay_buffer: AbstractReplayBuffer) -> torch.Tensor:
-        """Train the agent using experiences from the replay buffer.
-
-        Args:
-            replay_buffer (AbstractReplayBuffer): Replay buffer instance.
-
-        Returns:
-            float: Training loss value.
-        """
-        raise NotImplementedError(
-            "train method must be implemented in subclasses.")
-
     def train(self, replay_buffer: AbstractReplayBuffer) -> float:
         """Wrapper to ensure consistent W&B logging
 
@@ -159,12 +92,28 @@ class AbstractAgent(ABC):
             float: _description_
         """
 
-        loss = self._train(replay_buffer).item()
-        wandb.log({"train/loss": loss})
-        return loss
+        training_metrics = self._train(replay_buffer).item()
 
-    def eval(self) -> None:
-        """Evaluate the agent's performance."""
+        if "loss" not in training_metrics:
+            raise KeyError(
+                "Training metrics must include 'loss' key for logging.")
+
+        # log metrics to W&B with train prefix.
+        metrics = {f"train/{key}": value for key,
+                   value in training_metrics.items()}
+
+        wandb.log(metrics)
+        return training_metrics["loss"]
+
+    def eval(self, step: int) -> tuple[float, float]:
+        """Evaluate the model for step k.
+
+        Args:
+            step (int): current step in training loop
+
+        Returns:
+            tuple[float, float]: avg reward, win_ratio
+        """
 
         episode_rewards = []
         episode_wins = []
@@ -217,6 +166,16 @@ class AbstractAgent(ABC):
         losses_ratio = np.sum(episode_wins == -1.0) / len(episode_wins)
         draw_ratio = np.sum(episode_wins == 0.0) / len(episode_wins)
 
+        wandb.log({
+            "eval/reward": wandb.Histogram(episode_rewards),
+            "eval/avg_reward": avg_reward,
+            "eval/median_reward": median_reward,
+            "eval/win_ratio": win_ratio,
+            "eval/draw_ratio": draw_ratio,
+            "eval/losses_ratio": losses_ratio,
+            "step": step,
+        })
+
         logging.info("Performance over Evaluation Episodes:")
         logging.info(f"Average Reward: {avg_reward::>10.2f}")
         logging.info(f"Median Reward: {median_reward::>10.2f}")
@@ -224,4 +183,71 @@ class AbstractAgent(ABC):
         logging.info(f"Draw Ratio: {draw_ratio::>10.2f}")
         logging.info(f"Losses Ratio: {losses_ratio::>10.2f}")
 
-        return avg_reward, median_reward, win_ratio
+        return avg_reward, win_ratio
+
+    def save_checkpoint(self, artifact_name: str, step: int, optimizer: torch.optim.Optimizer) -> None:
+        """Save model and optimizer states as a W&B artifact.
+
+        Args:
+            artifact_name (str): Name of the model artifact.
+            step (int): Training step number associated with checkpoint.
+            optimizer (torch.optim.Optimizer): Optimizer instance.
+        """
+        try:
+            logging.info(f"Evaluating model for checkpoint at step {step}...")
+
+            avg_eval_reward, avg_eval_win_ratio = self.eval(step=step)
+
+            if avg_eval_reward > self._avg_eval_reward:
+                self._avg_eval_reward = avg_eval_reward
+                logging.info(f"Saving checkpoint at step {step}...")
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    model_name = f"{artifact_name}.pth"
+                    out_file = os.path.join(tmpdir, model_name)
+
+                    checkpoint = {
+                        "step": step,
+                        "model_state_dict": self.model.state_dict(),
+                        "optimizer_state_dict": optimizer.state_dict(),
+                    }
+
+                    torch.save(checkpoint, out_file)
+
+                    artifact = wandb.Artifact(
+                        name=artifact_name, type="model", description="Trained RL Agent Model", metadata={"step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio}
+                    )
+                    artifact.add_file(out_file, name=model_name)
+                    wandb.log_artifact(artifact, aliases=["latest", "best"])
+
+        except Exception as e:
+            logging.error(f"Failed to save checkpoint for step {step}: {e}")
+
+        finally:
+            logging.info("Checkpoint process completed.")
+            self.set_model_to_train()
+
+    @abstractmethod
+    def select_action(self, state: np.ndarray) -> np.ndarray:
+        """Select an action based on the current state.
+
+        Args:
+            state (np.ndarray): Current environment state.
+
+        Returns:
+            np.ndarray: Action chosen by the agent.
+        """
+        raise NotImplementedError(
+            "select_action method must be implemented in subclasses.")
+
+    @abstractmethod
+    def _train(self, replay_buffer: AbstractReplayBuffer) -> dict:
+        """Train the agent using experiences from the replay buffer.
+
+        Args:
+            replay_buffer (AbstractReplayBuffer): Replay buffer instance.
+
+        Returns:
+            dict: training metrics to log to W&B.
+        """
+        raise NotImplementedError(
+            "train method must be implemented in subclasses.")
