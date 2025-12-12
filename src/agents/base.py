@@ -73,11 +73,13 @@ class AbstractAgent(ABC):
         """
         logging.info(f"Loading opponent agent: {op_cfg.opponent_name}")
         if op_cfg.opponent_name == "basic":
-            self.opponent = BasicOpponent(mode=op_cfg.mode, weak_opponent=op_cfg.weak_opponent)
+            self.opponent = BasicOpponent(weak=op_cfg.weak_opponent)
         elif op_cfg.opponent_name == "human":
-            self.opponent = HumanOpponent(env=self._train_env, player=op_cfg.player)
+            self.opponent = HumanOpponent(
+                env=self._train_env, player=op_cfg.player)
         else:
-            raise ValueError(f"Opponent '{op_cfg.opponent_name}' is not recognized.")
+            raise ValueError(
+                f"Opponent '{op_cfg.opponent_name}' is not recognized.")
 
     def train(self, replay_buffer: AbstractReplayBuffer, step: int) -> float:
         """Wrapper to ensure consistent W&B logging
@@ -92,10 +94,12 @@ class AbstractAgent(ABC):
         training_metrics = self._train(replay_buffer)
 
         if "loss" not in training_metrics:
-            raise KeyError("Training metrics must include 'loss' key for logging.")
+            raise KeyError(
+                "Training metrics must include 'loss' key for logging.")
 
         # log metrics to W&B with train prefix.
-        metrics = {f"train/{key}": value for key, value in training_metrics.items()}
+        metrics = {f"train/{key}": value for key,
+                   value in training_metrics.items()}
 
         metrics["step"] = step
 
@@ -129,7 +133,8 @@ class AbstractAgent(ABC):
                     state_opp = self._eval_env.obs_agent_two()
                     op_action = self.opponent.act(state_opp)
                     # swapped the actions here for right player
-                    next_state, reward, terminated, truncated, info = self._eval_env.step(np.hstack((action, op_action)))
+                    next_state, reward, terminated, truncated, info = self._eval_env.step(
+                        np.hstack((action, op_action)))
 
                     done = terminated or truncated
 
@@ -153,7 +158,8 @@ class AbstractAgent(ABC):
                         episode_wins.append(winner)
                         break
 
-                logging.info(f"Evaluation Episode {episode + 1:>8}: Reward = {total_episode_reward::>10.2f} | Outcome={outcome} | Started: {self._eval_env.one_starts}")
+                logging.info(
+                    f"Evaluation Episode {episode + 1:>8}: Reward = {total_episode_reward::>10.2f} | Outcome={outcome} | Started: {self._eval_env.one_starts}")
 
         episode_rewards = np.array(episode_rewards, np.float32)
         episode_wins = np.array(episode_wins, np.int8)
@@ -217,7 +223,8 @@ class AbstractAgent(ABC):
                         name=artifact_name,
                         type="model",
                         description="Trained RL Agent Model",
-                        metadata={"step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
+                        metadata={
+                            "step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
                     )
                     artifact.add_file(out_file, name=model_name)
                     wandb.log_artifact(artifact, aliases=["latest", "best"])
@@ -239,7 +246,8 @@ class AbstractAgent(ABC):
         Returns:
             np.ndarray: Action chosen by the agent.
         """
-        raise NotImplementedError("select_action method must be implemented in subclasses.")
+        raise NotImplementedError(
+            "select_action method must be implemented in subclasses.")
 
     @abstractmethod
     def _train(self, replay_buffer: AbstractReplayBuffer) -> dict:
@@ -251,4 +259,5 @@ class AbstractAgent(ABC):
         Returns:
             dict: training metrics to log to W&B.
         """
-        raise NotImplementedError("train method must be implemented in subclasses.")
+        raise NotImplementedError(
+            "train method must be implemented in subclasses.")

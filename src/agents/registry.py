@@ -7,7 +7,7 @@ import pkgutil
 
 import torch.nn as nn
 from utils.custom_parser import AgentConfig, OpponentConfig
-
+import gymnasium as gym
 from agents import AbstractAgent
 from agents import __path__ as agents_path
 
@@ -38,7 +38,7 @@ fill_agent_registry_dynamically()
 print(AGENT_REGISTRY)
 
 
-def init_agent(agent_config: AgentConfig, opponent_config: OpponentConfig, state_dim: tuple, action_dim: tuple) -> AbstractAgent:
+def init_agent(agent_config: AgentConfig, opponent_config: OpponentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> AbstractAgent:
     """Dynamic Initialization for RL Agent based on string
 
     Args:
@@ -56,8 +56,9 @@ def init_agent(agent_config: AgentConfig, opponent_config: OpponentConfig, state
     try:
         agent_class = AGENT_REGISTRY[mode]
     except KeyError:
-        raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
-    return agent_class(state_dim=state_dim, action_dim=action_dim, agent_config=agent_config, opponent_config=opponent_config)
+        raise ValueError(
+            f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
+    return agent_class(state_dim=state_dim, action_dim=action_dim, agent_config=agent_config, opponent_config=opponent_config, train_env=train_env, eval_env=eval_env)
 
 
 if __name__ == "__main__":

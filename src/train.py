@@ -82,16 +82,17 @@ def main() -> None:
         logging.info(f"{key:<15}: {value!s:>10}")
 
     # Setup the Hockey environment
-    env = hockey_env.HockeyEnv()
+    train_env = hockey_env.HockeyEnv()
+    eval_env = hockey_env.HockeyEnv()
 
-    state_shape = env.observation_space.shape
+    state_shape = train_env.observation_space.shape
 
     # continous action space
-    if isinstance(env.action_space, gym.spaces.Box):
-        action_dim = env.action_space.shape[0]
+    if isinstance(train_env.action_space, gym.spaces.Box):
+        action_dim = train_env.action_space.shape[0]
     # discrete action space
     else:
-        action_dim = env.action_space.n
+        action_dim = train_env.action_space.n
 
     logging.info(
         f"State space shape: {state_shape} | Action space dimension: {action_dim}")
@@ -104,9 +105,17 @@ def main() -> None:
 
     logging.info("Initializing agents")
     policy_net = init_agent(agent_config=config.agent,
-                            state_dim=state_shape, action_dim=action_dim)
+                            opponent_config=config.opponent,
+                            state_dim=state_shape,
+                            action_dim=action_dim,
+                            train_env=train_env,
+                            eval_env=eval_env)
     target_net = init_agent(agent_config=config.agent,
-                            state_dim=state_shape, action_dim=action_dim)
+                            opponent_config=config.opponent,
+                            state_dim=state_shape,
+                            action_dim=action_dim,
+                            train_env=train_env,
+                            eval_env=eval_env)
 
     # move agents to device
     policy_net.to(device)
@@ -132,6 +141,7 @@ def main() -> None:
     # Setup optuna if config.optimize is True
 
     # # Start the training loop with the provided configurations
+    # raise NotImplementedError("Training loop is not implemented yet.")
     # train(replay_buffer=replay_buffer, policy_net=policy_net,
     #       target_net=target_net, optimizer=optimizer, device=device, config=config)
 

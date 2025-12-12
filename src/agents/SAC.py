@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 from replay_buffer.base import AbstractReplayBuffer
-
+import gymnasium as gym
 from agents.base import AbstractAgent
 
 
@@ -23,11 +23,28 @@ class SACNetwork(torch.nn.Module):
 
 
 class SACAgent(AbstractAgent):
-    def __init__(self, state_dim: tuple, action_dim: tuple, config: dataclass) -> None:
-        super().__init__(state_dim=state_dim, action_dim=action_dim, agent_config=config, model=SACNetwork)
+    def __init__(self, agent_config: dataclass, opponent_config: dataclass, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
+        """Constructor for an SAC Agent
+
+        Args:
+            agent_config (dataclass): configuration of the agent itself
+            opponent_config (dataclass): configuration for the opponent agent
+            state_dim (tuple): the state dimensions
+            action_dim (tuple): the action dimension
+            train_env (gym.Env): the training gymnasium environment
+            eval_env (gym.Env): the evaluation gymnasium environment
+        """
+        super().__init__(model=SACNetwork,
+                         state_dim=state_dim,
+                         action_dim=action_dim,
+                         agent_config=agent_config,
+                         opponent_config=opponent_config,
+                         train_env=train_env,
+                         eval_env=eval_env
+                         )
 
     def select_action(self, state: np.ndarray) -> np.ndarray:
-        raise NotImplementedError("SAC action selection not implemented yet.")
+        pass
 
-    def train(self, replay_buffer: AbstractReplayBuffer) -> None:
-        raise NotImplementedError("SAC training logic not implemented yet.")
+    def _train(self, replay_buffer: AbstractReplayBuffer) -> None:
+        pass
