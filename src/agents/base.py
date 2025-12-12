@@ -9,7 +9,7 @@ import tempfile
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 import gymnasium as gym
-from hockey import hockey_env
+from hockey.hockey_env import HockeyEnv_BasicOpponent, HumanOpponent
 import numpy as np
 import torch
 from replay_buffer.base import AbstractReplayBuffer
@@ -19,10 +19,10 @@ import wandb
 
 
 class AbstractAgent(ABC):
-    def __init__(self, model: torch.nn, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env, config: dataclass) -> None:
+    def __init__(self, agent_config: dataclass, opponent_config: dataclass, model: torch.nn, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
         super().__init__()
         self.model = model(state_dim, action_dim)
-        self.config = config
+        self.agent_config = agent_config
 
         self._train_env = train_env
         self._eval_env = eval_env
@@ -30,37 +30,7 @@ class AbstractAgent(ABC):
         self.device = torch.device("cpu")
         self._val_best_ratio = -float("Inf")
 
-    def set_train_env(self, env: gym.Env) -> None:
-        """Set the training environment for the agent.
-
-        Args:
-            env (gym.Env): Training environment instance.
-        """
-        self._train_env = env
-
-    def get_train_env(self) -> gym.Env:
-        """Get the training environment.
-
-        Returns:
-            gym.Env: Training environment instance.
-        """
-        return self._train_env
-
-    def set_eval_env(self, env: object) -> None:
-        """Set the evaluation environment for the agent.
-
-        Args:
-            env (object): Evaluation environment instance.
-        """
-        self._eval_env = env
-
-    def get_eval_env(self) -> gym.Env:
-        """Get the evaluation environment.
-
-        Returns:
-            gym.Env: Evaluation environment instance.
-        """
-        return self._eval_env
+        self.dynamically_load_opponent(opponent_config)
 
     def get_parameters(self) -> dict:
         """Get model parameters.
@@ -150,22 +120,23 @@ class AbstractAgent(ABC):
         raise NotImplementedError(
             "select_action method must be implemented in subclasses.")
 
-    def dynamically_load_opponent(self, cfg: OpponentConfig) -> None:
+    def dynamically_load_opponent(self, op_cfg: OpponentConfig) -> None:
         """Dynamically load an opponent agent based on the provided name.
 
         Args:
-            opponent_name (str): Name of the opponent agent to load.
+            op_cfg (OpponentConfig): Configuration for the opponent agent.
         """
-        logging.info(f"Loading opponent agent: {cfg.opponent_name}")
-        if cfg.opponent_name == 'basic':
-            self.opponent = hockey_env.HockeyEnv_BasicOpponent(
-                env=self._train_env, mode=cfg.mode, weak_opponent=cfg.weak_opponent)
-        elif cfg.opponent_name == 'human':
-            self.opponent = hockey_env.HumanOpponent(
-                env=self._train_env,  player=cfg.player)
+        logging.info(f"Loading opponent agent: {op_cfg.opponent_name}")
+        if op_cfg.opponent_name == 'basic':
+            self.opponent = HockeyEnv_BasicOpponent(env=self._train_env,
+                                                    mode=op_cfg.mode,
+                                                    weak_opponent=op_cfg.weak_opponent)
+        elif op_cfg.opponent_name == 'human':
+            self.opponent = HumanOpponent(
+                env=self._train_env,  player=op_cfg.player)
         else:
             raise ValueError(
-                f"Opponent '{cfg.opponent_name}' is not recognized.")
+                f"Opponent '{op_cfg.opponent_name}' is not recognized.")
 
     @abstractmethod
     def train(self, replay_buffer: AbstractReplayBuffer) -> None:
@@ -177,24 +148,14 @@ class AbstractAgent(ABC):
         raise NotImplementedError(
             "train method must be implemented in subclasses.")
 
-    def _is_left_player(self, eval=False) -> bool:
-        """Check if we are playing on the left or on the right side
+    def eval(self) -> None:
+        """Evaluate the agent's performance."""
 
-        Args:
-            eval (bool): Whether we are in evaluation mode or training mode.
+        episode_rewards = []
+        episode_wins = []
 
-        Returns:
-            bool: True if playing on the left side, False otherwise.
-        """
-        if eval:
-            state, _ = self._eval_env.reset()
-        else:
-            state, _ = self._train_env.reset()
-        return state[0] < 0
+        self.set_model_to_eval()
 
-    def _eval_player_left(self) -> None:
-        """Evaluate the player by playing the right side
-        """
         with torch.no_grad():
 
             for episode, seed in enumerate(EVALUATION_SEEDS):
@@ -203,10 +164,11 @@ class AbstractAgent(ABC):
                 state, _ = self._eval_env.reset(seed=seed)
 
                 while True:
-                    action_rl_agent = self.select_action(state)
-                    action_opponent = self._eval_env.sample_opponent_action()
+                    action = self.select_action(state)
+                    # swapped the actions here for right player
                     next_state, reward, terminated, truncated, info = self._eval_env.step(
                         action)
+
                     done = terminated or truncated
 
                     state = next_state
@@ -217,7 +179,6 @@ class AbstractAgent(ABC):
                         # check for win
                         # Winner logic
                         # -1 = loss, 0 = draw, 1 = win
-
                         winner = info.get("winner", -1)
                         if winner == 1:
                             outcome = "Win"
@@ -231,7 +192,7 @@ class AbstractAgent(ABC):
                         break
 
                 logging.info(
-                    f"Evaluation Episode {episode + 1:>8}: Reward = {total_episode_reward::>10.2f} | Outcome={outcome} | Side={'Left' if is_left_player else 'Right'} | Started: {has_started}")
+                    f"Evaluation Episode {episode + 1:>8}: Reward = {total_episode_reward::>10.2f} | Outcome={outcome} | Started: {self._eval_env.one_starts}")
 
         episode_rewards = np.array(episode_rewards, np.float32)
         episode_wins = np.array(episode_wins, np.int8)
@@ -250,21 +211,3 @@ class AbstractAgent(ABC):
         logging.info(f"Losses Ratio: {losses_ratio::>10.2f}")
 
         return avg_reward, median_reward, win_ratio
-
-    def _eval_player_right(self) -> None:
-        pass
-
-    def _eval(self):
-
-    def eval(self) -> None:
-        """Evaluate the agent's performance."""
-
-        episode_rewards = []
-        episode_wins = []
-
-        self.set_model_to_eval()
-
-        is_left_player = self._is_left_player(eval=True)
-        # check if we started on the left side
-        has_started = (self._eval_env.one_starts and is_left_player) or (
-            not self._eval_env.one_starts and not is_left_player)
