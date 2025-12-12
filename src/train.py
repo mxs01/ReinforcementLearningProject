@@ -71,6 +71,7 @@ def train(
 
 
 def main() -> None:
+    """Entry point for training RL Agent"""
     config = TrainingCLIParser().parse_to_dataclass()
     setup_logger(config.log_level, config.file_logging)
     # store CLI config as run config without creating a metric

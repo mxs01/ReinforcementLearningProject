@@ -5,6 +5,12 @@
 import os
 from typing import Literal
 
+################################ PATH CONSTANTS ################################################
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+LOGS_DIR = os.path.join(BASE_DIR, "logs")
+print("LOGS_DIR", LOGS_DIR)
+os.makedirs(LOGS_DIR, exist_ok=True)
+
 ################################ W&B Constants ###########################################
 # online: sync to cloud
 # offline: log to disk only
