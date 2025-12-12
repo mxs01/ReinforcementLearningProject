@@ -13,7 +13,6 @@ import gymnasium as gym
 import numpy as np
 import torch
 from hockey.hockey_env import BasicOpponent, HumanOpponent
-from utils.constants import EVALUATION_SEEDS
 from utils.custom_parser import OpponentConfig
 
 import wandb
@@ -29,7 +28,7 @@ class AbstractAgent(ABC):
         self._eval_env = eval_env
 
         self.device = torch.device("cpu")
-        self._avg_eval_reward = -float("Inf")
+        self._eval_win_ratio = -1.0
 
         self.dynamically_load_opponent(opponent_config)
 
@@ -121,11 +120,12 @@ class AbstractAgent(ABC):
         wandb.log(metrics)
         return training_metrics["loss"].item()
 
-    def eval(self, step: int) -> tuple[float, float]:
+    def eval(self, step: int, seeds: list[int]) -> tuple[float, float]:
         """Evaluate the model for step k.
 
         Args:
             step (int): current step in training loop
+            seeds (list[int]): list of seeds for evaluation episodes
 
         Returns:
             tuple[float, float]: avg reward, win_ratio
@@ -137,7 +137,7 @@ class AbstractAgent(ABC):
         self.set_model_to_eval()
 
         with torch.no_grad():
-            for episode, seed in enumerate(EVALUATION_SEEDS):
+            for episode, seed in enumerate(seeds):
                 total_episode_reward = 0.0
                 outcome = False
                 state, _ = self._eval_env.reset(seed=seed)
@@ -204,21 +204,22 @@ class AbstractAgent(ABC):
 
         return avg_reward, win_ratio
 
-    def save_checkpoint(self, artifact_name: str, step: int, optimizer: torch.optim.Optimizer) -> None:
+    def save_checkpoint(self, artifact_name: str, step: int, optimizer: torch.optim.Optimizer, seeds: list[int]) -> None:
         """Save model and optimizer states as a W&B artifact.
 
         Args:
             artifact_name (str): Name of the model artifact.
             step (int): Training step number associated with checkpoint.
             optimizer (torch.optim.Optimizer): Optimizer instance.
+            seeds (list[int]): list of seeds for evaluation episodes
         """
         try:
             logging.info(f"Evaluating model for checkpoint at step {step}...")
 
-            avg_eval_reward, avg_eval_win_ratio = self.eval(step=step)
+            avg_eval_reward, avg_eval_win_ratio = self.eval(step=step, seeds=seeds)
 
-            if avg_eval_reward > self._avg_eval_reward:
-                self._avg_eval_reward = avg_eval_reward
+            if avg_eval_win_ratio > self._eval_win_ratio:
+                self._eval_win_ratio = avg_eval_win_ratio
                 logging.info(f"Saving checkpoint at step {step}...")
                 with tempfile.TemporaryDirectory() as tmpdir:
                     model_name = f"{artifact_name}.pth"
@@ -228,6 +229,7 @@ class AbstractAgent(ABC):
                         "step": step,
                         "model_state_dict": self.model.state_dict(),
                         "optimizer_state_dict": optimizer.state_dict(),
+                        "agent_config": self.agent_config,
                     }
 
                     torch.save(checkpoint, out_file)

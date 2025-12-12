@@ -8,7 +8,7 @@ import torch
 from agents import AbstractAgent, init_agent
 from replay_buffer import init_replay_buffer
 from replay_buffer.base import AbstractReplayBuffer
-from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, PROJECT_NAME
+from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, PROJECT_NAME, TRAINING_SEEDS
 from utils.custom_parser import TrainingCLIParser, TrainingConfig
 from utils.logger import setup_logger
 
@@ -67,7 +67,7 @@ def train(
             target_net.set_model_to_eval()
 
         if step % config.checkpoint_frequency == 0 and step > 0:
-            target_net.save_checkpoint(artifact_name=config.agent.agent_mode, step=step, optimizer=optimizer)
+            target_net.save_checkpoint(artifact_name=config.agent.agent_mode, step=step, optimizer=optimizer, seeds=TRAINING_SEEDS)
 
 
 def main() -> None:

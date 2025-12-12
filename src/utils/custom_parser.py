@@ -7,12 +7,12 @@ from argparse import ArgumentParser, Namespace
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from utils.constants import AVAILABLE_LOG_LEVELS, AVAILABLE_OPPONENTS, AVAILABLE_REPLAY_BUFFERS
+from utils.constants import ALIASES, AVAILABLE_ALIASES, AVAILABLE_LOG_LEVELS, AVAILABLE_OPPONENTS, AVAILABLE_REPLAY_BUFFERS
 
 
 @dataclass
 class BaseConfig:
-    action_space_path: str
+    agent_filename: str
     no_display: bool
     log_level: str
     file_logging: bool
@@ -58,18 +58,36 @@ class TrainingConfig(BaseConfig):
 
 @dataclass
 class EvalConfig(BaseConfig):
-    path_to_model: str
+    run_path: str
+    download_dir: str
+    tag: ALIASES
+    opponent: OpponentConfig
 
 
 class BaseCLIParser(ArgumentParser, ABC):
     def __init__(self, description: str):
         super().__init__(description=description)
-        self.add_argument("--action_space_path", type=str, required=False, help="Path to the action space file.")
         self.add_argument("--no_display", action="store_true", default=False, help="Flag to disable environment rendering during evaluation.")
         # logging arguments
         self.add_argument("--log_level", type=str, choices=AVAILABLE_LOG_LEVELS, default="INFO", help="Logging level as string.")
         # the file logging configuration can be found in constants.py
         self.add_argument("--file_logging", action="store_true", default=False, help="Enable logging to a file. Defaults to False")
+
+        self.add_argument("--agent_filename", type=str, default="agent", help="Name of the file for logging purposes.")
+
+        # opponent specific arguments
+        self.add_argument("--opponent_name", type=str, choices=AVAILABLE_OPPONENTS, default="basic", help="Name of the opponent agent to load.")
+        self.add_argument("--weak_opponent", action="store_true", default=False, help="Flag to indicate if the opponent is weak.")
+        self.add_argument("--player", type=int, choices=[0, 1], default=None, help="Player number for the agent (0 or 1). If None, assigned randomly.")
+
+    def _create_opponent_config(self) -> OpponentConfig:
+        args = vars(self.parse_args())
+        opponent_config = OpponentConfig(
+            opponent_name=args.pop("opponent_name"),
+            weak_opponent=args.pop("weak_opponent"),
+            player=args.pop("player"),
+        )
+        return opponent_config
 
     @abstractmethod
     def parse_to_dataclass(self) -> Namespace:
@@ -103,7 +121,6 @@ class TrainingCLIParser(BaseCLIParser):
 
         # agent training arguments
         self.add_argument("--agent_mode", type=str, default="dummy", required=False, help="Mode of the agent. (filename without .py)")
-        self.add_argument("--agent_filename", type=str, default="agent", help="Name of the file for logging purposes.")
 
         # replay buffer arguments
         self.add_argument(
@@ -116,11 +133,6 @@ class TrainingCLIParser(BaseCLIParser):
         )
 
         self.add_argument("--buffer_size", type=int, default=1000000, help="Replay buffer size.")
-
-        # opponent specific arguments
-        self.add_argument("--opponent_name", type=str, choices=AVAILABLE_OPPONENTS, default="basic", help="Name of the opponent agent to load.")
-        self.add_argument("--weak_opponent", action="store_true", default=False, help="Flag to indicate if the opponent is weak.")
-        self.add_argument("--player", type=int, choices=[0, 1], default=None, help="Player number for the agent (0 or 1). If None, assigned randomly.")
 
         # optimizer arguments
         # TODO: integrate optuna optimization
@@ -137,11 +149,7 @@ class TrainingCLIParser(BaseCLIParser):
             buffer_size=args.pop("buffer_size"),
         )
 
-        opponent_config = OpponentConfig(
-            opponent_name=args.pop("opponent_name"),
-            weak_opponent=args.pop("weak_opponent"),
-            player=args.pop("player"),
-        )
+        opponent_config = self._create_opponent_config()
 
         return TrainingConfig(agent=agent_config, replay_buffer=replay_buffer_config, opponent=opponent_config, **args)
 
@@ -150,8 +158,13 @@ class EvalCLIParser(BaseCLIParser):
     def __init__(self):
         super().__init__(description="Argument Parser for the evaluation script.")
         # Add evaluation specific arguments here
-        self.add_argument("--path_to_model", type=str, required=True, help="Path to the trained model file.")
+        self.add_argument("--run_path", type=str, default="53h32nuu", required=True, help="Run path (copied from W&B) to load the trained agent.")
+
+        self.add_argument("--download_dir", type=str, default="./downloaded_models", help="Directory to download the model artifacts.")
+
+        self.add_argument("--tag", type=str, choices=list(AVAILABLE_ALIASES), default="best", help="Tag of the artifact to download.")
 
     def parse_to_dataclass(self) -> EvalConfig:
         args = vars(self.parse_args())
-        return EvalConfig(**args)
+        opponent_config = self._create_opponent_config()
+        return EvalConfig(opponent=opponent_config, **args)

@@ -3,13 +3,17 @@
 """
 
 import os
-from typing import Literal
+from typing import Literal, get_args
 
 ################################ PATH CONSTANTS ################################################
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 LOGS_DIR = os.path.join(BASE_DIR, "logs")
-print("LOGS_DIR", LOGS_DIR)
+
+DOWNLOADED_MODELS_DIR = os.path.join(BASE_DIR, "downloaded_models")
+
+# Create directories if they don't exist
 os.makedirs(LOGS_DIR, exist_ok=True)
+os.makedirs(DOWNLOADED_MODELS_DIR, exist_ok=True)
 
 ################################ W&B Constants ###########################################
 # online: sync to cloud
@@ -18,6 +22,8 @@ os.makedirs(LOGS_DIR, exist_ok=True)
 # shared: for use in shared environments like Colab -> don't use this
 ENABLE_WANDB_LOGGING: Literal["online", "offline", "disabled", "shared"] = "online"
 ARTIFACT_NAME = "agent"
+type ALIASES = Literal["latest", "best"]
+AVAILABLE_ALIASES = get_args(ALIASES)
 ################################ DON'T CHANGE THESE ######################################
 ENTITY_NAME = "reinforcement_learningws25"
 PROJECT_NAME = "HockeyRLAgent"
@@ -52,7 +58,23 @@ LOGGING_DATEFMT = "%Y-%m-%d %H:%M:%S"
 
 ################################ Training Constants ######################################
 
-
+TRAINING_SEEDS = [
+    1110998701,
+    1229511706,
+    3777166792,
+    1332450781,
+    3245496890,
+    3292008989,
+    3407903758,
+    3839932303,
+    831471439,
+    3252097056,
+    985427104,
+    4236340815,
+    681136291,
+    2792575997,
+    3185374687,
+]
 ##########################################################################################
 
 ################################ Evaluation Constants ######################################
