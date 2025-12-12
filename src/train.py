@@ -10,7 +10,7 @@ from replay_buffer import init_replay_buffer
 from replay_buffer.base import AbstractReplayBuffer
 from utils.custom_parser import TrainingCLIParser, TrainingConfig
 from utils.logger import setup_logger
-
+from utils.constants import ENTITY_NAME, PROJECT_NAME, ENABLE_WANDB_LOGGING
 import wandb
 
 
@@ -34,13 +34,15 @@ def train(
         action = policy_net.select_action(state=state)
         total_reward_for_action = 0.0
         for _ in range(config.action_repeats):
-            next_state, reward, terminated, truncated, info = env.step(action=action)
+            next_state, reward, terminated, truncated, info = env.step(
+                action=action)
             total_reward_for_action += reward
             done = terminated or truncated
             if done:
                 break
 
-        replay_buffer.add_experience(state=state, action=action, reward=total_reward_for_action, next_state=next_state, done=done)
+        replay_buffer.add_experience(
+            state=state, action=action, reward=total_reward_for_action, next_state=next_state, done=done)
 
         rewards[-1] += total_reward_for_action
         if done:
@@ -66,7 +68,8 @@ def train(
             target_net.set_model_to_eval()
 
         if step % config.checkpoint_frequency == 0 and step > 0:
-            target_net.save_checkpoint(artifact_name=config.agent_name, step=step, optimizer_checkpoint=optimizer)
+            target_net.save_checkpoint(
+                artifact_name=config.agent_name, step=step, optimizer_checkpoint=optimizer)
 
 
 def main() -> None:
@@ -90,16 +93,20 @@ def main() -> None:
     else:
         action_dim = env.action_space.n
 
-    logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")
+    logging.info(
+        f"State space shape: {state_shape} | Action space dimension: {action_dim}")
     # load the action space
 
     # initialize the agent based on the config.agent_mode
-    device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
+    device = torch.device(
+        "cuda") if torch.cuda.is_available() else torch.device("cpu")
     logging.info(f"Using device: {device}")
 
     logging.info("Initializing agents")
-    policy_net = init_agent(agent_config=config.agent, state_dim=state_shape, action_dim=action_dim)
-    target_net = init_agent(agent_config=config.agent, state_dim=state_shape, action_dim=action_dim)
+    policy_net = init_agent(agent_config=config.agent,
+                            state_dim=state_shape, action_dim=action_dim)
+    target_net = init_agent(agent_config=config.agent,
+                            state_dim=state_shape, action_dim=action_dim)
 
     # move agents to device
     policy_net.to(device)
@@ -112,13 +119,15 @@ def main() -> None:
     logging.info("Initialized agents.")
     # initialize the replay buffer based on config.replay_buffer
 
-    logging.info(f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
+    logging.info(
+        f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
     replay_buffer = init_replay_buffer(config.replay_buffer)
     logging.info(f"Replay buffer initialized: {replay_buffer}")
 
     # Initialize the optimizer
     logging.info("Setting up the optimizer...")
-    optimizer = torch.optim.AdamW(policy_net.get_parameters(), lr=config.learning_rate)
+    optimizer = torch.optim.AdamW(
+        policy_net.get_parameters(), lr=config.learning_rate)
     logging.info(f"Optimizer set up: {optimizer}")
     # Setup optuna if config.optimize is True
 
@@ -128,5 +137,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    with wandb.init(project="HockeyRLAgent", entity="reinforcement_learningws25", mode="disabled"):
+    with wandb.init(project=PROJECT_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING):
         main()
