@@ -1,4 +1,5 @@
 """
+@author: Max Schnitt
 @fileoverview: This module contains the training logic and the arguments parser for the training script.
 """
 
