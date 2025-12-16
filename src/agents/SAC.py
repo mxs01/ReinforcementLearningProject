@@ -149,14 +149,14 @@ class SACAgent(AbstractAgent):
         sigma = log_std.exp()
         return mu, sigma
 
-    def _sample_action(self, state: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    def _sample_action(self, state: np.ndarray) -> tuple[torch.Tensor, torch.Tensor]:
         """Sampler to be called during training (reparametrization for gradient flow)
 
         Args:
             state (np.ndarray): current state
 
         Returns:
-            tuple[np.ndarray, np.ndarray]: action and its log probability
+            tuple[torch.Tensor, torch.Tensor]: action and its log probability
         """
 
         state_tensor = torch.tensor(state, dtype=torch.float32)
@@ -200,7 +200,9 @@ class SACAgent(AbstractAgent):
         Returns:
             tuple[torch.Tensor, torch.Tensor]: next actions and their log probabilities
         """
-        next_actions, log_prob_next_actions = self._sample_action(next_states)
+        with torch.no_grad():
+            next_actions, log_prob_next_actions = self._sample_action(
+                next_states)
         return next_actions, log_prob_next_actions
 
     def _get_target_q_values(self, next_states: torch.Tensor, next_actions: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -281,3 +283,14 @@ class SACAgent(AbstractAgent):
         # TODO: automatic update the alpha value
 
         # update the target networks
+
+        for target_param, param in zip(self.target_qnet_1.parameters(), self.soft_qnet_1.parameters()):
+            target_param.data.copy_(
+                self.agent_config.tau * param.data +
+                (1 - self.agent_config.tau) * target_param.data
+            )
+        for target_param, param in zip(self.target_qnet_2.parameters(), self.soft_qnet_2.parameters()):
+            target_param.data.copy_(
+                self.agent_config.tau * param.data +
+                (1 - self.agent_config.tau) * target_param.data
+            )
