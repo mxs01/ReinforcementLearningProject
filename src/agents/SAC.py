@@ -214,7 +214,7 @@ class SACAgent(AbstractAgent):
                 next_states)
         return next_actions, log_prob_next_actions
 
-    def _get_target_q_values(self, next_states: torch.Tensor, next_actions: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    def _compute_target_q_values(self, next_states: torch.Tensor, next_actions: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute target Q-values from the target networks
 
         Args:
@@ -332,7 +332,7 @@ class SACAgent(AbstractAgent):
             next_states)
 
         # compute target q values for next states and next_actions
-        target_q1_values, target_q2_values = self._get_target_q_values(
+        target_q1_values, target_q2_values = self._compute_target_q_values(
             next_states, next_actions)
 
         # find the minimum of the two target q values
