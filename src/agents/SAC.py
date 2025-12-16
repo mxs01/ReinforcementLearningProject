@@ -245,8 +245,8 @@ class SACAgent(AbstractAgent):
             next_states, next_actions)
 
         q_target = torch.min(target_q1_values, target_q2_values)
-        soft_bellmann_target = rewards + self.agent_config.gamma * \
-            (1 - dones) * (q_target - self.agent_config.alpha * log_prob_next_actions)
+        soft_bellmann_target = (rewards + self.agent_config.gamma *
+                                (1 - dones) * (q_target - self.agent_config.alpha * log_prob_next_actions))
 
         # compute the losses of the critic networks
         loss_q1 = F.mse_loss(q_1_pred, soft_bellmann_target)
