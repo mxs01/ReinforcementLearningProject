@@ -158,9 +158,7 @@ class SACAgent(AbstractAgent):
         Returns:
             tuple[torch.Tensor, torch.Tensor]: action and its log probability
         """
-
-        state_tensor = torch.tensor(state, dtype=torch.float32)
-        mu, sigma = self._compute_mu_sigma(state_tensor)
+        mu, sigma = self._compute_mu_sigma(state=state)
 
         # reparametrization trick
         dist = torch.distributions.Normal(mu, sigma)
