@@ -8,7 +8,6 @@ import gymnasium as gym
 import numpy as np
 import torch
 import torch.nn.functional as F
-from replay_buffer.base import AbstractReplayBuffer
 
 from agents.base import AbstractAgent
 from dataclasses import dataclass
@@ -16,8 +15,20 @@ from dataclasses import dataclass
 from utils.custom_parser import AgentConfig
 
 
+@dataclass
 class SACAgentConfig(AgentConfig):
-    """Specific hyperparameter config for the SAC Agent
+    """Configuration dataclass for SAC Agent
+
+    Attributes:
+        policy_lr (float): Learning rate for the policy network
+        critic_lr (float): Learning rate for the critic networks
+        value_lr (float): Learning rate for the value network
+        gamma (float): Discount factor for future rewards
+        tau (float): Polyak averaging factor for target network updates
+        alpha (float): Entropy regularization coefficient
+        log_lower_bound (float): Lower bound for log standard deviation
+        log_upper_bound (float): Upper bound for log standard deviation
+        epsilon (float): Small constant for numerical stability  
     """
 
     policy_lr: float
