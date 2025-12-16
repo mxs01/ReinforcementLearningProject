@@ -105,7 +105,20 @@ class AbstractAgent(ABC):
             float: loss value
         """
 
-        training_metrics = self._train(samples_batched)
+        states = samples_batched[:,0]
+        actions = samples_batched[:,1]
+        rewards = samples_batched[:,2]
+        next_states = samples_batched[:,3]
+        dones = samples_batched[:,4]
+        
+        states = torch.tensor(np.vstack(states), dtype=torch.float32).to(self.device)
+        actions = torch.tensor(np.vstack(actions), dtype=torch.float32).to(self.device)
+        rewards = torch.tensor(np.vstack(rewards), dtype=torch.float32).to(self.device)
+        next_states = torch.tensor(np.vstack(next_states), dtype=torch.float32).to(self.device)
+        dones = torch.tensor(np.vstack(dones), dtype=torch.float32).to(self.device)
+        
+        
+        training_metrics = self._train(states=states, actions=actions, rewards=rewards, next_states=next_states, dones=dones)
 
         if "loss" not in training_metrics:
             raise KeyError("Training metrics must include 'loss' key for logging.")
@@ -258,12 +271,15 @@ class AbstractAgent(ABC):
         raise NotImplementedError("select_action method must be implemented in subclasses.")
 
     @abstractmethod
-    def _train(self, samples_batched: np.ndarray) -> dict:
+    def _train(self, states: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_states: torch.Tensor, dones: torch.Tensor) -> dict:
         """Train the agent using experiences from the replay buffer.
 
         Args:
-            samples_batched (np.ndarray): Sampled batch of experiences.
-
+            states (torch.Tensor): Batch of states.
+            actions (torch.Tensor): Batch of actions.
+            rewards (torch.Tensor): Batch of rewards.
+            next_states (torch.Tensor): Batch of next states.
+            dones (torch.Tensor): Batch of done flags.
         Returns:
             dict: training metrics to log to W&B.
         """
