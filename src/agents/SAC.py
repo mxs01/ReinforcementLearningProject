@@ -135,6 +135,14 @@ class SACAgent(AbstractAgent):
         return action, log_prob
 
     def select_action(self, state: np.ndarray) -> np.ndarray:
+        """Select a stochastic action from the environment. 
+
+        Args:
+            state (np.ndarray): current state
+
+        Returns:
+            np.ndarray: selected action
+        """
         # transform state to tensor and add batch dimension
         state_tensor = torch.tensor(state, dtype=torch.float32).unsqueeze(0)
         with torch.no_grad():
