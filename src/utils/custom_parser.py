@@ -66,7 +66,7 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--action_repeats", type=int, default=1, help="Number of times to repeat each action in the environment.")
 
         # agent training arguments
-        self.add_argument("--agent_mode", type=str, default="dummy", required=False, help="Mode of the agent. (filename without .py)")
+        self.add_argument("--agent_mode", type=str, default="SAC", required=False, help="Mode of the agent. (filename without .py)")
 
         # replay buffer arguments
         self.add_argument(

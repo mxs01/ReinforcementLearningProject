@@ -5,7 +5,22 @@
 from dataclasses import dataclass
 from typing import Any, Optional
 from .agents import AgentConfig
+from .replay_buffer import ReplayBufferConfig
 from utils.constants import ALIASES, AVAILABLE_OPPONENTS
+
+
+@dataclass
+class OpponentConfig:
+    """Configuration for the Opponent of our Agent
+    Attributes:
+            opponent_name (AVAILABLE_OPPONENTS): Name/type of the opponent.
+            weak_opponent (bool): Flag to indicate if the opponent is weak.
+            player (Optional[int]): Player number (1 or 2) for our agent.
+    """
+
+    opponent_name: AVAILABLE_OPPONENTS
+    weak_opponent: bool = False
+    player: Optional[int] = None
 
 
 @dataclass
@@ -67,17 +82,3 @@ class EvalConfig(BaseConfig):
     download_dir: str
     tag: ALIASES
     opponent: OpponentConfig
-
-
-@dataclass
-class OpponentConfig:
-    """Configuration for the Opponent of our Agent
-    Attributes:
-            opponent_name (AVAILABLE_OPPONENTS): Name/type of the opponent.
-            weak_opponent (bool): Flag to indicate if the opponent is weak.
-            player (Optional[int]): Player number (1 or 2) for our agent.
-    """
-
-    opponent_name: AVAILABLE_OPPONENTS
-    weak_opponent: bool = False
-    player: Optional[int] = None

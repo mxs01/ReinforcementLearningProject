@@ -76,7 +76,7 @@ class SoftQNetwork(torch.nn.Module):
 
 
 class SACAgent(AbstractActorCriticAgent):
-    def __init__(self, agent_config: SACAgentConfig, opponent_config: OpponentConfig, train_env: gym.Env, eval_env: gym.Env) -> None:
+    def __init__(self, agent_config: SACAgentConfig, opponent_config: OpponentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
         """Constructor for an SAC Agent
 
         Args:
@@ -85,14 +85,22 @@ class SACAgent(AbstractActorCriticAgent):
             train_env (gym.Env): the training gymnasium environment
             eval_env (gym.Env): the evaluation gymnasium environment
         """
-        super().__init__(agent_config=agent_config, opponent_config=opponent_config, train_env=train_env, eval_env=eval_env)
+        super().__init__(agent_config=agent_config,
+                         opponent_config=opponent_config,
+                         state_dim=state_dim,
+                         action_dim=action_dim,
+                         train_env=train_env,
+                         eval_env=eval_env)
 
         # fill the registry with the networks and their optimizers
-        self._register_component("policy", self.policy_network, agent_config.policy_lr)
-        self._register_component("soft_qnet_1", self.soft_qnet_1, agent_config.critic_lr)
-        self._register_component("soft_qnet_2", self.soft_qnet_2, agent_config.critic_lr)
-        self._register_component("target_qnet_1", self.target_qnet_1)
-        self._register_component("target_qnet_2", self.target_qnet_2)
+        self._register_component(
+            "policy", ActorNetwork, action_dim, state_dim, agent_config.policy_lr)
+        self._register_component(
+            "soft_qnet_1", SoftQNetwork, action_dim, state_dim, agent_config.critic_lr)
+        self._register_component(
+            "soft_qnet_2", SoftQNetwork, action_dim, state_dim, agent_config.critic_lr)
+        self._register_component("target_qnet_1", SoftQNetwork, action_dim, state_dim)
+        self._register_component("target_qnet_2", SoftQNetwork, action_dim, state_dim)
 
     def _compute_mu_sigma(self, state: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute mu and sigma for a given state (used during evaluation)
@@ -104,7 +112,8 @@ class SACAgent(AbstractActorCriticAgent):
             tuple[torch.Tensor, torch.Tensor]: mu and sigma
         """
         mu, log_std = self.networks["policy"](state)
-        log_std = torch.clamp(log_std, min=self.agent_config.log_lower_bound, max=self.agent_config.log_upper_bound)
+        log_std = torch.clamp(
+            log_std, min=self.agent_config.log_lower_bound, max=self.agent_config.log_upper_bound)
         sigma = log_std.exp()
         return mu, sigma
 
@@ -127,7 +136,8 @@ class SACAgent(AbstractActorCriticAgent):
 
         log_prob = dist.log_prob(z)
         # F.relu to ensure that log is not log(0) due to numerical instability.
-        log_prob -= torch.log(F.relu(1 - action.pow(2)) + self.agent_config.epsilon)
+        log_prob -= torch.log(F.relu(1 - action.pow(2)) +
+                              self.agent_config.epsilon)
         log_prob = log_prob.sum(dim=-1, keepdim=True)
 
         return action, log_prob
@@ -159,7 +169,8 @@ class SACAgent(AbstractActorCriticAgent):
             tuple[torch.Tensor, torch.Tensor]: next actions and their log probabilities
         """
         with torch.no_grad():
-            next_actions, log_prob_next_actions = self._sample_action(next_states)
+            next_actions, log_prob_next_actions = self._sample_action(
+                next_states)
         return next_actions, log_prob_next_actions
 
     def _compute_target_q_values(self, next_states: torch.Tensor, next_actions: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -173,8 +184,10 @@ class SACAgent(AbstractActorCriticAgent):
             tuple[torch.Tensor, torch.Tensor]: target_q1_values, target_q2_values
         """
         with torch.no_grad():
-            target_q1_values = self.networks["target_qnet_1"](next_states, next_actions)
-            target_q2_values = self.networks["target_qnet_2"](next_states, next_actions)
+            target_q1_values = self.networks["target_qnet_1"](
+                next_states, next_actions)
+            target_q2_values = self.networks["target_qnet_2"](
+                next_states, next_actions)
         return target_q1_values, target_q2_values
 
     def _update_policy_network(self, states: torch.Tensor) -> torch.Tensor:
@@ -188,7 +201,8 @@ class SACAgent(AbstractActorCriticAgent):
         """
         action, log_prob_action = self._sample_action(states)
 
-        q_min = torch.min(self.networks["soft_qnet_1"](states, action), self.networks["soft_qnet_2"](states, action))
+        q_min = torch.min(self.networks["soft_qnet_1"](
+            states, action), self.networks["soft_qnet_2"](states, action))
 
         loss = (self.agent_config.alpha * log_prob_action - q_min).mean()
 
@@ -241,19 +255,23 @@ class SACAgent(AbstractActorCriticAgent):
             dict: training metrics to log to W&B
         """
         # compute next actions and log probabilities
-        next_actions, log_prob_next_actions = self._soft_policy_evaluation(next_states)
+        next_actions, log_prob_next_actions = self._soft_policy_evaluation(
+            next_states)
 
         # compute target q values for next states and next_actions
-        target_q1_values, target_q2_values = self._compute_target_q_values(next_states, next_actions)
+        target_q1_values, target_q2_values = self._compute_target_q_values(
+            next_states, next_actions)
 
         # find the minimum of the two target q values
         q_target = torch.min(target_q1_values, target_q2_values)
 
         # compute the soft bellmann target
-        soft_bellmann_target = self._compute_soft_bellmann_target(rewards, dones, q_target, log_prob_next_actions)
+        soft_bellmann_target = self._compute_soft_bellmann_target(
+            rewards, dones, q_target, log_prob_next_actions)
 
         # update the critic networks
-        loss_q1, loss_q2 = self._update_critic_networks(states, actions, soft_bellmann_target)
+        loss_q1, loss_q2 = self._update_critic_networks(
+            states, actions, soft_bellmann_target)
 
         # update the policy network
         loss_p = self._update_policy_network(states)

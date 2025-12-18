@@ -80,7 +80,7 @@ class AbstractAgent(ABC):
                 "A policy network has to exist for sampling the next actions")
 
     @final
-    def _register_component(self, name: str, network: type[nn.Module], lr: float) -> None:
+    def _register_component(self, name: str, network: type[nn.Module], action_dim:tuple, state_dim:tuple, lr: float) -> None:
         """Registration method to add networks and optimizers to the registries
 
         Args:
@@ -90,8 +90,8 @@ class AbstractAgent(ABC):
             is_target (bool, optional): Flag which indicates if the network is target network. Defaults to False.
         """
         # store model in networks registry with correct device
-        model = network(state_dim=self.state_dim,
-                        action_dim=self.action_dim).to(self.device)
+        model = network(state_dim=state_dim,
+                        action_dim=action_dim).to(self.device)
         self.networks[name] = model
 
         if lr:
@@ -488,36 +488,6 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
         v_tilde = min_q_target - self.agent_config.alpha * log_prob_next_actions
 
         return self._compute_bellmann_target(rewards=rewards, dones=dones, next_q_values=v_tilde)
-
-    @abstractmethod
-    def _compute_policy_loss(self, state: torch.Tensor) -> torch.Tensor:
-        """Compute the policy loss.
-
-        Args:
-            state (torch.Tensor): Batch of states.
-
-        Returns:
-            torch.Tensor: Computed policy loss.
-        """
-        raise NotImplementedError(
-            "_compute_policy_loss method must be implemented in subclasses.")
-
-    @abstractmethod
-    def _compute_critic_loss(self, state: torch.Tensor, action: torch.Tensor, reward: torch.Tensor, next_state: torch.Tensor, done: torch.Tensor) -> torch.Tensor:
-        """Compute the critic loss.
-
-        Args:
-            state (torch.Tensor): Batch of states.
-            action (torch.Tensor): Batch of actions.
-            reward (torch.Tensor): Batch of rewards.
-            next_state (torch.Tensor): Batch of next states.
-            done (torch.Tensor): Batch of done flags.
-
-        Returns:
-            torch.Tensor: Computed critic loss.
-        """
-        raise NotImplementedError(
-            "_compute_critic_loss method must be implemented in subclasses.")
 
     @abstractmethod
     def _select_action_train(self, state: np.ndarray) -> np.ndarray:
