@@ -14,7 +14,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 from hockey.hockey_env import BasicOpponent, HumanOpponent
-from utils.custom_parser import OpponentConfig
+from utils.custom_parser import OpponentConfig, AgentConfig
 
 import wandb
 
@@ -46,8 +46,15 @@ class AgentCriticConfig(AgentConfig):
     epsilon: float = 1e-6
 
 
+@dataclass
+class Checkpoint:
+    agent_config: AgentConfig
+    networks_state_dict: dict
+    optimizers_state_dict: dict
+
+
 class AbstractAgent(ABC):
-    def __init__(self, agent_config: dataclass, opponent_config: dataclass, model: torch.nn, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
+    def __init__(self, agent_config: dataclass, opponent_config: dataclass, train_env: gym.Env, eval_env: gym.Env) -> None:
         super().__init__()
 
         self.agent_config = agent_config
@@ -143,6 +150,7 @@ class AbstractAgent(ABC):
                     raise RuntimeError(
                         f"The model setup is incorrect. The model {name} has no registered trained model")
 
+    @final
     def dynamically_load_opponent(self, op_cfg: OpponentConfig) -> None:
         """Dynamically load an opponent agent based on the provided name.
 
@@ -159,6 +167,103 @@ class AbstractAgent(ABC):
             raise ValueError(
                 f"Opponent '{op_cfg.opponent_name}' is not recognized.")
 
+    @final
+    def _set_model_to_train(self) -> None:
+        """Set all non-target network to training.
+        """
+        for name, network in self.networks.items():
+            if not name.startswith("target_"):
+                network.train()
+
+    @final
+    def _set_model_to_eval(self) -> None:
+        """Set all networks to evaluation mode.
+        """
+        for network in self.networks.values():
+            network.eval()
+
+    @final
+    def save_checkpoint(self, artifact_name: str, step: int, seeds: list[int]) -> None:
+        """Save model and optimizer states as a W&B artifact.
+
+        Args:
+            artifact_name (str): Name of the model artifact.
+            step (int): Training step number associated with checkpoint.
+            seeds (list[int]): list of seeds for evaluation episodes
+        """
+        try:
+            logging.info(f"Evaluating model for checkpoint at step {step}...")
+
+            avg_eval_reward, avg_eval_win_ratio = self.eval(
+                step=step, seeds=seeds)
+
+            if avg_eval_win_ratio > self._eval_win_ratio:
+                self._eval_win_ratio = avg_eval_win_ratio
+                logging.info(f"Saving checkpoint at step {step}...")
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    model_name = f"{artifact_name}_step_{step}.pth"
+                    out_file = os.path.join(tmpdir, model_name)
+
+                    policy_agent = f"{artifact_name}_policy_agent_step_{step}.pth"
+
+                    out_file_policy = os.path.join(tmpdir, policy_agent)
+
+                    checkpoint = {
+                        "step": step,
+                        **self._get_checkpoint_data()
+                    }
+
+                    torch.save(checkpoint, out_file)
+                    torch.save(
+                        self.networks["policy"].state_dict(), out_file_policy)
+
+                    checkpoint_artifact = wandb.Artifact(
+                        name=artifact_name,
+                        type="model",
+                        description="Trained RL Agent Model",
+                        metadata={
+                            "step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
+                    )
+
+                    policy_artifact = wandb.Artifact(
+                        name=f"{artifact_name}_policy_agent_step_{step}",
+                        type="model",
+                        description="Trained RL Agent Model",
+                        metadata={
+                            "step": step, "val_reward": avg_eval_reward,
+                            "win_ratio": avg_eval_win_ratio},
+                    )
+
+                    checkpoint_artifact.add_file(out_file, name=model_name)
+
+                    policy_artifact.add_file(
+                        out_file_policy, name=policy_agent)
+
+                    wandb.log_artifact(checkpoint_artifact,
+                                       aliases=["latest", "best"])
+
+                    wandb.log_artifact(policy_artifact, aliases=[
+                                       "latest", "best"])
+
+        except Exception as e:
+            logging.error(f"Failed to save checkpoint for step {step}: {e}")
+
+        finally:
+            self._set_model_to_train()
+
+    def _get_checkpoint_data(self) -> Checkpoint:
+        """Create training checkpoint config
+
+        Returns:
+            Checkpoint: Checkpoint to save via torch.save.
+        """
+        return Checkpoint(
+            agent_config=self.agent_config,
+            networks_state_dict=self.networks.state_dict(),
+            optimizers_state_dict={name: optim.state_dict()
+                                   for name, optim in self.optimizers.items()},
+        )
+
     def train(self, samples_batched: np.ndarray, step: int) -> float:
         """Wrapper to ensure consistent W&B logging
 
@@ -170,6 +275,16 @@ class AbstractAgent(ABC):
             float: loss value
         """
 
+        # check if the network is setup properly
+        self._sanity_check_networks()
+        
+        self._set_model_to_train()
+
+        # simple guard to check for empty batches
+        if samples_batched:
+            logging.warning("Received empty batch for training.")
+            return 0.0
+
         states = samples_batched[:, 0]
         actions = samples_batched[:, 1]
         rewards = samples_batched[:, 2]
@@ -177,15 +292,15 @@ class AbstractAgent(ABC):
         dones = samples_batched[:, 4]
 
         states = torch.tensor(
-            np.vstack(states), dtype=torch.float32).to(self.device)
+            np.vstack(states), dtype=torch.float32, device=self.device)
         actions = torch.tensor(
-            np.vstack(actions), dtype=torch.float32).to(self.device)
+            np.vstack(actions), dtype=torch.float32, device=self.device)
         rewards = torch.tensor(
-            np.vstack(rewards), dtype=torch.float32).to(self.device)
+            np.vstack(rewards), dtype=torch.float32, device=self.device)
         next_states = torch.tensor(
-            np.vstack(next_states), dtype=torch.float32).to(self.device)
+            np.vstack(next_states), dtype=torch.float32, device=self.device)
         dones = torch.tensor(
-            np.vstack(dones), dtype=torch.float32).to(self.device)
+            np.vstack(dones), dtype=torch.float32, device=self.device)
 
         training_metrics = self._train(
             states=states, actions=actions, rewards=rewards, next_states=next_states, dones=dones)
@@ -205,6 +320,21 @@ class AbstractAgent(ABC):
         wandb.log(metrics)
         return training_metrics["loss"].item()
 
+    def load_checkpoint(self, checkpoint: Checkpoint) -> None:
+        """Load model and optimizer states from a checkpoint.
+
+        Args:
+            checkpoint (Checkpoint): Checkpoint containing model and optimizer states.
+        """
+        self.agent_config = checkpoint.agent_config
+        self.networks.load_state_dict(checkpoint.networks_state_dict)
+        for name, optim_state in checkpoint.optimizers_state_dict.items():
+            if name in self.optimizers:
+                self.optimizers[name].load_state_dict(optim_state)
+            else:
+                logging.warning(
+                    f"Optimizer '{name}' not found in the current agent. Skipping loading its state.")
+
     def eval(self, step: int, seeds: list[int]) -> tuple[float, float]:
         """Evaluate the model for step k.
 
@@ -219,7 +349,7 @@ class AbstractAgent(ABC):
         episode_rewards = []
         episode_wins = []
 
-        self.set_model_to_eval()
+        self._set_model_to_eval()
 
         with torch.no_grad():
             for episode, seed in enumerate(seeds):
@@ -285,54 +415,6 @@ class AbstractAgent(ABC):
         logging.info(f"Losses Ratio: {losses_ratio::>10.2f}")
 
         return avg_reward, win_ratio
-
-    def save_checkpoint(self, artifact_name: str, step: int, optimizer: torch.optim.Optimizer, seeds: list[int]) -> None:
-        """Save model and optimizer states as a W&B artifact.
-
-        Args:
-            artifact_name (str): Name of the model artifact.
-            step (int): Training step number associated with checkpoint.
-            optimizer (torch.optim.Optimizer): Optimizer instance.
-            seeds (list[int]): list of seeds for evaluation episodes
-        """
-        try:
-            logging.info(f"Evaluating model for checkpoint at step {step}...")
-
-            avg_eval_reward, avg_eval_win_ratio = self.eval(
-                step=step, seeds=seeds)
-
-            if avg_eval_win_ratio > self._eval_win_ratio:
-                self._eval_win_ratio = avg_eval_win_ratio
-                logging.info(f"Saving checkpoint at step {step}...")
-                with tempfile.TemporaryDirectory() as tmpdir:
-                    model_name = f"{artifact_name}.pth"
-                    out_file = os.path.join(tmpdir, model_name)
-
-                    checkpoint = {
-                        "step": step,
-                        "model_state_dict": self.model.state_dict(),
-                        "optimizer_state_dict": optimizer.state_dict(),
-                        "agent_config": self.agent_config,
-                    }
-
-                    torch.save(checkpoint, out_file)
-
-                    artifact = wandb.Artifact(
-                        name=artifact_name,
-                        type="model",
-                        description="Trained RL Agent Model",
-                        metadata={
-                            "step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
-                    )
-                    artifact.add_file(out_file, name=model_name)
-                    wandb.log_artifact(artifact, aliases=["latest", "best"])
-
-        except Exception as e:
-            logging.error(f"Failed to save checkpoint for step {step}: {e}")
-
-        finally:
-            logging.info("Checkpoint process completed.")
-            self.set_model_to_train()
 
     @abstractmethod
     def select_action(self, state: np.ndarray) -> np.ndarray:
