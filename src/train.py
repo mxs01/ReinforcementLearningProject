@@ -56,7 +56,7 @@ def train(
             # sample a batch from the replay buffer
             batch = replay_buffer.sample_batch(batch_size=config.batch_size)
             # train the policy network
-            loss = policy_net.train(samples_batched=batch, step=step)
+            loss = policy_net.training_step(batch=batch, step=step)
 
             # add loss and reward to the current bucket
             losses.append(loss)
