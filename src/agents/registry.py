@@ -36,7 +36,6 @@ def fill_agent_registry_dynamically() -> None:
 
 
 fill_agent_registry_dynamically()
-print(AGENT_REGISTRY)
 
 
 def init_agent(agent_config: AgentConfig, opponent_config: OpponentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> AbstractAgent:
