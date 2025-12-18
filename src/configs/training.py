@@ -3,7 +3,7 @@
 """
 
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Optional
 from .agents import AgentConfig
 from .replay_buffer import ReplayBufferConfig
 from utils.constants import ALIASES, AVAILABLE_OPPONENTS
@@ -32,6 +32,7 @@ class BaseConfig:
             log_level (str): Logging level as string.
             file_logging (bool): Enable logging to a file.
     """
+
     agent_filename: str
     no_display: bool
     log_level: str
