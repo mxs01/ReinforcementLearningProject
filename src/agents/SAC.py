@@ -3,18 +3,17 @@
 @fileoverview: This module contains the training logic and the arguments parser for the training script.
 """
 
-from dataclasses import dataclass
-
 import gymnasium as gym
 import numpy as np
 import torch
+import torch.nn as nn
 import torch.nn.functional as F
 
 from agents.base import AbstractActorCriticAgent
 from configs import SACAgentConfig, OpponentConfig
 
 
-class ActorNetwork(torch.nn.Module):
+class ActorNetwork(nn.Module):
     def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray) -> None:
         """Implementation of a Actor Network as descibed in Soft Actor-Critic Algorithms and Applications (Haarnoja et al 2019)
 
@@ -25,9 +24,28 @@ class ActorNetwork(torch.nn.Module):
         super(ActorNetwork, self).__init__()
         self.action_dim = action_dim
 
-        raise NotImplementedError("ActorCriticNetwork is not implemented yet.")
-        # Placeholder for actual network layers
-        self.net = torch.nn.Linear(10, 10)
+        self.feature_extractor = nn.Sequential(
+            nn.Conv2d(
+                in_channels=state_dim[0], out_channels=32, kernel_size=8, stride=4),
+            nn.ReLU(),
+            nn.Conv2d(in_channels=32, out_channels=64,
+                      kernel_size=4, stride=2),
+            nn.ReLU(),
+            nn.Conv2d(in_channels=64, out_channels=64,
+                      kernel_size=3, stride=1),
+            nn.ReLU(),
+            nn.Flatten(),
+        )
+
+        self.mlp = nn.Sequential(
+            nn.Linear(7*7*64, 64),
+            nn.ReLU(),
+            nn.Linear(64, 128),
+            nn.ReLU(),
+        )
+
+        self.mu_head = nn.Linear(128, action_dim[0])
+        self.log_std_head = nn.Linear(128, action_dim[0])
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Forward pass which returns mu and sigma that describe the stochastic policy.
@@ -39,10 +57,11 @@ class ActorNetwork(torch.nn.Module):
             torch.Tensor: _description_
         """
 
-        out = self.net(x)
+        feature_map = self.feature_extractor(x)
+        latent_features = self.mlp(feature_map)
         # extract mu and sigma from output
-        mu = out[:, 0]
-        log_std = out[:, 1]
+        mu = self.mu_head(latent_features)
+        log_std = self.log_std_head(latent_features)
         return mu, log_std
 
 
@@ -54,10 +73,27 @@ class SoftQNetwork(torch.nn.Module):
             NotImplementedError: _description_
         """
         super(SoftQNetwork, self).__init__()
-
-        raise NotImplementedError("SoftQNetwork is not implemented yet.")
         # Placeholder for actual network layers
-        self.net = torch.nn.Linear(10, 1)
+        self.feature_extractor = nn.Sequential(
+            nn.Conv2d(
+                in_channels=state_dim[0], out_channels=32, kernel_size=8, stride=4),
+            nn.ReLU(),
+            nn.Conv2d(in_channels=32, out_channels=64,
+                      kernel_size=4, stride=2),
+            nn.ReLU(),
+            nn.Conv2d(in_channels=64, out_channels=64,
+                      kernel_size=3, stride=1),
+            nn.ReLU(),
+            nn.Flatten(),
+        )
+
+        self.mlp = nn.Sequential(
+            nn.Linear(7*7*64 + action_dim[0], 64),
+            nn.ReLU(),
+            nn.Linear(64, 128),
+            nn.ReLU(),
+            nn.Linear(128, 1)
+        )
 
     def forward(self, state: torch.Tensor, action: torch.Tensor) -> torch.Tensor:
         """Forward pass of soft q network
@@ -67,12 +103,13 @@ class SoftQNetwork(torch.nn.Module):
             action (torch.Tensor): selected action
 
         Returns:
-            torch.Tensor: Q-value
+            torch.Tensor: Q-values
         """
 
-        x = torch.cat([state, action], dim=-1)
-        q_value = self.net(x)
-        return q_value
+        feature_map = self.feature_extractor(state)
+        feature_map = torch.cat([feature_map, action], dim=-1)
+        out = self.mlp(feature_map)
+        return out
 
 
 class SACAgent(AbstractActorCriticAgent):

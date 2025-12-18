@@ -80,7 +80,7 @@ class AbstractAgent(ABC):
                 "A policy network has to exist for sampling the next actions")
 
     @final
-    def _register_component(self, name: str, network: type[nn.Module], action_dim:tuple, state_dim:tuple, lr: float) -> None:
+    def _register_component(self, name: str, network: type[nn.Module], action_dim: tuple, state_dim: tuple, lr: float) -> None:
         """Registration method to add networks and optimizers to the registries
 
         Args:
