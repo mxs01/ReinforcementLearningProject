@@ -49,9 +49,9 @@ class SACAgentConfig(AgentCriticConfig):
         log_upper_bound (float): Upper bound for log standard deviation
     """
 
-    alpha: float
-    log_lower_bound: float
-    log_upper_bound: float
+    alpha: float = 0.2
+    log_lower_bound: float = -20.0
+    log_upper_bound: float = 2.0
 
 
 @dataclass
