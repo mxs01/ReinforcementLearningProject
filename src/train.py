@@ -18,9 +18,7 @@ import wandb
 def train(
     train_env: gym.Env,
     replay_buffer: AbstractReplayBuffer,
-    policy_net: AbstractAgent,
-    target_net: AbstractAgent,
-    optimizer: torch.optim.Optimizer,
+    agent: AbstractAgent,
     config: TrainingConfig,
 ) -> None:
     logging.info("Starting training loop...")
@@ -32,7 +30,7 @@ def train(
     losses = []
 
     for step in range(config.timesteps):
-        action = policy_net.select_action(state=state)
+        action, _ = agent.select_action(state=state)
         total_reward_for_action = 0.0
         for _ in range(config.action_repeats):
             next_state, reward, terminated, truncated, info = train_env.step(
@@ -43,7 +41,11 @@ def train(
                 break
 
         replay_buffer.add_experience(
-            state=state, action=action, reward=total_reward_for_action, next_state=next_state, done=done)
+            state=state,
+            action=action,
+            reward=total_reward_for_action,
+            next_state=next_state,
+            done=done)
 
         rewards[-1] += total_reward_for_action
         if done:
@@ -58,19 +60,14 @@ def train(
             # sample a batch from the replay buffer
             batch = replay_buffer.sample_batch(batch_size=config.batch_size)
             # train the policy network
-            loss = policy_net.training_step(batch=batch, step=step)
+            loss = agent.training_step(batch=batch, step=step)
 
             # add loss and reward to the current bucket
             losses.append(loss)
 
-        if config.update_frequency > 0 and step % config.update_frequency == 0:
-            # update the target network
-            target_net.load_state_dict(policy_net.get_state_dict())
-            target_net.set_model_to_eval()
-
         if step % config.checkpoint_frequency == 0 and step > 0:
-            target_net.save_checkpoint(
-                artifact_name=config.agent.agent_mode, step=step, optimizer=optimizer, seeds=TRAINING_SEEDS)
+            agent.save_checkpoint(
+                artifact_name=config.agent.agent_mode, step=step, seeds=TRAINING_SEEDS)
 
 
 def main() -> None:
@@ -118,6 +115,13 @@ def main() -> None:
 
     # # Start the training loop with the provided configurations
     # raise NotImplementedError("Training loop is not implemented yet.")
+
+    train(
+        train_env=train_env,
+        replay_buffer=replay_buffer,
+        agent=agent,
+        config=config,
+    )
 
 
 if __name__ == "__main__":

@@ -80,7 +80,7 @@ class AbstractAgent(ABC):
                 "A policy network has to exist for sampling the next actions")
 
     @final
-    def _register_component(self, name: str, network: type[nn.Module], action_dim: tuple, state_dim: tuple, lr: Optional[float]=None) -> None:
+    def _register_component(self, name: str, network: type[nn.Module], action_dim: tuple, state_dim: tuple, lr: Optional[float] = None) -> None:
         """Registration method to add networks and optimizers to the registries
 
         Args:
@@ -253,16 +253,15 @@ class AbstractAgent(ABC):
         self._set_model_to_train()
 
         # simple guard to check for empty batches
-        if batch:
+        if batch is None or len(batch) == 0:
             logging.warning("Received empty batch for training.")
             return 0.0
 
-        states = batch[:, 0]
-        actions = batch[:, 1]
-        rewards = batch[:, 2]
-        next_states = batch[:, 3]
-        dones = batch[:, 4]
-
+        states = batch[0]
+        actions = batch[1]
+        rewards = batch[2]
+        next_states = batch[3]
+        dones = batch[4]
         states = torch.tensor(
             np.vstack(states), dtype=torch.float32, device=self.device)
         actions = torch.tensor(
@@ -290,7 +289,7 @@ class AbstractAgent(ABC):
         print("METRICS:", metrics)
 
         wandb.log(metrics)
-        return training_metrics["loss"].item()
+        return training_metrics["loss"]
 
     def load_checkpoint(self, checkpoint: Checkpoint) -> None:
         """Load model and optimizer states from a checkpoint.
@@ -434,9 +433,11 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
             np.ndarray: batch of next actions.
         """
         if self.networks["policy"].training:
-            return self._select_action_train(state)
+            actions, log_probs = self._select_action_train(state)
+            return actions.numpy(), log_probs.numpy()
         else:
-            return self._select_action_eval(state)
+            actions, log_probs = self._select_action_eval(state)
+            return actions.numpy(), log_probs.numpy()
 
     @final
     def _update_target_networks(self) -> None:

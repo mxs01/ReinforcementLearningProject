@@ -111,9 +111,9 @@ class SACAgent(AbstractActorCriticAgent):
         self._register_component(
             "soft_qnet_2", SoftQNetwork, action_dim, state_dim, agent_config.critic_lr)
         self._register_component(
-            "target_qnet_1", SoftQNetwork, action_dim, state_dim)
+            "target_soft_qnet_1", SoftQNetwork, action_dim, state_dim)
         self._register_component(
-            "target_qnet_2", SoftQNetwork, action_dim, state_dim)
+            "target_soft_qnet_2", SoftQNetwork, action_dim, state_dim)
 
     def _compute_mu_sigma(self, state: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute mu and sigma for a given state (used during evaluation)
@@ -124,10 +124,11 @@ class SACAgent(AbstractActorCriticAgent):
         Returns:
             tuple[torch.Tensor, torch.Tensor]: mu and sigma
         """
-        mu, log_std = self.networks["policy"](state)
-        log_std = torch.clamp(
-            log_std, min=self.agent_config.log_lower_bound, max=self.agent_config.log_upper_bound)
-        sigma = log_std.exp()
+        with torch.no_grad():
+            mu, log_std = self.networks["policy"](state)
+            log_std = torch.clamp(
+                log_std, min=self.agent_config.log_lower_bound, max=self.agent_config.log_upper_bound)
+            sigma = log_std.exp()
         return mu, sigma
 
     def _select_action_train(self, state: np.ndarray) -> tuple[torch.Tensor, torch.Tensor]:
@@ -139,6 +140,9 @@ class SACAgent(AbstractActorCriticAgent):
         Returns:
             tuple[torch.Tensor, torch.Tensor]: action and its log probability
         """
+
+        state = torch.tensor(state, dtype=torch.float32, device=self.device)
+
         mu, sigma = self._compute_mu_sigma(state=state)
 
         # reparametrization trick
@@ -182,7 +186,7 @@ class SACAgent(AbstractActorCriticAgent):
             tuple[torch.Tensor, torch.Tensor]: next actions and their log probabilities
         """
         with torch.no_grad():
-            next_actions, log_prob_next_actions = self._sample_action(
+            next_actions, log_prob_next_actions = self._select_action_train(
                 next_states)
         return next_actions, log_prob_next_actions
 
@@ -197,9 +201,9 @@ class SACAgent(AbstractActorCriticAgent):
             tuple[torch.Tensor, torch.Tensor]: target_q1_values, target_q2_values
         """
         with torch.no_grad():
-            target_q1_values = self.networks["target_qnet_1"](
+            target_q1_values = self.networks["target_soft_qnet_1"](
                 next_states, next_actions)
-            target_q2_values = self.networks["target_qnet_2"](
+            target_q2_values = self.networks["target_soft_qnet_2"](
                 next_states, next_actions)
         return target_q1_values, target_q2_values
 
@@ -212,7 +216,7 @@ class SACAgent(AbstractActorCriticAgent):
         Returns:
             torch.Tensor: policy network loss
         """
-        action, log_prob_action = self._sample_action(states)
+        action, log_prob_action = self._select_action_train(states)
 
         q_min = torch.min(self.networks["soft_qnet_1"](
             states, action), self.networks["soft_qnet_2"](states, action))
@@ -296,8 +300,17 @@ class SACAgent(AbstractActorCriticAgent):
         # update the target networks
         self._update_target_networks()
 
+        with torch.no_grad():
+            avg_entropy = -log_prob_next_actions.mean().item()
+            avg_q_value = q_target.mean().item()
+            alpha = self.agent_config.alpha
+
         return {
             "loss_q1": loss_q1.item(),
             "loss_q2": loss_q2.item(),
             "loss_policy": loss_p.item(),
+            "avg_entropy": avg_entropy,
+            "avg_q_value": avg_q_value,
+            "alpha": alpha,
+            "loss": (loss_q1 + loss_q2 + loss_p).item()
         }
