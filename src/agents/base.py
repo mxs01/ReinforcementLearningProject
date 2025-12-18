@@ -7,7 +7,7 @@ import logging
 import os
 import tempfile
 from abc import ABC, abstractmethod
-from typing import final
+from typing import Optional, final
 import gymnasium as gym
 import numpy as np
 import torch
@@ -80,13 +80,15 @@ class AbstractAgent(ABC):
                 "A policy network has to exist for sampling the next actions")
 
     @final
-    def _register_component(self, name: str, network: type[nn.Module], action_dim: tuple, state_dim: tuple, lr: float) -> None:
+    def _register_component(self, name: str, network: type[nn.Module], action_dim: tuple, state_dim: tuple, lr: Optional[float]=None) -> None:
         """Registration method to add networks and optimizers to the registries
 
         Args:
             name (str): Name of the Model (used as key in the registry)
             network (type[nn.Module]): Class of the Neural Network as function approximator
-            lr (float): learning rate
+            action_dim (tuple): action dimension
+            state_dim (tuple): state dimension
+            lr (Optional[float], optional): learning rate. Defaults to None.
             is_target (bool, optional): Flag which indicates if the network is target network. Defaults to False.
         """
         # store model in networks registry with correct device

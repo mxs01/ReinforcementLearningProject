@@ -24,41 +24,28 @@ class ActorNetwork(nn.Module):
         super(ActorNetwork, self).__init__()
         self.action_dim = action_dim
 
-        self.feature_extractor = nn.Sequential(
-            nn.Conv2d(
-                in_channels=state_dim[0], out_channels=32, kernel_size=8, stride=4),
-            nn.ReLU(),
-            nn.Conv2d(in_channels=32, out_channels=64,
-                      kernel_size=4, stride=2),
-            nn.ReLU(),
-            nn.Conv2d(in_channels=64, out_channels=64,
-                      kernel_size=3, stride=1),
-            nn.ReLU(),
-            nn.Flatten(),
-        )
-
         self.mlp = nn.Sequential(
-            nn.Linear(7*7*64, 64),
+            nn.Linear(state_dim[0], 64),
             nn.ReLU(),
             nn.Linear(64, 128),
             nn.ReLU(),
         )
 
+        # output 1 mu and 1 log_std per action dimension
         self.mu_head = nn.Linear(128, action_dim[0])
         self.log_std_head = nn.Linear(128, action_dim[0])
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, states: torch.Tensor) -> torch.Tensor:
         """Forward pass which returns mu and sigma that describe the stochastic policy.
 
         Args:
-            x (torch.Tensor): _description_
+            states (torch.Tensor): input states
 
         Returns:
-            torch.Tensor: _description_
+            torch.Tensor: mu and log_std tensors
         """
 
-        feature_map = self.feature_extractor(x)
-        latent_features = self.mlp(feature_map)
+        latent_features = self.mlp(states)
         # extract mu and sigma from output
         mu = self.mu_head(latent_features)
         log_std = self.log_std_head(latent_features)
@@ -72,23 +59,11 @@ class SoftQNetwork(torch.nn.Module):
         Raises:
             NotImplementedError: _description_
         """
+
         super(SoftQNetwork, self).__init__()
         # Placeholder for actual network layers
-        self.feature_extractor = nn.Sequential(
-            nn.Conv2d(
-                in_channels=state_dim[0], out_channels=32, kernel_size=8, stride=4),
-            nn.ReLU(),
-            nn.Conv2d(in_channels=32, out_channels=64,
-                      kernel_size=4, stride=2),
-            nn.ReLU(),
-            nn.Conv2d(in_channels=64, out_channels=64,
-                      kernel_size=3, stride=1),
-            nn.ReLU(),
-            nn.Flatten(),
-        )
-
         self.mlp = nn.Sequential(
-            nn.Linear(7*7*64 + action_dim[0], 64),
+            nn.Linear(state_dim[0] + action_dim[0], 64),
             nn.ReLU(),
             nn.Linear(64, 128),
             nn.ReLU(),
@@ -106,9 +81,8 @@ class SoftQNetwork(torch.nn.Module):
             torch.Tensor: Q-values
         """
 
-        feature_map = self.feature_extractor(state)
-        feature_map = torch.cat([feature_map, action], dim=-1)
-        out = self.mlp(feature_map)
+        out_action = torch.cat([state, action], dim=-1)
+        out = self.mlp(out_action)
         return out
 
 
