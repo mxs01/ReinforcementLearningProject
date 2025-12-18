@@ -140,12 +140,6 @@ class SACAgent(AbstractAgent):
         # initialize target networks
         self._init_soft_q_targets()
 
-    def _init_soft_q_targets(self) -> None:
-        """Initialize the target and the q networks with the same weight matrix
-        """
-        self.target_qnet_1.load_state_dict(self.soft_qnet_1.state_dict())
-        self.target_qnet_2.load_state_dict(self.soft_qnet_2.state_dict())
-
     def _compute_mu_sigma(self, state: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute mu and sigma for a given state (used during evaluation)
 
@@ -229,25 +223,7 @@ class SACAgent(AbstractAgent):
             target_q1_values = self.target_qnet_1(next_states, next_actions)
             target_q2_values = self.target_qnet_2(next_states, next_actions)
         return target_q1_values, target_q2_values
-
-    def _compute_soft_bellmann_target(self, rewards: torch.Tensor, dones: torch.Tensor, min_q_target: torch.Tensor, log_prob_next_actions: torch.Tensor) -> torch.Tensor:
-        """Compute the soft bellmann target 
-
-        Args:
-            rewards (torch.Tensor): batch of rewards
-            dones (torch.Tensor): batch of dones 
-            min_q_target (torch.Tensor): batch of min target q values from target networks 1 and 2
-            log_prob_next_actions (torch.Tensor): batch of log probabilities of next actions
-
-        Returns:
-            torch.Tensor: soft bellmann target
-        """
-        v_tilde = (min_q_target - self.agent_config.alpha *
-                   log_prob_next_actions)
-        soft_bellmann_target = (
-            rewards + self.agent_config.gamma * (1 - dones) * v_tilde)
-        return soft_bellmann_target
-
+   
     def _update_policy_network(self, states: torch.Tensor) -> torch.Tensor:
         """Policy network update step
 
@@ -270,20 +246,6 @@ class SACAgent(AbstractAgent):
         loss.backward()
         self.policy_optimizer.step()
         return loss
-
-    def _update_target_networks(self) -> None:
-        """Update the target networks using polyak averaging
-        """
-        for target_param, param in zip(self.target_qnet_1.parameters(), self.soft_qnet_1.parameters()):
-            target_param.data.copy_(
-                self.agent_config.tau * param.data +
-                (1 - self.agent_config.tau) * target_param.data
-            )
-        for target_param, param in zip(self.target_qnet_2.parameters(), self.soft_qnet_2.parameters()):
-            target_param.data.copy_(
-                self.agent_config.tau * param.data +
-                (1 - self.agent_config.tau) * target_param.data
-            )
 
     def _update_critic_networks(self, states: torch.Tensor, actions: torch.Tensor, soft_bellmann_target: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Update the two critic networks
