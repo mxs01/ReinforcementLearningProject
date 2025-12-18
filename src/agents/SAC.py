@@ -15,7 +15,7 @@ from configs import SACAgentConfig, OpponentConfig
 
 
 class ActorNetwork(torch.nn.Module):
-    def __init__(self, action_dim: np.ndarray) -> None:
+    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray) -> None:
         """Implementation of a Actor Network as descibed in Soft Actor-Critic Algorithms and Applications (Haarnoja et al 2019)
 
         Args:
@@ -47,7 +47,7 @@ class ActorNetwork(torch.nn.Module):
 
 
 class SoftQNetwork(torch.nn.Module):
-    def __init__(self) -> None:
+    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray) -> None:
         """Implementation of a SoftQNetwork used as a Critic in SAC v2
 
         Raises:
@@ -99,8 +99,10 @@ class SACAgent(AbstractActorCriticAgent):
             "soft_qnet_1", SoftQNetwork, action_dim, state_dim, agent_config.critic_lr)
         self._register_component(
             "soft_qnet_2", SoftQNetwork, action_dim, state_dim, agent_config.critic_lr)
-        self._register_component("target_qnet_1", SoftQNetwork, action_dim, state_dim)
-        self._register_component("target_qnet_2", SoftQNetwork, action_dim, state_dim)
+        self._register_component(
+            "target_qnet_1", SoftQNetwork, action_dim, state_dim)
+        self._register_component(
+            "target_qnet_2", SoftQNetwork, action_dim, state_dim)
 
     def _compute_mu_sigma(self, state: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute mu and sigma for a given state (used during evaluation)

@@ -33,7 +33,6 @@ class AgentCriticConfig(AgentConfig):
 
     policy_lr: float
     critic_lr: float
-    value_lr: float
     gamma: float
     tau: float
     epsilon: float = 1e-6

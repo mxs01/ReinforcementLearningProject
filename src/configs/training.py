@@ -32,7 +32,6 @@ class BaseConfig:
             log_level (str): Logging level as string.
             file_logging (bool): Enable logging to a file.
     """
-
     agent_filename: str
     no_display: bool
     log_level: str
@@ -47,7 +46,8 @@ class TrainingConfig(BaseConfig):
             replay_buffer (ReplayBufferConfig): Configuration for the replay buffer.
             opponent (OpponentConfig): Configuration for the opponent agent.
             batch_size (int): Batch size for training.
-            learning_rate (float): Learning rate for the optimizer.
+            policy_lr (float): Learning rate for the policy optimizer.
+            critic_lr (float): Learning rate for the critic optimizer.
             gamma (float): Discount factor for future rewards.
             optimize (bool): Flag to enable/disable optimization.
     """
@@ -56,8 +56,6 @@ class TrainingConfig(BaseConfig):
     replay_buffer: ReplayBufferConfig
     opponent: OpponentConfig
     batch_size: int
-    learning_rate: float
-    gamma: float
     optimize: bool
     n_trials: int
     warmup_steps: int
