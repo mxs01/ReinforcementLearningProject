@@ -7,61 +7,8 @@ from argparse import ArgumentParser, Namespace
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from utils.constants import ALIASES, AVAILABLE_ALIASES, AVAILABLE_LOG_LEVELS, AVAILABLE_OPPONENTS, AVAILABLE_REPLAY_BUFFERS
-
-
-@dataclass
-class BaseConfig:
-    agent_filename: str
-    no_display: bool
-    log_level: str
-    file_logging: bool
-
-
-@dataclass
-class ReplayBufferConfig:
-    buffer_name: str
-    buffer_size: int
-    kwargs: Optional[dict[str, Any]] = None
-
-
-@dataclass
-class AgentConfig:
-    agent_mode: str
-    agent_filename: str
-
-
-@dataclass
-class OpponentConfig:
-    opponent_name: AVAILABLE_OPPONENTS
-    weak_opponent: bool = False
-    player: Optional[int] = None
-
-
-@dataclass
-class TrainingConfig(BaseConfig):
-    agent: AgentConfig
-    replay_buffer: ReplayBufferConfig
-    opponent: OpponentConfig
-    batch_size: int
-    learning_rate: float
-    gamma: float
-    optimize: bool
-    n_trials: int
-    warmup_steps: int
-    timesteps: int
-    train_frequency: int
-    update_frequency: int
-    checkpoint_frequency: int
-    action_repeats: int
-
-
-@dataclass
-class EvalConfig(BaseConfig):
-    run_path: str
-    download_dir: str
-    tag: ALIASES
-    opponent: OpponentConfig
+from utils.constants import AVAILABLE_ALIASES, ALIASES, AVAILABLE_LOG_LEVELS, AVAILABLE_OPPONENTS, AVAILABLE_REPLAY_BUFFERS
+from configs import ReplayBufferConfig, OpponentConfig, TrainingConfig, EvalConfig, AgentConfig
 
 
 class BaseCLIParser(ArgumentParser, ABC):

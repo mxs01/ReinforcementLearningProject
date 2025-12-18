@@ -10,24 +10,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from agents.base import AbstractActorCriticAgent, AgentCriticConfig
-
-from utils.custom_parser import OpponentConfig
-
-
-@dataclass
-class SACAgentConfig(AgentCriticConfig):
-    """Configuration dataclass for SAC Agent
-
-    Attributes:
-        alpha (float): Entropy regularization coefficient
-        log_lower_bound (float): Lower bound for log standard deviation
-        log_upper_bound (float): Upper bound for log standard deviation
-    """
-
-    alpha: float
-    log_lower_bound: float
-    log_upper_bound: float
+from agents.base import AbstractActorCriticAgent
+from configs import SACAgentConfig, OpponentConfig
 
 
 class ActorNetwork(torch.nn.Module):

@@ -39,13 +39,11 @@ fill_agent_registry_dynamically()
 print(AGENT_REGISTRY)
 
 
-def init_agent(agent_config: AgentConfig, opponent_config: OpponentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> AbstractAgent:
+def init_agent(agent_config: AgentConfig, opponent_config: OpponentConfig, train_env: gym.Env, eval_env: gym.Env) -> AbstractAgent:
     """Dynamic Initialization for RL Agent based on string
 
     Args:
         agent_mode (str): name of rl_agent
-        state_dim (tuple): state dimension
-        action_dim (tuple): actions shape
 
     Raises:
         ValueError: Error if agent_mode is not in registry.
@@ -57,8 +55,9 @@ def init_agent(agent_config: AgentConfig, opponent_config: OpponentConfig, state
     try:
         agent_class = AGENT_REGISTRY[mode]
     except KeyError:
-        raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
-    return agent_class(state_dim=state_dim, action_dim=action_dim, agent_config=agent_config, opponent_config=opponent_config, train_env=train_env, eval_env=eval_env)
+        raise ValueError(
+            f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
+    return agent_class(agent_config=agent_config, opponent_config=opponent_config, train_env=train_env, eval_env=eval_env)
 
 
 if __name__ == "__main__":

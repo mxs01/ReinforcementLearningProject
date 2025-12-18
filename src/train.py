@@ -96,21 +96,12 @@ def main() -> None:
     logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")
     # load the action space
 
-    # initialize the agent based on the config.agent_mode
-    device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    logging.info(f"Using device: {device}")
 
     logging.info("Initializing agents")
-    policy_net = init_agent(agent_config=config.agent, opponent_config=config.opponent, state_dim=state_shape, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
-    target_net = init_agent(agent_config=config.agent, opponent_config=config.opponent, state_dim=state_shape, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
+    agent = init_agent(agent_config=config.agent, opponent_config=config.opponent, train_env=train_env, eval_env=eval_env)
 
-    # move agents to device
-    policy_net.to(device)
-    target_net.to(device)
 
-    # set training and evaluation modes
-    policy_net.set_model_to_train()
-    target_net.set_model_to_eval()
+
 
     logging.info("Initialized agents.")
     # initialize the replay buffer based on config.replay_buffer
@@ -119,15 +110,11 @@ def main() -> None:
     replay_buffer = init_replay_buffer(config.replay_buffer)
     logging.info(f"Replay buffer initialized: {replay_buffer}")
 
-    # Initialize the optimizer
-    logging.info("Setting up the optimizer...")
-    optimizer = torch.optim.AdamW(policy_net.get_parameters(), lr=config.learning_rate)
-    logging.info(f"Optimizer set up: {optimizer}")
-    # Setup optuna if config.optimize is True
+
 
     # # Start the training loop with the provided configurations
     # raise NotImplementedError("Training loop is not implemented yet.")
-    train(train_env=train_env, replay_buffer=replay_buffer, policy_net=policy_net, target_net=target_net, optimizer=optimizer, config=config)
+
 
 
 if __name__ == "__main__":
