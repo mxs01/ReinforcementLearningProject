@@ -6,7 +6,6 @@ import os
 import gymnasium as gym
 import torch
 from agents import init_agent
-from hockey.hockey_env import HockeyEnv
 from utils.constants import ENTITY_NAME, EVALUATION_SEEDS, PROJECT_NAME
 from utils.custom_parser import AgentConfig, EvalCLIParser
 from utils.logger import setup_logger
@@ -19,8 +18,7 @@ def main() -> None:
     """Main logic for the model evaluation"""
     config = EvalCLIParser().parse_to_dataclass()
     setup_logger(config.log_level, config.file_logging)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    env = gym.make("Hockey-One-v0",  disable_env_checker=True)
+    env = gym.make("Hockey-One-v0", disable_env_checker=True)
 
     state, _ = env.reset()
 
@@ -28,18 +26,18 @@ def main() -> None:
 
     action_dim = env.action_space.shape
 
-    logging.info(
-        f"State space shape: {state_shape} | Action space dimension: {action_dim}")
+    logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")
 
     artifact_dir = download_model_artifact(
         artifact_name=config.agent_filename,
         run_path=config.run_path,
         tag=config.tag,
     )
-    checkpoint_dict = torch.load(os.path.join(
-        artifact_dir, f"{config.agent_filename}.pth"), weights_only=False)
+    checkpoint_dict = torch.load(os.path.join(artifact_dir, f"{config.agent_filename}.pth"), weights_only=False)
 
-    step = checkpoint_dict.pop("step", None)
+    # TODO: Tidy this hacky part up
+    # remove step from checkpoint dict to avoid conflicts
+    checkpoint_dict.pop("step", None)
 
     # these are all checkpoint models, eval automatically extracts the policy network
     state_dict = checkpoint_dict.get("networks_state_dict", None)

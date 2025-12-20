@@ -52,8 +52,6 @@ def transform_dict_to_agent_config(agent_dict: dict) -> AgentConfig:
         return SACAgentConfig(**agent_dict)
     else:
         return AgentConfig(**agent_dict)
-    
-
 
 
 def init_agent(agent_config: AgentConfig | dict, opponent_config: OpponentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> AbstractAgent:
@@ -75,8 +73,7 @@ def init_agent(agent_config: AgentConfig | dict, opponent_config: OpponentConfig
     try:
         agent_class = AGENT_REGISTRY[mode]
     except KeyError:
-        raise ValueError(
-            f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
+        raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
     return agent_class(agent_config=agent_config, opponent_config=opponent_config, state_dim=state_dim, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
 
 

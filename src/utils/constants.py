@@ -3,7 +3,7 @@
 """
 
 import os
-from typing import Literal, get_args
+from typing import Literal
 
 ################################ PATH CONSTANTS ################################################
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))

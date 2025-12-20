@@ -3,7 +3,6 @@
 import logging
 
 import gymnasium as gym
-import hockey.hockey_env as hockey_env
 from agents import AbstractAgent, init_agent
 from replay_buffer import init_replay_buffer
 from replay_buffer.base import AbstractReplayBuffer
@@ -31,15 +30,13 @@ def train(
         action, _ = agent.select_action(state=state)
         total_reward_for_action = 0.0
         for _ in range(config.action_repeats):
-            next_state, reward, terminated, truncated, info = train_env.step(
-                action=action)
+            next_state, reward, terminated, truncated, info = train_env.step(action=action)
             total_reward_for_action += reward
             done = terminated or truncated
             if done:
                 break
 
-        replay_buffer.add_experience(
-            state=state, action=action, reward=total_reward_for_action, next_state=next_state, done=done)
+        replay_buffer.add_experience(state=state, action=action, reward=total_reward_for_action, next_state=next_state, done=done)
 
         rewards[-1] += total_reward_for_action
         if done:
@@ -60,8 +57,7 @@ def train(
             losses.append(loss)
 
         if step % config.checkpoint_frequency == 0 and step > 0:
-            agent.save_checkpoint(
-                artifact_name=config.agent.agent_mode, step=step, seeds=TRAINING_SEEDS)
+            agent.save_checkpoint(artifact_name=config.agent.agent_mode, step=step, seeds=TRAINING_SEEDS)
 
 
 def main() -> None:
@@ -76,7 +72,7 @@ def main() -> None:
 
     # Setup the Hockey environment
     train_env = gym.make("Hockey-One-v0", disable_env_checker=True)
-    eval_env = gym.make("Hockey-One-v0",  disable_env_checker=True)
+    eval_env = gym.make("Hockey-One-v0", disable_env_checker=True)
     state_shape = train_env.observation_space.shape
 
     # continous action space
@@ -86,19 +82,16 @@ def main() -> None:
     else:
         action_dim = train_env.action_space.n
 
-    logging.info(
-        f"State space shape: {state_shape} | Action space dimension: {action_dim}")
+    logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")
     # load the action space
 
     logging.info("Initializing agents")
-    agent = init_agent(agent_config=config.agent, opponent_config=config.opponent,
-                       train_env=train_env, eval_env=eval_env, state_dim=state_shape, action_dim=(action_dim,))
+    agent = init_agent(agent_config=config.agent, opponent_config=config.opponent, train_env=train_env, eval_env=eval_env, state_dim=state_shape, action_dim=(action_dim,))
 
     logging.info("Initialized agents.")
     # initialize the replay buffer based on config.replay_buffer
 
-    logging.info(
-        f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
+    logging.info(f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
     replay_buffer = init_replay_buffer(config.replay_buffer)
     logging.info(f"Replay buffer initialized: {replay_buffer}")
 

@@ -21,8 +21,7 @@ def download_model_artifact(artifact_name: str, run_path: str, tag: str) -> str:
             str: Path to the downloaded artifact file.
     """
     api = wandb.Api()
-    logging.info(
-        f"Downloading artifact {artifact_name}:{tag} from run {run_path}...")
+    logging.info(f"Downloading artifact {artifact_name}:{tag} from run {run_path}...")
     run = api.run(run_path)
 
     artifact_path = f"{run.entity}/{run.project}/{artifact_name}:{tag}"
