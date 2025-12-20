@@ -74,13 +74,8 @@ def init_agent(agent_config: AgentConfig | dict, state_dim: tuple, action_dim: t
     try:
         agent_class = AGENT_REGISTRY[mode]
     except KeyError:
-        raise ValueError(
-            f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
-    return agent_class(agent_config=agent_config,
-                       state_dim=state_dim,
-                       action_dim=action_dim,
-                       train_env=train_env,
-                       eval_env=eval_env)
+        raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
+    return agent_class(agent_config=agent_config, state_dim=state_dim, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
 
 
 if __name__ == "__main__":

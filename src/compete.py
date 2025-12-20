@@ -1,28 +1,27 @@
 """
-    @fileoverview: Networking functionality to connect to the competition server and run the agent.
+@fileoverview: Networking functionality to connect to the competition server and run the agent.
 """
+
 import os
 import torch
 import numpy as np
-import gymnasium as gym
+from hockey.hockey_env import gym
 from comprl.client.agent import Agent
 from comprl.client import launch_client
 from agents import init_agent
-from configs import  Checkpoint
+from configs import Checkpoint
 from utils.custom_parser import CompetitionCLIParser
 
 
 class CompetitionAgentWrapper(Agent):
     def __init__(self, path_downloaded_models_dir: str, model_filename: str):
         super().__init__()
-        self.device = torch.device(
-            "cuda" if torch.cuda.is_available() else "cpu")
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.model_file = f"{model_filename}.pth"
         model_path = os.path.join(path_downloaded_models_dir, self.model_file)
 
-        checkpoint_dict = torch.load(
-            model_path, map_location=self.device, weights_only=False)
-        
+        checkpoint_dict = torch.load(model_path, map_location=self.device, weights_only=False)
+
         checkpoint_dict.pop("step", None)
 
         agent_config = checkpoint_dict.get("agent_config")
@@ -49,8 +48,7 @@ class CompetitionAgentWrapper(Agent):
 
     def get_step(self, obv: list[float]) -> list[float]:
         obs = np.array(obv, dtype=np.float32)
-        obs_tensor = torch.tensor(
-            obs, dtype=torch.float32, device=self.device).unsqueeze(0)
+        obs_tensor = torch.tensor(obs, dtype=torch.float32, device=self.device).unsqueeze(0)
         with torch.no_grad():
             action_tensor, _ = self.model.select_action(state=obs_tensor)
         return action_tensor.squeeze(0).cpu().tolist()
@@ -60,8 +58,7 @@ class CompetitionAgentWrapper(Agent):
 
     def on_end_game(self, result: bool, stats: list[float]) -> None:
         text_result = "won" if result else "lost"
-        print(
-            f"Game ended: {text_result} with my score: {stats[0]} against the opponent with score: {stats[1]}")
+        print(f"Game ended: {text_result} with my score: {stats[0]} against the opponent with score: {stats[1]}")
 
 
 # Function to initialize the agent.  This function is used with `launch_client` below,
@@ -83,14 +80,8 @@ def main() -> None:
 
     token = os.environ.get("COMPRL_TOKEN", None)
     if not token:
-        raise ValueError(
-            "COMPRL_TOKEN environment variable not set. Please set it to your competition access token."
-        )
-    launch_client(initialize_agent,
-                  host="comprl.cs.uni-tuebingen.de",
-                  port=65335,
-                  token=token
-                  )
+        raise ValueError("COMPRL_TOKEN environment variable not set. Please set it to your competition access token.")
+    launch_client(initialize_agent, host="comprl.cs.uni-tuebingen.de", port=65335, token=token)
 
 
 if __name__ == "__main__":

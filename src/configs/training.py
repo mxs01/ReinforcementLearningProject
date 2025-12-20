@@ -7,7 +7,6 @@ from .agents import AgentConfig
 from .replay_buffer import ReplayBufferConfig
 
 
-
 @dataclass
 class BaseConfig:
     """Base Configuration for both Training and Evaluation
@@ -17,6 +16,7 @@ class BaseConfig:
             log_level (str): Logging level as string.
             file_logging (bool): Enable logging to a file.
     """
+
     agent_filename: str
     no_display: bool
     log_level: str
