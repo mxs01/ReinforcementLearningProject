@@ -15,7 +15,6 @@ import torch.nn as nn
 from hockey.hockey_env import BasicOpponent, HumanOpponent
 from dataclasses import asdict
 from configs import Checkpoint, AgentConfig, OpponentConfig
-
 import wandb
 
 
@@ -170,53 +169,37 @@ class AbstractAgent(ABC):
         try:
             logging.info(f"Evaluating model for checkpoint at step {step}...")
 
+            aliases = [f"step_{step}", "latest"]
+
             avg_eval_reward, avg_eval_win_ratio = self.eval(
                 step=step, seeds=seeds)
 
-            if avg_eval_win_ratio > self._eval_win_ratio:
+            is_best_model = avg_eval_win_ratio > self._eval_win_ratio
+
+            if is_best_model:
                 self._eval_win_ratio = avg_eval_win_ratio
-                logging.info(f"Saving checkpoint at step {step}...")
-                with tempfile.TemporaryDirectory() as tmpdir:
-                    model_name = f"{artifact_name}_step_{step}.pth"
-                    out_file = os.path.join(tmpdir, model_name)
+                aliases.append("best")
+            logging.info(f"Saving checkpoint at step {step}...")
+            with tempfile.TemporaryDirectory() as tmpdir:
+                model_name = f"{artifact_name}.pth"
+                out_file = os.path.join(tmpdir, model_name)
 
-                    policy_agent = f"{artifact_name}_policy_agent_step_{step}.pth"
+                checkpoint = {"step": step, **
+                              asdict(self._get_checkpoint_data())}
 
-                    out_file_policy = os.path.join(tmpdir, policy_agent)
+                torch.save(checkpoint, out_file)
 
-                    checkpoint = {"step": step, **
-                                  asdict(self._get_checkpoint_data())}
+                checkpoint_artifact = wandb.Artifact(
+                    name=artifact_name,
+                    type="model",
+                    description="Trained RL Agent Model",
+                    metadata={
+                        "step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
+                )
 
-                    torch.save(checkpoint, out_file)
-                    torch.save(
-                        self.networks["policy"].state_dict(), out_file_policy)
+                checkpoint_artifact.add_file(out_file, name=model_name)
 
-                    checkpoint_artifact = wandb.Artifact(
-                        name=artifact_name,
-                        type="model",
-                        description="Trained RL Agent Model",
-                        metadata={
-                            "step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
-                    )
-
-                    policy_artifact = wandb.Artifact(
-                        name=f"{artifact_name}_policy_agent_step_{step}",
-                        type="model",
-                        description="Trained RL Agent Model",
-                        metadata={
-                            "step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
-                    )
-
-                    checkpoint_artifact.add_file(out_file, name=model_name)
-
-                    policy_artifact.add_file(
-                        out_file_policy, name=policy_agent)
-
-                    wandb.log_artifact(checkpoint_artifact,
-                                       aliases=["latest", "best"])
-
-                    wandb.log_artifact(policy_artifact, aliases=[
-                                       "latest", "best"])
+                wandb.log_artifact(checkpoint_artifact, aliases=aliases)
 
         except Exception as e:
             logging.error(f"Failed to save checkpoint for step {step}: {e}")
@@ -287,7 +270,9 @@ class AbstractAgent(ABC):
         metrics = {f"train/{key}": value for key,
                    value in training_metrics.items()}
 
-        print("METRICS:", metrics)
+        logging.info(f"\n \nTraining Metrics at step {step}:")
+        for key, value in metrics.items():
+            logging.info(f"{key:<20}: {value:>8.2f}")
 
         wandb.log(metrics, step=step)
         return training_metrics["loss"]
@@ -298,8 +283,8 @@ class AbstractAgent(ABC):
         Args:
             checkpoint (Checkpoint): Checkpoint containing model and optimizer states.
         """
-        self.agent_config = checkpoint.agent_config
         self.networks.load_state_dict(checkpoint.networks_state_dict)
+        self.networks.to(self.device)
         for name, optim_state in checkpoint.optimizers_state_dict.items():
             if name in self.optimizers:
                 self.optimizers[name].load_state_dict(optim_state)
@@ -353,7 +338,7 @@ class AbstractAgent(ABC):
                         break
 
                 logging.info(
-                    f"Evaluation Episode {episode + 1:>8}: Started: {getattr(self._eval_env.unwrapped, 'one_starts', 'n/a')} | Wins: {episode_wins.count(1):>7}/{len(episode_wins):>7} | Draws: {episode_wins.count(0):>7}/{len(episode_wins):>7} | Losses: {episode_wins.count(-1):>7}/{len(episode_wins):>7}"
+                    f"Evaluation Episode {episode + 1:>3}: Started: {getattr(self._eval_env.unwrapped, 'one_starts', 'n/a'):>5} | Wins: {episode_wins.count(1):>4}/{len(episode_wins):>4} | Draws: {episode_wins.count(0):>4}/{len(episode_wins):>4} | Losses: {episode_wins.count(-1):>4}/{len(episode_wins):>4} | Reward: {total_episode_reward:>8.2f}"
                 )
         episode_rewards = np.array(episode_rewards, np.float32)
         episode_wins = np.array(episode_wins, np.int8)
@@ -379,11 +364,11 @@ class AbstractAgent(ABC):
         logging.info(
             "########################################################################")
         logging.info("Performance over Evaluation Episodes:")
-        logging.info(f"Average Reward: {avg_reward::>10.2f}")
-        logging.info(f"Median Reward: {median_reward::>10.2f}")
-        logging.info(f"Win Ratio: {win_ratio:>10.2f}")
-        logging.info(f"Draw Ratio: {draw_ratio::>10.2f}")
-        logging.info(f"Losses Ratio: {losses_ratio::>10.2f}")
+        logging.info(f"{'Average Reward':<20}: {avg_reward:>8.2f}")
+        logging.info(f"{'Median Reward':<20}: {median_reward:>8.2f}")
+        logging.info(f"{'Win Ratio':<20}: {win_ratio:>8.2f}")
+        logging.info(f"{'Draw Ratio':<20}: {draw_ratio:>8.2f}")
+        logging.info(f"{'Losses Ratio':<20}: {losses_ratio:>8.2f}")
 
         return avg_reward, win_ratio
 

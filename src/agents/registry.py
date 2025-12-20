@@ -7,7 +7,7 @@ import pkgutil
 
 import gymnasium as gym
 import torch.nn as nn
-from utils.custom_parser import AgentConfig, OpponentConfig
+from utils.custom_parser import AgentConfig, OpponentConfig, SACAgentConfig
 
 from agents import AbstractAgent
 from agents import __path__ as agents_path
@@ -38,7 +38,25 @@ def fill_agent_registry_dynamically() -> None:
 fill_agent_registry_dynamically()
 
 
-def init_agent(agent_config: AgentConfig, opponent_config: OpponentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> AbstractAgent:
+def transform_dict_to_agent_config(agent_dict: dict) -> AgentConfig:
+    """Utility Method to transform a dictionary to an AgentConfig dataclass.
+
+    Args:
+            agent_dict (dict): Dictionary containing agent configuration.
+
+    Returns:
+            AgentConfig: Transformed AgentConfig dataclass.
+    """
+    mode = agent_dict.get("agent_mode", "").upper()
+    if mode == "SAC":
+        return SACAgentConfig(**agent_dict)
+    else:
+        return AgentConfig(**agent_dict)
+    
+
+
+
+def init_agent(agent_config: AgentConfig | dict, opponent_config: OpponentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> AbstractAgent:
     """Dynamic Initialization for RL Agent based on string
 
     Args:
@@ -50,11 +68,15 @@ def init_agent(agent_config: AgentConfig, opponent_config: OpponentConfig, state
     Returns:
         nn.Module: Initialized RL Agent
     """
+    if isinstance(agent_config, dict):
+        agent_config = transform_dict_to_agent_config(agent_config)
+
     mode = agent_config.agent_mode.upper()
     try:
         agent_class = AGENT_REGISTRY[mode]
     except KeyError:
-        raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
+        raise ValueError(
+            f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
     return agent_class(agent_config=agent_config, opponent_config=opponent_config, state_dim=state_dim, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
 
 

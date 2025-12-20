@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Optional
 from .agents import AgentConfig
 from .replay_buffer import ReplayBufferConfig
-from utils.constants import ALIASES, AVAILABLE_OPPONENTS
+from utils.constants import AVAILABLE_OPPONENTS
 
 
 @dataclass
@@ -73,11 +73,11 @@ class EvalConfig(BaseConfig):
     Attributes:
             run_path (str): Path to the training run to evaluate.
             download_dir (str): Directory to download models/artifacts.
-            tag (ALIASES): Alias tag for the model version.
+            tag (str): Alias tag for the model version.
             opponent (OpponentConfig): Configuration for the opponent agent.
     """
 
     run_path: str
     download_dir: str
-    tag: ALIASES
+    tag: str
     opponent: OpponentConfig

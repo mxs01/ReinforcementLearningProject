@@ -5,7 +5,7 @@
 from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 import logging
-from utils.constants import AVAILABLE_AGENTS, AVAILABLE_ALIASES, AVAILABLE_LOG_LEVELS, AVAILABLE_OPPONENTS, AVAILABLE_REPLAY_BUFFERS
+from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_OPPONENTS, AVAILABLE_REPLAY_BUFFERS
 from configs import ReplayBufferConfig, OpponentConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig
 
 
@@ -127,7 +127,7 @@ class EvalCLIParser(BaseCLIParser):
 
         self.add_argument("--download_dir", type=str, default="./downloaded_models", help="Directory to download the model artifacts.")
 
-        self.add_argument("--tag", type=str, choices=list(AVAILABLE_ALIASES), default="best", help="Tag of the artifact to download.")
+        self.add_argument("--tag", type=str, default="best", help="Tag of the artifact to download.")
 
     def parse_to_dataclass(self) -> EvalConfig:
         args = vars(self.parse_args())
