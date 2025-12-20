@@ -32,7 +32,6 @@ PROJECT_NAME = "HockeyRLAgent"
 
 ################################ Model Specific Constants ################################
 AVAILABLE_AGENTS = ["SAC"]
-AVAILABLE_OPPONENTS = Literal["basic", "human"]
 
 ##########################################################################################
 

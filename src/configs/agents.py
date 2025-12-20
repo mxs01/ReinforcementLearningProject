@@ -12,7 +12,6 @@ class AgentConfig:
             agent_mode (str): Mode of the agent (e.g., 'SAC', 'DQN', etc.)
             agent_filename (str): Name of the file for logging purposes.
     """
-
     agent_mode: str
     agent_filename: str
 
@@ -58,3 +57,5 @@ class Checkpoint:
     agent_config: AgentConfig
     networks_state_dict: dict
     optimizers_state_dict: dict
+    action_dim: tuple
+    state_dim: tuple

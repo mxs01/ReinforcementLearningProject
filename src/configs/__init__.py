@@ -1,5 +1,5 @@
 from .agents import AgentConfig, SACAgentConfig, Checkpoint
-from .training import TrainingConfig, EvalConfig, OpponentConfig
+from .training import TrainingConfig, EvalConfig
 from .replay_buffer import ReplayBufferConfig
 
 __all__ = [
@@ -8,6 +8,5 @@ __all__ = [
     "Checkpoint",
     "TrainingConfig",
     "EvalConfig",
-    "OpponentConfig",
     "ReplayBufferConfig",
 ]

@@ -2,7 +2,7 @@
 
 import logging
 
-import gymnasium as gym
+from hockey.hockey_env import gym
 from agents import AbstractAgent, init_agent
 from replay_buffer import init_replay_buffer
 from replay_buffer.base import AbstractReplayBuffer
@@ -86,7 +86,7 @@ def main() -> None:
     # load the action space
 
     logging.info("Initializing agents")
-    agent = init_agent(agent_config=config.agent, opponent_config=config.opponent, train_env=train_env, eval_env=eval_env, state_dim=state_shape, action_dim=(action_dim,))
+    agent = init_agent(agent_config=config.agent, train_env=train_env, eval_env=eval_env, state_dim=state_shape, action_dim=(action_dim,))
 
     logging.info("Initialized agents.")
     # initialize the replay buffer based on config.replay_buffer

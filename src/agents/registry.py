@@ -4,10 +4,11 @@
 
 import importlib
 import pkgutil
+from typing import Optional
 
 import gymnasium as gym
 import torch.nn as nn
-from utils.custom_parser import AgentConfig, OpponentConfig, SACAgentConfig
+from utils.custom_parser import AgentConfig, SACAgentConfig
 
 from agents import AbstractAgent
 from agents import __path__ as agents_path
@@ -54,7 +55,7 @@ def transform_dict_to_agent_config(agent_dict: dict) -> AgentConfig:
         return AgentConfig(**agent_dict)
 
 
-def init_agent(agent_config: AgentConfig | dict, opponent_config: OpponentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> AbstractAgent:
+def init_agent(agent_config: AgentConfig | dict, state_dim: tuple, action_dim: tuple, train_env: Optional[gym.Env], eval_env: Optional[gym.Env]) -> AbstractAgent:
     """Dynamic Initialization for RL Agent based on string
 
     Args:
@@ -73,8 +74,13 @@ def init_agent(agent_config: AgentConfig | dict, opponent_config: OpponentConfig
     try:
         agent_class = AGENT_REGISTRY[mode]
     except KeyError:
-        raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
-    return agent_class(agent_config=agent_config, opponent_config=opponent_config, state_dim=state_dim, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
+        raise ValueError(
+            f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
+    return agent_class(agent_config=agent_config,
+                       state_dim=state_dim,
+                       action_dim=action_dim,
+                       train_env=train_env,
+                       eval_env=eval_env)
 
 
 if __name__ == "__main__":
