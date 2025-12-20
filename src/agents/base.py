@@ -12,19 +12,19 @@ import gymnasium as gym
 import numpy as np
 import torch
 import torch.nn as nn
-from hockey.hockey_env import BasicOpponent, HumanOpponent
 from dataclasses import asdict
-from configs import Checkpoint, AgentConfig, OpponentConfig
+from configs import Checkpoint, AgentConfig
 import wandb
 
 
 class AbstractAgent(ABC):
-    def __init__(self, agent_config: AgentConfig, opponent_config: OpponentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
+    def __init__(self, agent_config: AgentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
         """Abstract Interface to define logging, checkpointing and definition of interfaces which allow for model swaps.
 
         Args:
             agent_config (AgentConfig): Hyperparameter config for a RL Agent.
-            opponent_config (OpponentConfig): The configurations for the opponent.
+            state_dim (tuple): state dimension.
+            action_dim (tuple): action dimension.
             train_env (gym.Env): training gym environment.
             eval_env (gym.Env): evaluation gym environment.
         """
@@ -46,8 +46,6 @@ class AbstractAgent(ABC):
         # get the available devices
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self._eval_win_ratio = -1.0
-
-        self.dynamically_load_opponent(opponent_config)
 
     @final
     def _sanity_check_networks(self) -> None:
@@ -121,21 +119,6 @@ class AbstractAgent(ABC):
                     raise RuntimeError(f"The model setup is incorrect. The model {name} has no registered trained model")
 
     @final
-    def dynamically_load_opponent(self, op_cfg: OpponentConfig) -> None:
-        """Dynamically load an opponent agent based on the provided name.
-
-        Args:
-            op_cfg (OpponentConfig): Configuration for the opponent agent.
-        """
-        logging.info(f"Loading opponent agent: {op_cfg.opponent_name}")
-        if op_cfg.opponent_name == "basic":
-            self.opponent = BasicOpponent(weak=op_cfg.weak_opponent)
-        elif op_cfg.opponent_name == "human":
-            self.opponent = HumanOpponent(env=self._train_env, player=op_cfg.player)
-        else:
-            raise ValueError(f"Opponent '{op_cfg.opponent_name}' is not recognized.")
-
-    @final
     def _set_model_to_train(self) -> None:
         """Set all non-target network to training."""
         for name, network in self.networks.items():
@@ -204,6 +187,8 @@ class AbstractAgent(ABC):
         """
         return Checkpoint(
             agent_config=self.agent_config,
+            action_dim=self.action_dim,
+            state_dim=self.state_dim,
             networks_state_dict=self.networks.state_dict(),
             optimizers_state_dict={name: optim.state_dict() for name, optim in self.optimizers.items()},
         )

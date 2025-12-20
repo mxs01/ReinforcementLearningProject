@@ -3,7 +3,7 @@
 import logging
 import os
 
-import gymnasium as gym
+from hockey.hockey_env import gym
 import torch
 from agents import init_agent
 from utils.constants import ENTITY_NAME, EVALUATION_SEEDS, PROJECT_NAME
@@ -18,15 +18,8 @@ def main() -> None:
     """Main logic for the model evaluation"""
     config = EvalCLIParser().parse_to_dataclass()
     setup_logger(config.log_level, config.file_logging)
-    env = gym.make("Hockey-One-v0", disable_env_checker=True)
 
-    state, _ = env.reset()
-
-    state_shape = env.observation_space.shape
-
-    action_dim = env.action_space.shape
-
-    logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")
+    eval_env = gym.make("Hockey-One-v0", disable_env_checker=True)
 
     artifact_dir = download_model_artifact(
         artifact_name=config.agent_filename,
@@ -50,21 +43,37 @@ def main() -> None:
 
     checkpoint = Checkpoint(**checkpoint_dict)
 
+    action_dim = checkpoint_dict.pop("action_dim", None)
+    state_shape = checkpoint_dict.pop("state_dim", None)
+
+    if state_shape != eval_env.observation_space.shape:
+        logging.error(f"State shape from checkpoint {state_shape} does not match eval env {eval_env.observation_space.shape}. Using eval env shape.")
+        raise ValueError("State shape mismatch between checkpoint and eval environment.")
+
+    if action_dim != eval_env.action_space.shape and action_dim != eval_env.action_space.n:
+        logging.error(f"Action dim from checkpoint {action_dim} does not match eval env {eval_env.action_space.shape} or {eval_env.action_space.n}. Using eval env action dim.")
+        raise ValueError("Action dim mismatch between checkpoint and eval environment.")
+
+    logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")
+
+    if action_dim is None:
+        raise ValueError("No action_dim found in the checkpoint.")
+
+    if state_shape is None:
+        raise ValueError("No state_dim found in the checkpoint.")
+
     agent = init_agent(
         agent_config=agent_config,
-        opponent_config=config.opponent,
         state_dim=state_shape,
         action_dim=action_dim,
         train_env=None,
-        eval_env=env,
+        eval_env=eval_env,
     )
 
     agent.load_checkpoint(checkpoint=checkpoint)
 
     avg_reward, win_ratio = agent.eval(0, EVALUATION_SEEDS)
     return avg_reward, win_ratio
-
-    # load agent from W&B
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from agents.base import AbstractActorCriticAgent
-from configs import SACAgentConfig, OpponentConfig
+from configs import SACAgentConfig
 
 
 class ActorNetwork(nn.Module):
@@ -81,16 +81,15 @@ class SoftQNetwork(torch.nn.Module):
 
 
 class SACAgent(AbstractActorCriticAgent):
-    def __init__(self, agent_config: SACAgentConfig, opponent_config: OpponentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
+    def __init__(self, agent_config: SACAgentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
         """Constructor for an SAC Agent
 
         Args:
             agent_config (SACAgentConfig): configuration of the agent itself
-            opponent_config (OpponentConfig): configuration for the opponent agent
             train_env (gym.Env): the training gymnasium environment
             eval_env (gym.Env): the evaluation gymnasium environment
         """
-        super().__init__(agent_config=agent_config, opponent_config=opponent_config, state_dim=state_dim, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
+        super().__init__(agent_config=agent_config, state_dim=state_dim, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
 
         # fill the registry with the networks and their optimizers
         self._register_component("policy", ActorNetwork, action_dim, state_dim, agent_config.policy_lr)

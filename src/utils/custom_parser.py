@@ -5,8 +5,9 @@
 from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 import logging
-from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_OPPONENTS, AVAILABLE_REPLAY_BUFFERS
-from configs import ReplayBufferConfig, OpponentConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig
+from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS
+from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig
+from utils.constants import DOWNLOADED_MODELS_DIR
 
 
 class BaseCLIParser(ArgumentParser, ABC):
@@ -19,19 +20,6 @@ class BaseCLIParser(ArgumentParser, ABC):
         self.add_argument("--file_logging", action="store_true", default=False, help="Enable logging to a file. Defaults to False")
 
         self.add_argument("--agent_filename", type=str, default="agent", help="Name of the file for logging purposes.")
-
-        # opponent specific arguments
-        self.add_argument("--opponent_name", type=str, choices=AVAILABLE_OPPONENTS, default="basic", help="Name of the opponent agent to load.")
-        self.add_argument("--weak_opponent", action="store_true", default=False, help="Flag to indicate if the opponent is weak.")
-        self.add_argument("--player", type=int, choices=[0, 1], default=None, help="Player number for the agent (0 or 1). If None, assigned randomly.")
-
-    def _create_opponent_config(self, args: dict) -> OpponentConfig:
-        opponent_config = OpponentConfig(
-            opponent_name=args.pop("opponent_name"),
-            weak_opponent=args.pop("weak_opponent"),
-            player=args.pop("player"),
-        )
-        return opponent_config
 
     @abstractmethod
     def parse_to_dataclass(self) -> Namespace:
@@ -114,9 +102,7 @@ class TrainingCLIParser(BaseCLIParser):
             buffer_size=args.pop("buffer_size"),
         )
 
-        opponent_config = self._create_opponent_config(args)
-
-        return TrainingConfig(agent=agent_config, replay_buffer=replay_buffer_config, opponent=opponent_config, **args)
+        return TrainingConfig(agent=agent_config, replay_buffer=replay_buffer_config, **args)
 
 
 class EvalCLIParser(BaseCLIParser):
@@ -131,5 +117,11 @@ class EvalCLIParser(BaseCLIParser):
 
     def parse_to_dataclass(self) -> EvalConfig:
         args = vars(self.parse_args())
-        opponent_config = self._create_opponent_config(args)
-        return EvalConfig(opponent=opponent_config, **args)
+        return EvalConfig(**args)
+
+
+class CompetitionCLIParser(ArgumentParser):
+    def __init__(self):
+        super().__init__(description="Argument Parser for the competition script.")
+        self.add_argument("--path_downloaded_models_dir", type=str, default=DOWNLOADED_MODELS_DIR, help="Path to the directory containing downloaded models.")
+        self.add_argument("--model_filename", type=str, default="SAC", help="Model file name to use for the competition.")

@@ -58,3 +58,5 @@ class Checkpoint:
     agent_config: AgentConfig
     networks_state_dict: dict
     optimizers_state_dict: dict
+    action_dim: tuple
+    state_dim: tuple
