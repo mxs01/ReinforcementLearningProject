@@ -4,20 +4,18 @@
 
 import logging
 
-from utils.constants import ALIASES, DOWNLOADED_MODELS_DIR
+from utils.constants import DOWNLOADED_MODELS_DIR
 
 import wandb
 
 
-def download_model_artifact(artifact_name: str, run_path: str, tag: ALIASES) -> str:
+def download_model_artifact(artifact_name: str, run_path: str, tag: str) -> str:
     """Utility Method to download model artifact from W&B.
 
     Args:
             artifact_name (str): Name of the model artifact.
-            run_id (str): W&B run ID where the artifact is stored.
-            entity (str): W&B entity name.
-            project (str): W&B project name.
-            output_path (str): Local path to store the downloaded artifact.
+            run_path (str): W&B run path in the format "entity/project/run_id".
+            tag (str): Alias tag of the artifact to download.
 
     Returns:
             str: Path to the downloaded artifact file.

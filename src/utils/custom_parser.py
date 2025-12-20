@@ -4,64 +4,9 @@
 
 from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
-from dataclasses import dataclass
-from typing import Any, Optional
-
-from utils.constants import ALIASES, AVAILABLE_ALIASES, AVAILABLE_LOG_LEVELS, AVAILABLE_OPPONENTS, AVAILABLE_REPLAY_BUFFERS
-
-
-@dataclass
-class BaseConfig:
-    agent_filename: str
-    no_display: bool
-    log_level: str
-    file_logging: bool
-
-
-@dataclass
-class ReplayBufferConfig:
-    buffer_name: str
-    buffer_size: int
-    kwargs: Optional[dict[str, Any]] = None
-
-
-@dataclass
-class AgentConfig:
-    agent_mode: str
-    agent_filename: str
-
-
-@dataclass
-class OpponentConfig:
-    opponent_name: AVAILABLE_OPPONENTS
-    weak_opponent: bool = False
-    player: Optional[int] = None
-
-
-@dataclass
-class TrainingConfig(BaseConfig):
-    agent: AgentConfig
-    replay_buffer: ReplayBufferConfig
-    opponent: OpponentConfig
-    batch_size: int
-    learning_rate: float
-    gamma: float
-    optimize: bool
-    n_trials: int
-    warmup_steps: int
-    timesteps: int
-    train_frequency: int
-    update_frequency: int
-    checkpoint_frequency: int
-    action_repeats: int
-
-
-@dataclass
-class EvalConfig(BaseConfig):
-    run_path: str
-    download_dir: str
-    tag: ALIASES
-    opponent: OpponentConfig
+import logging
+from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_OPPONENTS, AVAILABLE_REPLAY_BUFFERS
+from configs import ReplayBufferConfig, OpponentConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig
 
 
 class BaseCLIParser(ArgumentParser, ABC):
@@ -103,7 +48,9 @@ class TrainingCLIParser(BaseCLIParser):
 
         # hyperparameters
         self.add_argument("--batch_size", type=int, default=128, help="Batch size for training.")
-        self.add_argument("--learning_rate", type=float, default=1e-3, help="Learning rate for the optimizer.")
+        self.add_argument("--policy_lr", type=float, default=1e-3, help="Learning rate for the policy optimizer.")
+        self.add_argument("--critic_lr", type=float, default=1e-3, help="Learning rate for the critic optimizer.")
+        self.add_argument("--tau", type=float, default=0.005, help="Polyak averaging factor for target network updates.")
         self.add_argument("--gamma", type=float, default=0.99, help="Discount factor for future rewards.")
 
         self.add_argument("--warmup_steps", type=int, default=50, help="Number of warmup steps before training starts.")
@@ -119,7 +66,7 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--action_repeats", type=int, default=1, help="Number of times to repeat each action in the environment.")
 
         # agent training arguments
-        self.add_argument("--agent_mode", type=str, default="dummy", required=False, help="Mode of the agent. (filename without .py)")
+        self.add_argument("--agent_mode", type=str, default="SAC", required=False, help="Mode of the agent. (filename without .py)")
 
         # replay buffer arguments
         self.add_argument(
@@ -141,7 +88,26 @@ class TrainingCLIParser(BaseCLIParser):
     def parse_to_dataclass(self) -> TrainingConfig:
         args = vars(self.parse_args())
 
-        agent_config = AgentConfig(agent_mode=args.pop("agent_mode"), agent_filename=args["agent_filename"])
+        if "agent_mode" not in args or args["agent_mode"] is None:
+            raise ValueError("The 'agent_mode' argument is required for training.")
+
+        agent_mode = args.pop("agent_mode")
+
+        if agent_mode not in AVAILABLE_AGENTS:
+            logging.error(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
+            raise ValueError(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
+
+        if agent_mode == "SAC":
+            agent_config = SACAgentConfig(
+                agent_mode=agent_mode,
+                agent_filename=args["agent_filename"],
+                policy_lr=args.pop("policy_lr"),
+                critic_lr=args.pop("critic_lr"),
+                gamma=args.pop("gamma"),
+                tau=args.pop("tau"),
+            )
+        else:
+            agent_config = AgentConfig(agent_mode=args.pop("agent_mode"), agent_filename=args["agent_filename"])
 
         replay_buffer_config = ReplayBufferConfig(
             buffer_name=args.pop("replay_buffer"),
@@ -161,7 +127,7 @@ class EvalCLIParser(BaseCLIParser):
 
         self.add_argument("--download_dir", type=str, default="./downloaded_models", help="Directory to download the model artifacts.")
 
-        self.add_argument("--tag", type=str, choices=list(AVAILABLE_ALIASES), default="best", help="Tag of the artifact to download.")
+        self.add_argument("--tag", type=str, default="best", help="Tag of the artifact to download.")
 
     def parse_to_dataclass(self) -> EvalConfig:
         args = vars(self.parse_args())

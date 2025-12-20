@@ -3,7 +3,7 @@
 """
 
 import os
-from typing import Literal, get_args
+from typing import Literal
 
 ################################ PATH CONSTANTS ################################################
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -22,8 +22,6 @@ os.makedirs(DOWNLOADED_MODELS_DIR, exist_ok=True)
 # shared: for use in shared environments like Colab -> don't use this
 ENABLE_WANDB_LOGGING: Literal["online", "offline", "disabled", "shared"] = "online"
 ARTIFACT_NAME = "agent"
-type ALIASES = Literal["latest", "best"]
-AVAILABLE_ALIASES = get_args(ALIASES)
 ################################ DON'T CHANGE THESE ######################################
 ENTITY_NAME = "reinforcement_learningws25"
 PROJECT_NAME = "HockeyRLAgent"

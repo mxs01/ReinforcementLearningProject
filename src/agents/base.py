@@ -7,79 +7,120 @@ import logging
 import os
 import tempfile
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
-
+from typing import Optional, Union, final
 import gymnasium as gym
 import numpy as np
 import torch
+import torch.nn as nn
 from hockey.hockey_env import BasicOpponent, HumanOpponent
-from utils.custom_parser import OpponentConfig
-
+from dataclasses import asdict
+from configs import Checkpoint, AgentConfig, OpponentConfig
 import wandb
 
 
 class AbstractAgent(ABC):
-    def __init__(self, agent_config: dataclass, opponent_config: dataclass, model: torch.nn, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
+    def __init__(self, agent_config: AgentConfig, opponent_config: OpponentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
+        """Abstract Interface to define logging, checkpointing and definition of interfaces which allow for model swaps.
+
+        Args:
+            agent_config (AgentConfig): Hyperparameter config for a RL Agent.
+            opponent_config (OpponentConfig): The configurations for the opponent.
+            train_env (gym.Env): training gym environment.
+            eval_env (gym.Env): evaluation gym environment.
+        """
+
         super().__init__()
-        self.model = model(state_dim, action_dim)
+
         self.agent_config = agent_config
 
         self._train_env = train_env
         self._eval_env = eval_env
+        self.action_dim = action_dim
+        self.state_dim = state_dim
 
-        self.device = torch.device("cpu")
+        # networks registry to allow for a varying amount of networks
+        self.networks = nn.ModuleDict()
+        # optimizer registry
+        self.optimizers = {}
+
+        # get the available devices
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self._eval_win_ratio = -1.0
 
         self.dynamically_load_opponent(opponent_config)
 
-    def load_state_dict(self, state_dict: dict) -> None:
-        """Load model state dict.
+    @final
+    def _sanity_check_networks(self) -> None:
+        """Sanity Check to verify if the setup of the network is sound. A registry is sound if
+
+            1. At least one network exists
+            2. Policy network exists
+            3. At least one optimizer exists
+
+
+        Raises:
+            RuntimeError: No networks are registered.
+            RuntimeError: No optimizers are registered.
+            RuntimeError: A policy network has to exist for sampling the next actions.
+        """
+        if len(self.networks.keys()) == 0:
+            logging.error("No networks are registered")
+            raise RuntimeError("No networks are registered")
+
+        if len(self.optimizers.keys()) == 0:
+            logging.error("No optimizers are registered")
+            raise RuntimeError("No optimizers are registered")
+
+        if "policy" not in self.networks.keys():
+            logging.error("A policy network has to exist for sampling the next actions")
+            raise RuntimeError("A policy network has to exist for sampling the next actions")
+
+    @final
+    def _register_component(self, name: str, network: type[nn.Module], action_dim: tuple, state_dim: tuple, lr: Optional[float] = None) -> None:
+        """Registration method to add networks and optimizers to the registries
 
         Args:
-            state_dict (dict): Model state dictionary.
+            name (str): Name of the Model (used as key in the registry)
+            network (type[nn.Module]): Class of the Neural Network as function approximator
+            action_dim (tuple): action dimension
+            state_dim (tuple): state dimension
+            lr (Optional[float], optional): learning rate. Defaults to None.
+            is_target (bool, optional): Flag which indicates if the network is target network. Defaults to False.
         """
-        self.model.load_state_dict(state_dict)
-        logging.info("Model state dict loaded successfully.")
+        # store model in networks registry with correct device
+        model = network(state_dim=state_dim, action_dim=action_dim).to(self.device)
+        self.networks[name] = model
 
-    def get_state_dict(self) -> dict:
-        """Get model state dict.
+        if lr:
+            # extract trainable parameters from network parameters
+            params = [p for p in model.parameters() if p.requires_grad]
 
-        Returns:
-            dict: Model state dictionary.
-        """
-        return self.model.state_dict()
+            # if we have found trainable parameters then we create an optimizer for those
+            if params:
+                self.optimizers[name] = torch.optim.AdamW(params=params, lr=lr)
+                logging.info(f"Added optimizer for network {name}")
+            else:
+                logging.warning("No trainable parameters found")
 
-    def get_parameters(self) -> dict:
-        """Get model parameters.
+    @final
+    def _initialize_target_networks(self) -> None:
+        """Initialize the target and the q networks with the same weight matrix"""
+        for name in self.networks.keys():
+            if name.startswith("target_"):
+                # remove the target_prefix
+                model_name = name.replace("target_", "")
 
-        Returns:
-            dict: Model parameters.
-        """
-        return (p for p in self.model.parameters() if p.requires_grad)
+                if model_name in self.networks:
+                    trained_model = self.networks[model_name]
+                    target_network = self.networks[name]
 
-    def to(self, device: torch.device) -> None:
-        """Move the model to the specified device.
+                    target_network.load_state_dict(trained_model.state_dict())
+                    logging.info(f"Initiliazed target parameters of network {name} to parameters of trained network {model_name}")
+                else:
+                    logging.error(f"The model setup is incorrect. The model {name} has no registered trained model")
+                    raise RuntimeError(f"The model setup is incorrect. The model {name} has no registered trained model")
 
-        Args:
-            device (torch.device): Target device (CPU or GPU).
-        """
-        logging.info(f"Moving model to device: {device}")
-        self.device = device
-        self.model.to(device)
-        logging.info("Model moved to device.")
-
-    def set_model_to_eval(self) -> None:
-        """Set model settings to evaluation mode."""
-        logging.info("Setting model to evaluation mode.")
-        self.model.eval()
-        logging.info("Model set to evaluation mode.")
-
-    def set_model_to_train(self) -> None:
-        """Set model settings to training mode."""
-        logging.info("Setting model to training mode.")
-        self.model.train()
-        logging.info("Model set to training mode.")
-
+    @final
     def dynamically_load_opponent(self, op_cfg: OpponentConfig) -> None:
         """Dynamically load an opponent agent based on the provided name.
 
@@ -94,18 +135,112 @@ class AbstractAgent(ABC):
         else:
             raise ValueError(f"Opponent '{op_cfg.opponent_name}' is not recognized.")
 
-    def train(self, samples_batched: np.ndarray, step: int) -> float:
+    @final
+    def _set_model_to_train(self) -> None:
+        """Set all non-target network to training."""
+        for name, network in self.networks.items():
+            if not name.startswith("target_"):
+                network.train()
+
+    @final
+    def _set_model_to_eval(self) -> None:
+        """Set all networks to evaluation mode."""
+        for network in self.networks.values():
+            network.eval()
+
+    @final
+    def save_checkpoint(self, artifact_name: str, step: int, seeds: list[int]) -> None:
+        """Save model and optimizer states as a W&B artifact.
+
+        Args:
+            artifact_name (str): Name of the model artifact.
+            step (int): Training step number associated with checkpoint.
+            seeds (list[int]): list of seeds for evaluation episodes
+        """
+        try:
+            logging.info(f"Evaluating model for checkpoint at step {step}...")
+
+            aliases = [f"step_{step}", "latest"]
+
+            avg_eval_reward, avg_eval_win_ratio = self.eval(step=step, seeds=seeds)
+
+            is_best_model = avg_eval_win_ratio > self._eval_win_ratio
+
+            if is_best_model:
+                self._eval_win_ratio = avg_eval_win_ratio
+                aliases.append("best")
+            logging.info(f"Saving checkpoint at step {step}...")
+            with tempfile.TemporaryDirectory() as tmpdir:
+                model_name = f"{artifact_name}.pth"
+                out_file = os.path.join(tmpdir, model_name)
+
+                checkpoint = {"step": step, **asdict(self._get_checkpoint_data())}
+
+                torch.save(checkpoint, out_file)
+
+                checkpoint_artifact = wandb.Artifact(
+                    name=artifact_name,
+                    type="model",
+                    description="Trained RL Agent Model",
+                    metadata={"step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
+                )
+
+                checkpoint_artifact.add_file(out_file, name=model_name)
+
+                wandb.log_artifact(checkpoint_artifact, aliases=aliases)
+
+        except Exception as e:
+            logging.error(f"Failed to save checkpoint for step {step}: {e}")
+            raise RuntimeError(f"Failed to save checkpoint for step {step}: {e}")
+
+        finally:
+            self._set_model_to_train()
+
+    def _get_checkpoint_data(self) -> Checkpoint:
+        """Create training checkpoint config
+
+        Returns:
+            Checkpoint: Checkpoint to save via torch.save.
+        """
+        return Checkpoint(
+            agent_config=self.agent_config,
+            networks_state_dict=self.networks.state_dict(),
+            optimizers_state_dict={name: optim.state_dict() for name, optim in self.optimizers.items()},
+        )
+
+    def training_step(self, batch: np.ndarray, step: int) -> float:
         """Wrapper to ensure consistent W&B logging
 
         Args:
-            samples_batched (np.ndarray): Sampled batch of experiences.
+            batch (np.ndarray): Sampled batch of experiences.
             step (int): current step in training loop
 
         Returns:
             float: loss value
         """
 
-        training_metrics = self._train(samples_batched)
+        # check if the network is setup properly
+        self._sanity_check_networks()
+
+        self._set_model_to_train()
+
+        # simple guard to check for empty batches
+        if batch is None or len(batch) == 0:
+            logging.warning("Received empty batch for training.")
+            return 0.0
+
+        states = batch[0]
+        actions = batch[1]
+        rewards = batch[2]
+        next_states = batch[3]
+        dones = batch[4]
+        states = torch.tensor(np.vstack(states), dtype=torch.float32, device=self.device)
+        actions = torch.tensor(np.vstack(actions), dtype=torch.float32, device=self.device)
+        rewards = torch.tensor(np.vstack(rewards), dtype=torch.float32, device=self.device)
+        next_states = torch.tensor(np.vstack(next_states), dtype=torch.float32, device=self.device)
+        dones = torch.tensor(np.vstack(dones), dtype=torch.float32, device=self.device)
+
+        training_metrics = self._train(states=states, actions=actions, rewards=rewards, next_states=next_states, dones=dones)
 
         if "loss" not in training_metrics:
             raise KeyError("Training metrics must include 'loss' key for logging.")
@@ -113,12 +248,26 @@ class AbstractAgent(ABC):
         # log metrics to W&B with train prefix.
         metrics = {f"train/{key}": value for key, value in training_metrics.items()}
 
-        metrics["step"] = step
+        logging.info(f"\n \nTraining Metrics at step {step}:")
+        for key, value in metrics.items():
+            logging.info(f"{key:<20}: {value:>8.2f}")
 
-        print("METRICS:", metrics)
+        wandb.log(metrics, step=step)
+        return training_metrics["loss"]
 
-        wandb.log(metrics)
-        return training_metrics["loss"].item()
+    def load_checkpoint(self, checkpoint: Checkpoint) -> None:
+        """Load model and optimizer states from a checkpoint.
+
+        Args:
+            checkpoint (Checkpoint): Checkpoint containing model and optimizer states.
+        """
+        self.networks.load_state_dict(checkpoint.networks_state_dict)
+        self.networks.to(self.device)
+        for name, optim_state in checkpoint.optimizers_state_dict.items():
+            if name in self.optimizers:
+                self.optimizers[name].load_state_dict(optim_state)
+            else:
+                logging.warning(f"Optimizer '{name}' not found in the current agent. Skipping loading its state.")
 
     def eval(self, step: int, seeds: list[int]) -> tuple[float, float]:
         """Evaluate the model for step k.
@@ -130,11 +279,13 @@ class AbstractAgent(ABC):
         Returns:
             tuple[float, float]: avg reward, win_ratio
         """
+        # check if the network is setup properly
+        self._sanity_check_networks()
 
         episode_rewards = []
         episode_wins = []
 
-        self.set_model_to_eval()
+        self._set_model_to_eval()
 
         with torch.no_grad():
             for episode, seed in enumerate(seeds):
@@ -143,11 +294,8 @@ class AbstractAgent(ABC):
 
                 while True:
                     action = self.select_action(state)
-                    # opponent needs to act based on its own observation otherwise both agents will play on the same goal
-                    state_opp = self._eval_env.obs_agent_two()
-                    op_action = self.opponent.act(state_opp)
                     # swapped the actions here for right player
-                    next_state, reward, terminated, truncated, info = self._eval_env.step(np.hstack((action, op_action)))
+                    next_state, reward, terminated, truncated, info = self._eval_env.step(action)
 
                     done = terminated or truncated
 
@@ -166,7 +314,7 @@ class AbstractAgent(ABC):
                         break
 
                 logging.info(
-                    f"Evaluation Episode {episode + 1:>8}: Started: {self._eval_env.one_starts} | Wins: {episode_wins.count(1):>7}/{len(episode_wins):>7} | Draws: {episode_wins.count(0):>7}/{len(episode_wins):>7} | Losses: {episode_wins.count(-1):>7}/{len(episode_wins):>7}"
+                    f"Evaluation Episode {episode + 1:>3}: Started: {getattr(self._eval_env.unwrapped, 'one_starts', 'n/a'):>5} | Wins: {episode_wins.count(1):>4}/{len(episode_wins):>4} | Draws: {episode_wins.count(0):>4}/{len(episode_wins):>4} | Losses: {episode_wins.count(-1):>4}/{len(episode_wins):>4} | Reward: {total_episode_reward:>8.2f}"
                 )
         episode_rewards = np.array(episode_rewards, np.float32)
         episode_wins = np.array(episode_wins, np.int8)
@@ -185,65 +333,19 @@ class AbstractAgent(ABC):
                 "eval/win_ratio": win_ratio,
                 "eval/draw_ratio": draw_ratio,
                 "eval/losses_ratio": losses_ratio,
-                "step": step,
-            }
+            },
+            step=step,
         )
 
         logging.info("########################################################################")
         logging.info("Performance over Evaluation Episodes:")
-        logging.info(f"Average Reward: {avg_reward::>10.2f}")
-        logging.info(f"Median Reward: {median_reward::>10.2f}")
-        logging.info(f"Win Ratio: {win_ratio:>10.2f}")
-        logging.info(f"Draw Ratio: {draw_ratio::>10.2f}")
-        logging.info(f"Losses Ratio: {losses_ratio::>10.2f}")
+        logging.info(f"{'Average Reward':<20}: {avg_reward:>8.2f}")
+        logging.info(f"{'Median Reward':<20}: {median_reward:>8.2f}")
+        logging.info(f"{'Win Ratio':<20}: {win_ratio:>8.2f}")
+        logging.info(f"{'Draw Ratio':<20}: {draw_ratio:>8.2f}")
+        logging.info(f"{'Losses Ratio':<20}: {losses_ratio:>8.2f}")
 
         return avg_reward, win_ratio
-
-    def save_checkpoint(self, artifact_name: str, step: int, optimizer: torch.optim.Optimizer, seeds: list[int]) -> None:
-        """Save model and optimizer states as a W&B artifact.
-
-        Args:
-            artifact_name (str): Name of the model artifact.
-            step (int): Training step number associated with checkpoint.
-            optimizer (torch.optim.Optimizer): Optimizer instance.
-            seeds (list[int]): list of seeds for evaluation episodes
-        """
-        try:
-            logging.info(f"Evaluating model for checkpoint at step {step}...")
-
-            avg_eval_reward, avg_eval_win_ratio = self.eval(step=step, seeds=seeds)
-
-            if avg_eval_win_ratio > self._eval_win_ratio:
-                self._eval_win_ratio = avg_eval_win_ratio
-                logging.info(f"Saving checkpoint at step {step}...")
-                with tempfile.TemporaryDirectory() as tmpdir:
-                    model_name = f"{artifact_name}.pth"
-                    out_file = os.path.join(tmpdir, model_name)
-
-                    checkpoint = {
-                        "step": step,
-                        "model_state_dict": self.model.state_dict(),
-                        "optimizer_state_dict": optimizer.state_dict(),
-                        "agent_config": self.agent_config,
-                    }
-
-                    torch.save(checkpoint, out_file)
-
-                    artifact = wandb.Artifact(
-                        name=artifact_name,
-                        type="model",
-                        description="Trained RL Agent Model",
-                        metadata={"step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
-                    )
-                    artifact.add_file(out_file, name=model_name)
-                    wandb.log_artifact(artifact, aliases=["latest", "best"])
-
-        except Exception as e:
-            logging.error(f"Failed to save checkpoint for step {step}: {e}")
-
-        finally:
-            logging.info("Checkpoint process completed.")
-            self.set_model_to_train()
 
     @abstractmethod
     def select_action(self, state: np.ndarray) -> np.ndarray:
@@ -258,13 +360,137 @@ class AbstractAgent(ABC):
         raise NotImplementedError("select_action method must be implemented in subclasses.")
 
     @abstractmethod
-    def _train(self, samples_batched: np.ndarray) -> dict:
+    def _train(self, states: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_states: torch.Tensor, dones: torch.Tensor) -> dict:
         """Train the agent using experiences from the replay buffer.
 
         Args:
-            samples_batched (np.ndarray): Sampled batch of experiences.
-
+            states (torch.Tensor): Batch of states.
+            actions (torch.Tensor): Batch of actions.
+            rewards (torch.Tensor): Batch of rewards.
+            next_states (torch.Tensor): Batch of next states.
+            dones (torch.Tensor): Batch of done flags.
         Returns:
             dict: training metrics to log to W&B.
         """
         raise NotImplementedError("train method must be implemented in subclasses.")
+
+
+class AbstractActorCriticAgent(AbstractAgent, ABC):
+    """Abstract Interface for RL Methods that implement the Actor Critic Framework"""
+
+    @final
+    def select_action(self, state: np.ndarray) -> Union[tuple[np.ndarray, np.ndarray], np.ndarray]:
+        """Select the next action based on the current state
+
+        Args:
+            state (np.ndarray): batch of current states.
+
+        Returns:
+            np.ndarray: batch of next actions.
+        """
+        if self.networks["policy"].training:
+            actions, log_probs = self._select_action_train(state)
+            return actions.numpy(), log_probs.numpy()
+        else:
+            actions = self._select_action_eval(state)
+            return actions.numpy()
+
+    @final
+    def _update_target_networks(self) -> None:
+        """Update the parameters of the target network"""
+        for name in self.networks.keys():
+            if name.startswith("target_"):
+                # remove the target_prefix
+                model_name = name.replace("target_", "")
+
+                if model_name in self.networks:
+                    trained_model = self.networks[model_name]
+                    target_network = self.networks[name]
+                    with torch.no_grad():
+                        # update the target networks with polyak averaging
+                        for target_param, param in zip(target_network.parameters(), trained_model.parameters()):
+                            target_param.data.copy_(self.agent_config.tau * param.data + (1 - self.agent_config.tau) * target_param.data)
+                else:
+                    logging.error(f"The model setup is incorrect. The model {name} has no registered trained model")
+                    raise RuntimeError(f"The model setup is incorrect. The model {name} has no registered trained model")
+
+    @final
+    def _compute_bellmann_target(self, rewards: torch.Tensor, dones: torch.Tensor, next_q_values: torch.Tensor) -> torch.Tensor:
+        """Compute the bellmann target
+
+        Args:
+            rewards (torch.Tensor): batch of rewards
+            dones (torch.Tensor): batch of dones
+            next_q_values (torch.Tensor): batch of next q values
+
+        Returns:
+            torch.Tensor: batch of bellmann targets
+        """
+        return rewards + self.agent_config.gamma * (1 - dones) * next_q_values
+
+    @final
+    def _compute_soft_bellmann_target(self, rewards: torch.Tensor, dones: torch.Tensor, min_q_target: torch.Tensor, log_prob_next_actions: torch.Tensor) -> torch.Tensor:
+        """Compute the soft bellmann target
+
+        Args:
+            rewards (torch.Tensor): batch of rewards
+            dones (torch.Tensor): batch of dones
+            min_q_target (torch.Tensor): batch of min target q values from target networks 1 and 2
+            log_prob_next_actions (torch.Tensor): batch of log probabilities of next actions
+
+        Returns:
+            torch.Tensor: soft bellmann target
+        """
+        v_tilde = min_q_target - self.agent_config.alpha * log_prob_next_actions
+
+        return self._compute_bellmann_target(rewards=rewards, dones=dones, next_q_values=v_tilde)
+
+    @abstractmethod
+    def _select_action_train(self, state: np.ndarray) -> np.ndarray:
+        """Select an action during training based on the current state.
+
+        Args:
+            state (np.ndarray): Current environment state.
+
+        Returns:
+            np.ndarray: Action chosen by the agent.
+        """
+        raise NotImplementedError("select_action_train method must be implemented in subclasses.")
+
+    @abstractmethod
+    def _select_action_eval(self, state: np.ndarray) -> np.ndarray:
+        """Select an action during evaluation based on the current state.
+
+        Args:
+            state (np.ndarray): Current environment state.
+
+        Returns:
+            np.ndarray: Action chosen by the agent.
+        """
+        raise NotImplementedError("select_action_eval method must be implemented in subclasses.")
+
+    @abstractmethod
+    def _update_policy_network(self, states: torch.Tensor) -> torch.Tensor:
+        """Update the policy network.
+
+        Args:
+            states (torch.Tensor): Batch of states.
+
+        Returns:
+            torch.Tensor: Policy loss.
+        """
+        raise NotImplementedError("_update_policy_network method must be implemented in subclasses.")
+
+    @abstractmethod
+    def _update_critic_networks(self, states: torch.Tensor, actions: torch.Tensor, soft_bellmann_target: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Update the critic networks.
+
+        Args:
+            states (torch.Tensor): Batch of states.
+            actions (torch.Tensor): Batch of actions.
+            soft_bellmann_target (torch.Tensor): Batch of soft bellmann targets.
+
+        Returns:
+            tuple[torch.Tensor, torch.Tensor]: losses of the two critic networks
+        """
+        raise NotImplementedError("_update_critic_networks method must be implemented in subclasses.")
