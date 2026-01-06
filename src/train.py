@@ -10,6 +10,7 @@ from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, PROJECT_NAME, TRA
 from utils.custom_parser import TrainingCLIParser, TrainingConfig
 from utils.logger import setup_logger
 import wandb
+import os
 
 
 def train(
@@ -107,5 +108,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    wandb.login(key=os.environ["WANDB_API_KEY"])
     with wandb.init(project=PROJECT_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING):
         main()

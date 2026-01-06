@@ -20,11 +20,17 @@ from: ubuntu:24.04
 
     pip install matplotlib numpy box2d-py pygame gymnasium tensorboardx notebook jupyterlab ipympl torch
 
-    pip install optuna
+    pip install optuna wandb
 
     # cleanup
     apt-get clean
     pip cache purge
+
+
+%environment
+    export VIRTUAL_ENV=/venv
+    export PATH=/venv/bin:$PATH
+    export PYTHONPATH=/workspace/src:$PYTHONPATH
 
 
 %runscript
