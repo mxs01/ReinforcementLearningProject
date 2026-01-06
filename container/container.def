@@ -1,6 +1,9 @@
 bootstrap: docker
 from: ubuntu:24.04
 
+%files
+    ../ /workspace
+
 %post
     set -e
     export DEBIAN_FRONTEND=noninteractive
@@ -16,6 +19,8 @@ from: ubuntu:24.04
     pip install "hockey @ git+https://git@github.com/martius-lab/hockey-env.git"
 
     pip install matplotlib numpy box2d-py pygame gymnasium tensorboardx notebook jupyterlab ipympl torch
+
+    pip install optuna
 
     # cleanup
     apt-get clean
