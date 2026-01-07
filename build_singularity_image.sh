@@ -1,8 +1,19 @@
 #!/bin/bash
 
 
+set -euo pipefail
+
+if [ -f .env ]; then
+    source .env
+else
+    echo "Error: .env file not found" >&2
+    exit 1
+fi
+
+
 source .env
 echo "Building Singularity image for Reinforcement Learning Project..."
-# sudo singularity build rl_project.sif container/container.def
-singularity exec --env-file .env container/container.simg python3 src/train.py
-echo "Build complete: rl_project.sif"
+
+singularity build --fakeroot rl_project.simg container/container.def
+
+echo "Build successful"
