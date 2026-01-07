@@ -212,7 +212,6 @@ __marimo__/
 */**/__pycache__/
 */**/*.pyc
 
-
 # Weights & Biases
 wandb/
 downloaded_models/
@@ -223,3 +222,10 @@ downloaded_models/
 
 # MacOS files
 .DS_Store
+
+container/*
+
+*.simg
+
+*.err
+*.out

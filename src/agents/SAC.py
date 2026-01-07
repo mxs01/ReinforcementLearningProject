@@ -150,7 +150,7 @@ class SACAgent(AbstractActorCriticAgent):
             np.ndarray: selected action
         """
         # transform state to tensor and add batch dimension
-        state_tensor = torch.tensor(state, dtype=torch.float32).unsqueeze(0)
+        state_tensor = torch.tensor(state, dtype=torch.float32, device=self.device).unsqueeze(0)
         with torch.no_grad():
             mu, sigma = self._compute_mu_sigma(state_tensor)
             z = mu + sigma * torch.randn_like(sigma)

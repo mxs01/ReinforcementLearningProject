@@ -375,10 +375,11 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
         """
         if self.networks["policy"].training:
             actions, log_probs = self._select_action_train(state)
-            return actions.numpy(), log_probs.numpy()
+            # Ensure tensors are on CPU before converting to numpy to avoid CUDA conversion errors
+            return actions.detach().cpu().numpy(), log_probs.detach().cpu().numpy()
         else:
             actions = self._select_action_eval(state)
-            return actions.numpy()
+            return actions.detach().cpu().numpy()
 
     @final
     def _update_target_networks(self) -> None:
