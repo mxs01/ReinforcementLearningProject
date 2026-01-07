@@ -38,15 +38,17 @@ to get all dev dependencies.
 
 ## Linting
 
-We are using `ruff` with the Google style guide for linting.
+We use `ruff` for linting and formatting.
 
-### Git Hook
+Before merging into `main`, run:
 
-We only allow commits with linted and formatted code. Therefore we rely on git pre-hooks which lint and auto-format the code changes. If the linting process fails, the commit is **aborted**.
+```bash
+ruff check . --fix # checks linting rules
+ruff format . # autoformats the code
+```
 
-### Github Actions
 
-We are also using Github Actions to fully ensure that branches can only be merged into main if the workflow succesfully exited. Otherwise the merge is blocked.
+ Github ActionsWe are also using Github Actions to fully ensure that branches can only be merged into main if the workflow succesfully exited. Otherwise the merge is blocked.
 
 ### Tests
 
