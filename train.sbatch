@@ -41,6 +41,6 @@
 #c) Execute your file.
 ####
 
-singularity exec --nv rl_project.simg python main.py --train
+singularity exec --nv --env-file .env rl_project.simg python3 src/train.py
 
 echo DONE!

@@ -1,44 +1,36 @@
+
 bootstrap: docker
 from: ubuntu:24.04
-
-%files
-    ../ /workspace
 
 %post
     set -e
     export DEBIAN_FRONTEND=noninteractive
+    export PIP_NO_CACHE_DIR=1
 
-    echo "deb http://archive.ubuntu.com/ubuntu noble universe" >> /etc/apt/sources.list
     apt-get update
-
     apt-get install -y python3-dev python3-pip python3-full swig git
 
     python3 -m venv /venv
     . /venv/bin/activate
 
-    pip install "hockey @ git+https://git@github.com/martius-lab/hockey-env.git"
+    # Pin NumPy to the 1.x ABI that torch 2.2 wheels are built against to avoid runtime errors
+    pip install --no-cache-dir \
+        numpy==1.26.4 matplotlib box2d-py pygame gymnasium wandb \
+        "hockey @ git+https://git@github.com/martius-lab/hockey-env.git"
 
-    pip install matplotlib numpy box2d-py pygame gymnasium tensorboardx notebook jupyterlab ipympl torch
+    # Install torch after pinning NumPy so it links to the correct ABI
+    pip install --no-cache-dir torch==2.2.2 torchvision==0.17.2
 
-    pip install optuna wandb
-
-    # cleanup
     apt-get clean
-    pip cache purge
-
+    rm -rf /var/lib/apt/lists/*
 
 %environment
-    export VIRTUAL_ENV=/venv
-    export PATH=/venv/bin:$PATH
-    export PYTHONPATH=/workspace/src:$PYTHONPATH
-
+    # Keep Python from falling back to the system interpreter
+    . /venv/bin/activate
+    export PATH=/venv/bin:"$PATH"
+    export PYTHONPATH=/app/src:"$PYTHONPATH"
 
 %runscript
     . /venv/bin/activate
     "$@"
-
-
-
-
-
 

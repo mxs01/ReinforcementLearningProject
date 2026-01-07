@@ -224,5 +224,8 @@ downloaded_models/
 .DS_Store
 
 container/*
-container.def
 
+*.simg
+
+*.err
+*.out
