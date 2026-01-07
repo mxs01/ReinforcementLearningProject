@@ -41,6 +41,22 @@
 #c) Execute your file.
 ####
 
+
+set -euo pipefail
+
+if [ ! -f .env ]; then
+    echo "Error: .env file not found" >&2
+    exit 1
+fi
+
+source .env
+
+if [ -z "${WANDB_API_KEY:-}" ]; then
+    echo "Error: WANDB_API_KEY is not set" >&2
+    exit 1
+fi
+
+
 singularity exec --nv --env-file .env rl_project.simg python3 src/train.py
 
 echo DONE!
