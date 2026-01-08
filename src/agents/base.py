@@ -69,6 +69,10 @@ class AbstractAgent(ABC):
             logging.error("No optimizers are registered")
             raise RuntimeError("No optimizers are registered")
 
+        if "policy" not in self.optimizers:
+            logging.error("A policy optimizer has to exist for updating the policy network")
+            raise RuntimeError("A policy optimizer has to exist for updating the policy network")
+
         if "policy" not in self.networks.keys():
             logging.error("A policy network has to exist for sampling the next actions")
             raise RuntimeError("A policy network has to exist for sampling the next actions")
@@ -89,7 +93,7 @@ class AbstractAgent(ABC):
         model = network(state_dim=state_dim, action_dim=action_dim).to(self.device)
         self.networks[name] = model
 
-        if lr:
+        if lr is not None:
             # extract trainable parameters from network parameters
             params = [p for p in model.parameters() if p.requires_grad]
 

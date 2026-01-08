@@ -3,6 +3,7 @@
 """
 
 from dataclasses import dataclass
+from typing import Optional
 
 
 @dataclass
@@ -46,11 +47,19 @@ class SACAgentConfig(AgentCriticConfig):
         alpha (float): Entropy regularization coefficient
         log_lower_bound (float): Lower bound for log standard deviation
         log_upper_bound (float): Upper bound for log standard deviation
+        auto_alpha (bool): Enable automatic entropy temperature tuning.
+        alpha_init (float): Initial entropy temperature when auto tuning is enabled.
+        alpha_lr (float): Learning rate for the temperature optimizer.
+        target_entropy (Optional[float]): Target entropy. Defaults to -action_dim when None.
     """
 
     alpha: float = 0.2
     log_lower_bound: float = -20.0
     log_upper_bound: float = 2.0
+    auto_alpha: bool = True
+    alpha_init: float = 0.2
+    alpha_lr: float = 3e-4
+    target_entropy: Optional[float] = None
 
 
 @dataclass
