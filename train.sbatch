@@ -30,10 +30,10 @@
 
 
 
-#SBATCH --error=job.%J.err
+#SBATCH --error=tcml_runs/job.%J.err
 # write the error output to job.*jobID*.err
 
-#SBATCH --output=job.%J.out
+#SBATCH --output=tcml_runs/job.%J.out
 # write the standard output to job.*jobID*.out
 
 

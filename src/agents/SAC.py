@@ -98,6 +98,16 @@ class SACAgent(AbstractActorCriticAgent):
         self._register_component("target_soft_qnet_1", SoftQNetwork, action_dim, state_dim)
         self._register_component("target_soft_qnet_2", SoftQNetwork, action_dim, state_dim)
 
+        # temperature (alpha) handling
+        self.target_entropy = torch.tensor(agent_config.target_entropy if agent_config.target_entropy is not None else -float(action_dim[0]), device=self.device)
+        if agent_config.auto_alpha:
+            init_log_alpha = float(np.log(agent_config.alpha_init))
+            self.log_alpha = torch.tensor(init_log_alpha, dtype=torch.float32, device=self.device, requires_grad=True)
+            self.alpha_optimizer = torch.optim.Adam([self.log_alpha], lr=agent_config.alpha_lr)
+        else:
+            self.log_alpha = None
+            self.alpha_optimizer = None
+
     def _compute_mu_sigma(self, state: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute mu and sigma for a given state (used during evaluation)
 
@@ -107,11 +117,16 @@ class SACAgent(AbstractActorCriticAgent):
         Returns:
             tuple[torch.Tensor, torch.Tensor]: mu and sigma
         """
-        with torch.no_grad():
-            mu, log_std = self.networks["policy"](state)
-            log_std = torch.clamp(log_std, min=self.agent_config.log_lower_bound, max=self.agent_config.log_upper_bound)
-            sigma = log_std.exp()
+        mu, log_std = self.networks["policy"](state)
+        log_std = torch.clamp(log_std, min=self.agent_config.log_lower_bound, max=self.agent_config.log_upper_bound)
+        sigma = log_std.exp()
         return mu, sigma
+
+    def _current_alpha(self) -> torch.Tensor:
+        """Return the current entropy temperature (learned or fixed)."""
+        if self.agent_config.auto_alpha and self.log_alpha is not None:
+            return self.log_alpha.exp()
+        return torch.tensor(self.agent_config.alpha, device=self.device)
 
     def _select_action_train(self, state: np.ndarray) -> tuple[torch.Tensor, torch.Tensor]:
         """Sampler to be called during training (reparametrization for gradient flow)
@@ -198,7 +213,8 @@ class SACAgent(AbstractActorCriticAgent):
 
         q_min = torch.min(self.networks["soft_qnet_1"](states, action), self.networks["soft_qnet_2"](states, action))
 
-        loss = (self.agent_config.alpha * log_prob_action - q_min).mean()
+        alpha = self._current_alpha().detach()
+        loss = (alpha * log_prob_action - q_min).mean()
 
         self.optimizers["policy"].zero_grad()
         loss.backward()
@@ -236,6 +252,24 @@ class SACAgent(AbstractActorCriticAgent):
 
         return loss_q1, loss_q2
 
+    def _compute_soft_bellmann_target(self, rewards: torch.Tensor, dones: torch.Tensor, min_q_target: torch.Tensor, log_prob_next_actions: torch.Tensor) -> torch.Tensor:
+        """Override to use dynamic alpha if enabled."""
+        alpha = self._current_alpha().detach()
+        v_tilde = min_q_target - alpha * log_prob_next_actions
+        return self._compute_bellmann_target(rewards=rewards, dones=dones, next_q_values=v_tilde)
+
+    def _update_alpha(self, log_prob_actions: torch.Tensor) -> tuple[torch.Tensor | None, torch.Tensor]:
+        """Update entropy temperature if auto tuning is enabled."""
+        alpha = self._current_alpha()
+        if not self.agent_config.auto_alpha:
+            return None, alpha
+
+        alpha_loss = -(self.log_alpha * (log_prob_actions + self.target_entropy).detach()).mean()
+        self.alpha_optimizer.zero_grad()
+        alpha_loss.backward()
+        self.alpha_optimizer.step()
+        return alpha_loss, self._current_alpha()
+
     def _train(self, states: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_states: torch.Tensor, dones: torch.Tensor) -> dict:
         """Training loop of the SAC v2 Network
 
@@ -266,9 +300,8 @@ class SACAgent(AbstractActorCriticAgent):
         # update the policy network
         loss_p = self._update_policy_network(states)
 
-        # optimize the policy network
-
-        # TODO: automatic update the alpha value
+        # update entropy temperature (alpha) if enabled
+        alpha_loss, alpha = self._update_alpha(log_prob_next_actions)
 
         # update the target networks
         self._update_target_networks()
@@ -276,7 +309,8 @@ class SACAgent(AbstractActorCriticAgent):
         with torch.no_grad():
             avg_entropy = -log_prob_next_actions.mean().item()
             avg_q_value = q_target.mean().item()
-            alpha = self.agent_config.alpha
+            alpha_value = alpha.item() if isinstance(alpha, torch.Tensor) else float(alpha)
+            alpha_loss_value = alpha_loss.item() if alpha_loss is not None else 0.0
 
         return {
             "loss_q1": loss_q1.item(),
@@ -284,6 +318,7 @@ class SACAgent(AbstractActorCriticAgent):
             "loss_policy": loss_p.item(),
             "avg_entropy": avg_entropy,
             "avg_q_value": avg_q_value,
-            "alpha": alpha,
+            "alpha": alpha_value,
+            "alpha_loss": alpha_loss_value,
             "loss": (loss_q1 + loss_q2 + loss_p).item(),
         }

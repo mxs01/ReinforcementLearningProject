@@ -36,22 +36,22 @@ class TrainingCLIParser(BaseCLIParser):
 
         # hyperparameters
         self.add_argument("--batch_size", type=int, default=128, help="Batch size for training.")
-        self.add_argument("--policy_lr", type=float, default=1e-3, help="Learning rate for the policy optimizer.")
-        self.add_argument("--critic_lr", type=float, default=1e-3, help="Learning rate for the critic optimizer.")
+        self.add_argument("--policy_lr", type=float, default=0.001, help="Learning rate for the policy optimizer.")
+        self.add_argument("--critic_lr", type=float, default=0.001, help="Learning rate for the critic optimizer.")
         self.add_argument("--tau", type=float, default=0.005, help="Polyak averaging factor for target network updates.")
-        self.add_argument("--gamma", type=float, default=0.99, help="Discount factor for future rewards.")
+        self.add_argument("--gamma", type=float, default=0.975, help="Discount factor for future rewards.")
 
-        self.add_argument("--warmup_steps", type=int, default=50, help="Number of warmup steps before training starts.")
+        self.add_argument("--warmup_steps", type=int, default=5000, help="Number of warmup steps before training starts.")
 
-        self.add_argument("--timesteps", type=int, default=int(1e2), help="Total number of training timesteps.")
+        self.add_argument("--timesteps", type=int, default=int(1e6), help="Total number of training timesteps.")
 
         self.add_argument("--train_frequency", type=int, default=1, help="Frequency of training steps.")
 
-        self.add_argument("--update_frequency", type=int, default=1000, help="Frequency of target network updates.")
+        self.add_argument("--update_frequency", type=int, default=300, help="Frequency of target network updates.")
 
-        self.add_argument("--checkpoint_frequency", type=int, default=90, help="Frequency (in steps) to save model checkpoints.")
+        self.add_argument("--checkpoint_frequency", type=int, default=500, help="Frequency (in steps) to save model checkpoints.")
 
-        self.add_argument("--action_repeats", type=int, default=1, help="Number of times to repeat each action in the environment.")
+        self.add_argument("--action_repeats", type=int, default=2, help="Number of times to repeat each action in the environment.")
 
         # agent training arguments
         self.add_argument("--agent_mode", type=str, default="SAC", required=False, help="Mode of the agent. (filename without .py)")

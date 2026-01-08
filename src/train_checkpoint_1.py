@@ -2,11 +2,12 @@
 
 import logging
 
-from hockey.hockey_env import gym
+import gymnasium as gym
+from gymnasium.wrappers import RescaleAction
 from agents import AbstractAgent, init_agent
 from replay_buffer import init_replay_buffer
 from replay_buffer.base import AbstractReplayBuffer
-from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, PROJECT_NAME, TRAINING_SEEDS
+from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, CHECKPOINT1_NAME, TRAINING_SEEDS
 from utils.custom_parser import TrainingCLIParser, TrainingConfig
 from utils.logger import setup_logger
 import wandb
@@ -71,9 +72,12 @@ def main() -> None:
     for key, value in vars(config).items():
         logging.info(f"{key:<15}: {value!s:>10}")
 
-    # Setup the Hockey environment
-    train_env = gym.make("Hockey-One-v0", disable_env_checker=True)
-    eval_env = gym.make("Hockey-One-v0", disable_env_checker=True)
+    # Setup the Pendulum environment
+    train_env = gym.make("Pendulum-v1", disable_env_checker=True)
+    train_env = RescaleAction(train_env, min_action=-2.0, max_action=2.0)
+
+    eval_env = gym.make("Pendulum-v1", disable_env_checker=True)
+    eval_env = RescaleAction(eval_env, min_action=-2.0, max_action=2.0)
     state_shape = train_env.observation_space.shape
 
     # continous action space
@@ -109,5 +113,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     wandb.login(key=os.environ["WANDB_API_KEY"])
-    with wandb.init(project=PROJECT_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING):
+    with wandb.init(project=CHECKPOINT1_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING):
         main()
