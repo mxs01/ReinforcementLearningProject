@@ -227,5 +227,6 @@ container/*
 
 *.simg
 
-*.err
+
+tcml_runs/
 *.out
