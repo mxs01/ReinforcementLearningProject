@@ -107,10 +107,9 @@ class SACAgent(AbstractActorCriticAgent):
         Returns:
             tuple[torch.Tensor, torch.Tensor]: mu and sigma
         """
-        with torch.no_grad():
-            mu, log_std = self.networks["policy"](state)
-            log_std = torch.clamp(log_std, min=self.agent_config.log_lower_bound, max=self.agent_config.log_upper_bound)
-            sigma = log_std.exp()
+        mu, log_std = self.networks["policy"](state)
+        log_std = torch.clamp(log_std, min=self.agent_config.log_lower_bound, max=self.agent_config.log_upper_bound)
+        sigma = log_std.exp()
         return mu, sigma
 
     def _select_action_train(self, state: np.ndarray) -> tuple[torch.Tensor, torch.Tensor]:

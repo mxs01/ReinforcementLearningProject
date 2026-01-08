@@ -43,7 +43,7 @@ class TrainingCLIParser(BaseCLIParser):
 
         self.add_argument("--warmup_steps", type=int, default=50, help="Number of warmup steps before training starts.")
 
-        self.add_argument("--timesteps", type=int, default=int(1e2), help="Total number of training timesteps.")
+        self.add_argument("--timesteps", type=int, default=int(5e4), help="Total number of training timesteps.")
 
         self.add_argument("--train_frequency", type=int, default=1, help="Frequency of training steps.")
 
