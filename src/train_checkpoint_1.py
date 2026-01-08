@@ -7,7 +7,7 @@ from gymnasium.wrappers import RescaleAction
 from agents import AbstractAgent, init_agent
 from replay_buffer import init_replay_buffer
 from replay_buffer.base import AbstractReplayBuffer
-from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, PROJECT_NAME, TRAINING_SEEDS
+from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, CHECKPOINT1_NAME, TRAINING_SEEDS
 from utils.custom_parser import TrainingCLIParser, TrainingConfig
 from utils.logger import setup_logger
 import wandb
@@ -113,5 +113,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     wandb.login(key=os.environ["WANDB_API_KEY"])
-    with wandb.init(project=PROJECT_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING):
+    with wandb.init(project=CHECKPOINT1_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING):
         main()

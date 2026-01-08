@@ -7,7 +7,7 @@ import gymnasium as gym
 from gymnasium.wrappers import RescaleAction
 import torch
 from agents import init_agent
-from utils.constants import ENTITY_NAME, EVALUATION_SEEDS, PROJECT_NAME
+from utils.constants import ENTITY_NAME, EVALUATION_SEEDS, CHECKPOINT1_NAME
 from utils.custom_parser import AgentConfig, EvalCLIParser
 from utils.logger import setup_logger
 from utils.wb import download_model_artifact
@@ -81,7 +81,7 @@ def main() -> None:
 if __name__ == "__main__":
     # DON'T LOG ANYTHING TO W&B DURING EVALUATION
     with wandb.init(
-        project=PROJECT_NAME,
+        project=CHECKPOINT1_NAME,
         entity=ENTITY_NAME,
         mode="disabled",
         job_type="evaluation",
