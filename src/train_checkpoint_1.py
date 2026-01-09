@@ -113,11 +113,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-<<<<<<< HEAD:src/train_checkpoint_1.py
     wandb.login(key=os.environ["WANDB_API_KEY"])
     with wandb.init(project=CHECKPOINT1_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING):
         main()
-=======
-    with wandb.init(project=PROJECT_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING):
-        main()
->>>>>>> 8963158 (td3 agent: not ready yet):src/train.py
