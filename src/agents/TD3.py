@@ -9,9 +9,11 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from agents.base import AbstractActorCriticAgent
+from typing import Optional
 
 from configs.agents import TD3AgentConfig
 # TODO own Actor and Critic Networks
+
 
 class ActorNetwork(nn.Module):
     def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray) -> None:
@@ -45,20 +47,13 @@ class ActorNetwork(nn.Module):
 
         return self.mlp(states)
 
+
 class CriticNetwork(torch.nn.Module):
     def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray) -> None:
-        """Implementation of a CriticNetwork
-
-        """
+        """Implementation of a CriticNetwork"""
         super(CriticNetwork, self).__init__()
         # Placeholder for actual network layers
-        self.mlp = nn.Sequential(
-            nn.Linear(state_dim[0] + action_dim[0], 64), 
-            nn.ReLU(), 
-            nn.Linear(64, 128), 
-            nn.ReLU(), 
-            nn.Linear(128, 1)
-        )
+        self.mlp = nn.Sequential(nn.Linear(state_dim[0] + action_dim[0], 64), nn.ReLU(), nn.Linear(64, 128), nn.ReLU(), nn.Linear(128, 1))
 
     def forward(self, state: torch.Tensor, action: torch.Tensor) -> torch.Tensor:
         """Forward pass of q network
@@ -85,6 +80,8 @@ class TD3Agent(AbstractActorCriticAgent):
         """
         super().__init__(agent_config=agent_config, state_dim=state_dim, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
 
+        self.count = 0
+
         # fill the registry with the networks and their optimizers
         self._register_component("policy", ActorNetwork, action_dim, state_dim, agent_config.policy_lr)
         self._register_component("target_policy", ActorNetwork, action_dim, state_dim)
@@ -93,35 +90,66 @@ class TD3Agent(AbstractActorCriticAgent):
         self._register_component("target_critic_1", CriticNetwork, action_dim, state_dim)
         self._register_component("target_critic_2", CriticNetwork, action_dim, state_dim)
 
-    def _select_action_train(self, state: np.ndarray):
+    def _select_action_train(self, state: np.ndarray) -> tuple[torch.Tensor, Optional[torch.Tensor]]:
+        """Select an action using the deterministic policy with exploration noise.
+
+        Args:
+            state (np.ndarray): current state
+
+        Returns:
+            tuple[torch.Tensor, torch.Tensor]: action and its log probability
+        """
         state = torch.tensor(state, dtype=torch.float32, device=self.device)
         action = self.networks["policy"](state)
-        
+
         # exploration noise
         noise = torch.randn_like(action) * self.agent_config.exploration_noise
         action = action + noise
-        action = action.clamp(-1, 1)    
-        
-        return action, None # deterministic action
-        
+        action = action.clamp(-1, 1)
 
-    def _select_action_eval(self, state: np.ndarray):
+        return action, None  # deterministic action but using the actor critic agent interface
+
+    def _select_action_eval(self, state: np.ndarray) -> torch.Tensor:
+        """Select the deterministic action.
+
+        Args:
+            state (np.ndarray): current state
+
+        Returns:
+            np.ndarray: selected action
+        """
         state = torch.tensor(state, dtype=torch.float32, device=self.device)
         action = self.networks["policy"](state)
         action = action.clamp(-1, 1)
-        
+
         return action
-    
-    def _update_policy_network(self, states: torch.Tensor):
-        loss = - self.networks["critic_1"](states, self.networks["policy"](states)).mean()
+
+    def _update_policy_network(self, states: torch.Tensor) -> torch.Tensor:
+        """Policy network update step
+
+        Args:
+            states (torch.Tensor): batch of current states
+
+        Returns:
+            torch.Tensor: policy network loss
+        """
+        loss = -self.networks["critic_1"](states, self.networks["policy"](states)).mean()
 
         self.optimizers["policy"].zero_grad()
         loss.backward()
         self.optimizers["policy"].step()
         return loss
 
-    def _update_critic_networks(self, states: torch.Tensor, actions: torch.Tensor, bellmann_target: torch.Tensor):
+    def _update_critic_networks(self, states: torch.Tensor, actions: torch.Tensor, bellmann_target: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Update the two critic networks
+
+        Args:
+            states (torch.Tensor): batch of current states
+            actions (torch.Tensor): batch of current actions
+            bellmann_target (torch.Tensor): batch of bellmann targets
+
+        Returns:
+            tuple[torch.Tensor, torch.Tensor]: losses of the two critic networks
         """
         # compute current q values
         q_1_pred = self.networks["critic_1"](states, actions)
@@ -142,18 +170,28 @@ class TD3Agent(AbstractActorCriticAgent):
         self.optimizers["critic_2"].step()
 
         return loss_q1, loss_q2
-    
-    def _train(self, states: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_states: torch.Tensor, dones: torch.Tensor):
+
+    def _train(self, states: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_states: torch.Tensor, dones: torch.Tensor) -> dict:
         """Training loop of the TD3 Network
+
+        Args:
+            states (torch.Tensor): batch of states
+            actions (torch.Tensor): batch of actions
+            rewards (torch.Tensor): batch of rewards
+            next_states (torch.Tensor): batch of next states
+            dones (torch.Tensor): batch of done flags
+
+        Returns:
+            dict: training metrics to log to W&B
         """
-        
-        self.count +=1
-        
+
+        self.count += 1
+
         with torch.no_grad():
             # target policy smoothing
             noise = (torch.randn_like(actions) * self.agent_config.policy_noise).clamp(-self.agent_config.noise_clip, self.agent_config.noise_clip)
             next_actions = (self.networks["target_policy"](next_states) + noise).clamp(-1, 1)
-            
+
             # clipped double q-learning
             target_q1 = self.networks["target_critic_1"](next_states, next_actions)
             target_q2 = self.networks["target_critic_2"](next_states, next_actions)
@@ -164,7 +202,7 @@ class TD3Agent(AbstractActorCriticAgent):
 
         # update the critic networks
         loss_q1, loss_q2 = self._update_critic_networks(states, actions, bellmann_target)
-        
+
         metrics = {
             "loss_q1": loss_q1.item(),
             "loss_q2": loss_q2.item(),
@@ -175,7 +213,7 @@ class TD3Agent(AbstractActorCriticAgent):
         if self.count % self.agent_config.policy_update_freq == 0:
             loss_p = self._update_policy_network(states)
             self._update_target_networks()
-            
+
             metrics["loss_policy"] = loss_p.item()
             metrics["loss"] = (loss_q1 + loss_q2 + loss_p).item()
         else:
