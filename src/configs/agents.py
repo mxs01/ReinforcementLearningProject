@@ -59,7 +59,22 @@ class SACAgentConfig(AgentCriticConfig):
     auto_alpha: bool = True
     alpha_init: float = 0.2
     alpha_lr: float = 3e-4
-    target_entropy: Optional[float] = None
+    target_entropy: Optional[float] = None    
+    
+@dataclass
+class TD3AgentConfig(AgentCriticConfig):
+    """Configuration dataclass for TD3 Agent
+
+    Attributes:
+        alpha (float): Entropy regularization coefficient
+        log_lower_bound (float): Lower bound for log standard deviation
+        log_upper_bound (float): Upper bound for log standard deviation
+    """
+
+    exploration_noise: float = 0.1
+    policy_noise: float = 0.2
+    noise_clip: float = 0.5
+    policy_update_freq: int = 2
 
 
 @dataclass

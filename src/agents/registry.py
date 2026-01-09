@@ -8,7 +8,7 @@ from typing import Optional
 
 import gymnasium as gym
 import torch.nn as nn
-from utils.custom_parser import AgentConfig, SACAgentConfig
+from utils.custom_parser import AgentConfig, SACAgentConfig, TD3AgentConfig
 
 from agents import AbstractAgent
 from agents import __path__ as agents_path
@@ -51,6 +51,8 @@ def transform_dict_to_agent_config(agent_dict: dict) -> AgentConfig:
     mode = agent_dict.get("agent_mode", "").upper()
     if mode == "SAC":
         return SACAgentConfig(**agent_dict)
+    if mode == "TD3":
+        return TD3AgentConfig(**agent_dict)
     else:
         return AgentConfig(**agent_dict)
 

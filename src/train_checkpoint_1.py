@@ -78,6 +78,7 @@ def main() -> None:
 
     eval_env = gym.make("Pendulum-v1", disable_env_checker=True)
     eval_env = RescaleAction(eval_env, min_action=-2.0, max_action=2.0)
+
     state_shape = train_env.observation_space.shape
 
     # continous action space
@@ -112,6 +113,11 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+<<<<<<< HEAD:src/train_checkpoint_1.py
     wandb.login(key=os.environ["WANDB_API_KEY"])
     with wandb.init(project=CHECKPOINT1_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING):
         main()
+=======
+    with wandb.init(project=PROJECT_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING):
+        main()
+>>>>>>> 8963158 (td3 agent: not ready yet):src/train.py

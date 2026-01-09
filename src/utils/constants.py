@@ -32,7 +32,7 @@ CHECKPOINT1_NAME = "PendulumCheckpoint"
 
 
 ################################ Model Specific Constants ################################
-AVAILABLE_AGENTS = ["SAC"]
+AVAILABLE_AGENTS = ["TD3", "SAC"]
 
 ##########################################################################################
 
