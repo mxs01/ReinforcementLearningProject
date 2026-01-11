@@ -12,26 +12,25 @@ from agents.base import AbstractActorCriticAgent
 from typing import Optional
 
 from configs.agents import TD3AgentConfig
-# TODO own Actor and Critic Networks
 
 
 class ActorNetwork(nn.Module):
     def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray) -> None:
-        """Implementation of a Actor Network as descibed in ... todo
+        """Implementation of an Actor Network as descibed in Addressing Function Approximation Error in Actor-Critic Methods (Fujimoto et al., 2018)
 
         Args:
+            state_dim (np.ndarray): State dimension of the environment
             action_dim (np.ndarray): Continuous action dimension of the environment
 
         """
         super(ActorNetwork, self).__init__()
-        self.action_dim = action_dim
 
         self.mlp = nn.Sequential(
-            nn.Linear(state_dim[0], 64),
+            nn.Linear(state_dim[0], 400),
             nn.ReLU(),
-            nn.Linear(64, 128),
+            nn.Linear(400, 300),
             nn.ReLU(),
-            nn.Linear(128, action_dim[0]),
+            nn.Linear(300, action_dim[0]),
             nn.Tanh(),
         )
 
@@ -44,16 +43,21 @@ class ActorNetwork(nn.Module):
         Returns:
             torch.Tensor: todo
         """
-
         return self.mlp(states)
 
 
 class CriticNetwork(torch.nn.Module):
     def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray) -> None:
-        """Implementation of a CriticNetwork"""
+        """Implementation of a Critic Network as descibed in Addressing Function Approximation Error in Actor-Critic Methods (Fujimoto et al., 2018)
+
+        Args:
+            state_dim (np.ndarray): State dimension of the environment
+            action_dim (np.ndarray): Continuous action dimension of the environment
+
+        """
         super(CriticNetwork, self).__init__()
         # Placeholder for actual network layers
-        self.mlp = nn.Sequential(nn.Linear(state_dim[0] + action_dim[0], 64), nn.ReLU(), nn.Linear(64, 128), nn.ReLU(), nn.Linear(128, 1))
+        self.mlp = nn.Sequential(nn.Linear(state_dim[0] + action_dim[0], 400), nn.ReLU(), nn.Linear(400, 300), nn.ReLU(), nn.Linear(300, 1))
 
     def forward(self, state: torch.Tensor, action: torch.Tensor) -> torch.Tensor:
         """Forward pass of q network
@@ -105,7 +109,7 @@ class TD3Agent(AbstractActorCriticAgent):
         # exploration noise
         noise = torch.randn_like(action) * self.agent_config.exploration_noise
         action = action + noise
-        action = action.clamp(-1, 1)
+        action = action.clamp(-2, 2)  # RescaleAction wrapper rescales to [-2, 2]
 
         return action, None  # deterministic action but using the actor critic agent interface
 
@@ -120,7 +124,7 @@ class TD3Agent(AbstractActorCriticAgent):
         """
         state = torch.tensor(state, dtype=torch.float32, device=self.device)
         action = self.networks["policy"](state)
-        action = action.clamp(-1, 1)
+        action = action.clamp(-2, 2)  # RescaleAction wrapper rescales to [-2, 2]
 
         return action
 
@@ -190,7 +194,7 @@ class TD3Agent(AbstractActorCriticAgent):
         with torch.no_grad():
             # target policy smoothing
             noise = (torch.randn_like(actions) * self.agent_config.policy_noise).clamp(-self.agent_config.noise_clip, self.agent_config.noise_clip)
-            next_actions = (self.networks["target_policy"](next_states) + noise).clamp(-1, 1)
+            next_actions = (self.networks["target_policy"](next_states) + noise).clamp(-2, 2)  # RescaleAction wrapper rescales to [-2, 2]
 
             # clipped double q-learning
             target_q1 = self.networks["target_critic_1"](next_states, next_actions)
