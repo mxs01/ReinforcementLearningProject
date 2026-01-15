@@ -12,9 +12,9 @@ from utils.logger import setup_logger
 import wandb
 import os
 
+from opponents.utils import load_opponent_model
+
 from utils.train_utils import train
-
-
 
 
 def main() -> None:
@@ -28,8 +28,10 @@ def main() -> None:
         logging.info(f"{key:<15}: {value!s:>10}")
 
     # Setup the Hockey environment
-    train_env = gym.make("Hockey-One-v0", disable_env_checker=True)
-    eval_env = gym.make("Hockey-One-v0", disable_env_checker=True)
+    train_env = load_opponent_model(
+        model_filename=config.opponent_model_filename, apply_custom_opponent=config.apply_custom_opponent)
+    eval_env = load_opponent_model(
+        model_filename=config.opponent_model_filename, apply_custom_opponent=config.apply_custom_opponent)
     state_shape = train_env.observation_space.shape
 
     # continous action space
@@ -39,16 +41,19 @@ def main() -> None:
     else:
         action_dim = train_env.action_space.n
 
-    logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")
+    logging.info(
+        f"State space shape: {state_shape} | Action space dimension: {action_dim}")
     # load the action space
 
     logging.info("Initializing agents")
-    agent = init_agent(agent_config=config.agent, train_env=train_env, eval_env=eval_env, state_dim=state_shape, action_dim=(action_dim,))
+    agent = init_agent(agent_config=config.agent, train_env=train_env,
+                       eval_env=eval_env, state_dim=state_shape, action_dim=(action_dim,))
 
     logging.info("Initialized agents.")
     # initialize the replay buffer based on config.replay_buffer
 
-    logging.info(f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
+    logging.info(
+        f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
     replay_buffer = init_replay_buffer(config.replay_buffer)
     logging.info(f"Replay buffer initialized: {replay_buffer}")
 

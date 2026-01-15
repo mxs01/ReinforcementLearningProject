@@ -8,19 +8,23 @@ from typing import Literal
 ################################ PATH CONSTANTS ################################################
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 LOGS_DIR = os.path.join(BASE_DIR, "logs")
+OPPONENTS_DIR = os.path.join(BASE_DIR, "src", "opponents")
+OPPONENTS_MODEL_DIR = os.path.join(OPPONENTS_DIR, "models")
 
 DOWNLOADED_MODELS_DIR = os.path.join(BASE_DIR, "downloaded_models")
 
 # Create directories if they don't exist
 os.makedirs(LOGS_DIR, exist_ok=True)
 os.makedirs(DOWNLOADED_MODELS_DIR, exist_ok=True)
+os.makedirs(OPPONENTS_MODEL_DIR, exist_ok=True)
 
 ################################ W&B Constants ###########################################
 # online: sync to cloud
 # offline: log to disk only
 # disabled: no logging
 # shared: for use in shared environments like Colab -> don't use this
-ENABLE_WANDB_LOGGING: Literal["online", "offline", "disabled", "shared"] = "online"
+ENABLE_WANDB_LOGGING: Literal["online",
+                              "offline", "disabled", "shared"] = "online"
 ARTIFACT_NAME = "agent"
 ################################ DON'T CHANGE THESE ######################################
 ENTITY_NAME = "reinforcement_learningws25"
@@ -33,6 +37,7 @@ CHECKPOINT1_NAME = "HockeyRLAgent"
 
 ################################ Model Specific Constants ################################
 AVAILABLE_AGENTS = ["TD3", "SAC"]
+
 
 ##########################################################################################
 
@@ -178,3 +183,6 @@ EVALUATION_SEEDS = [
     3855447891,
     3606838437,
 ]
+
+
+###########################################################################################
