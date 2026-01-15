@@ -56,7 +56,6 @@ if [ -z "${WANDB_API_KEY:-}" ]; then
     exit 1
 fi
 
-
 singularity exec --nv --env-file .env rl_project.simg python3 src/train_checkpoint_2.py --no_display \
                                                                             --timesteps 4000000 \
                                                                             --batch_size 256 \
@@ -67,8 +66,6 @@ singularity exec --nv --env-file .env rl_project.simg python3 src/train_checkpoi
                                                                             --warmup_steps 10000 \
                                                                             --update_frequency 300 \
                                                                             --action_repeats 2 \
-                                                                            --agent_mode SAC \
-                                                                            --opponent_model_filename TD3.pth \
-                                                                            --apply_custom_opponent
+                                                                            --agent_mode SAC
 
 echo DONE!
