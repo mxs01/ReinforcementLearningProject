@@ -2,8 +2,6 @@
 @fileoverview: Implementation of a simple Replay Buffer for Reinforcement Learning
 """
 
-import random
-
 import numpy as np
 
 from replay_buffer import AbstractReplayBuffer
