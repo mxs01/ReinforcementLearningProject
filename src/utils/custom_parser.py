@@ -5,7 +5,7 @@
 from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 import logging
-from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS
+from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS, OPPONENTS_MODEL_DIR
 from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig
 from utils.constants import DOWNLOADED_MODELS_DIR
 
@@ -25,7 +25,7 @@ class BaseCLIParser(ArgumentParser, ABC):
         self.add_argument("--agent_filename", type=str, default="agent",
                           help="Name of the file for logging purposes.")
 
-        self.add_argument("--opponent_model_dir", type=str, default=DOWNLOADED_MODELS_DIR,
+        self.add_argument("--opponent_model_dir", type=str, default=OPPONENTS_MODEL_DIR,
                           help="Path to the directory containing opponent models.")
         self.add_argument("--opponent_model_filename", type=str,
                           default="SAC.pth", help="Filename of the opponent model to use.")
