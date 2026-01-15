@@ -6,7 +6,7 @@
 
 #SBATCH --job-name=RLFinalProject
 
-#SBATCH --mail-user=maximilian-schnitt.schnitt@student.uni-tuebingen.de
+#SBATCH --mail-user=selina.mail@student.uni-tuebingen.de
 #SBATCH	--mail-type=ALL
 
 
@@ -36,11 +36,19 @@
 #SBATCH --output=tcml_runs/job.%J.out
 # write the standard output to job.*jobID*.out
 
+####
+#b) Env variables for W&B
+####
+source ~/.bashrc
+export WANDB_MODE="run"
+export WANDB_DIR="./wandb_logs"
+mkdir -p $WANDB_DIR
+
+VENV_PYTHON="./venv/bin/python3"
 
 ####
 #c) Execute your file.
 ####
-
 
 set -euo pipefail
 
@@ -58,5 +66,6 @@ fi
 
 
 singularity exec --nv --env-file .env rl_project.simg python3 src/train.py
+#singularity exec --nv --env WANDB_API_KEY=$WANDB_API_KEY --env WANDB_MODE=$WANDB_MODE --env WANDB_DIR=$WANDB_DIR rl_project.simg $VENV_PYTHON src/train.py
 
 echo DONE!

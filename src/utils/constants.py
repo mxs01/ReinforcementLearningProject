@@ -24,15 +24,15 @@ ENABLE_WANDB_LOGGING: Literal["online", "offline", "disabled", "shared"] = "onli
 ARTIFACT_NAME = "agent"
 ################################ DON'T CHANGE THESE ######################################
 ENTITY_NAME = "reinforcement_learningws25"
-PROJECT_NAME = "PendulumCheckpoint"
-CHECKPOINT1_NAME = "PendulumCheckpoint"
+PROJECT_NAME = "HockeyRLAgent"
+CHECKPOINT1_NAME = "HockeyRLAgent"
 ##########################################################################################
 
 ##########################################################################################
 
 
 ################################ Model Specific Constants ################################
-AVAILABLE_AGENTS = ["SAC"]
+AVAILABLE_AGENTS = ["TD3", "SAC"]
 
 ##########################################################################################
 

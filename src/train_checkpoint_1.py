@@ -78,6 +78,7 @@ def main() -> None:
 
     eval_env = gym.make("Pendulum-v1", disable_env_checker=True)
     eval_env = RescaleAction(eval_env, min_action=-2.0, max_action=2.0)
+
     state_shape = train_env.observation_space.shape
 
     # continous action space

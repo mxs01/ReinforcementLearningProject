@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 import logging
 from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS
-from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig
+from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig
 from utils.constants import DOWNLOADED_MODELS_DIR
 
 
@@ -54,7 +54,7 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--action_repeats", type=int, default=2, help="Number of times to repeat each action in the environment.")
 
         # agent training arguments
-        self.add_argument("--agent_mode", type=str, default="SAC", required=False, help="Mode of the agent. (filename without .py)")
+        self.add_argument("--agent_mode", type=str, default="TD3", required=False, help="Mode of the agent. (filename without .py)")
 
         # replay buffer arguments
         self.add_argument(
@@ -94,6 +94,15 @@ class TrainingCLIParser(BaseCLIParser):
                 gamma=args.pop("gamma"),
                 tau=args.pop("tau"),
             )
+        elif agent_mode == "TD3":
+            agent_config = TD3AgentConfig(
+                agent_mode=agent_mode,
+                agent_filename=args["agent_filename"],
+                policy_lr=args.pop("policy_lr"),
+                critic_lr=args.pop("critic_lr"),
+                gamma=args.pop("gamma"),
+                tau=args.pop("tau"),
+            )
         else:
             agent_config = AgentConfig(agent_mode=args.pop("agent_mode"), agent_filename=args["agent_filename"])
 
@@ -124,4 +133,4 @@ class CompetitionCLIParser(ArgumentParser):
     def __init__(self):
         super().__init__(description="Argument Parser for the competition script.")
         self.add_argument("--path_downloaded_models_dir", type=str, default=DOWNLOADED_MODELS_DIR, help="Path to the directory containing downloaded models.")
-        self.add_argument("--model_filename", type=str, default="SAC", help="Model file name to use for the competition.")
+        self.add_argument("--model_filename", type=str, default="TD3", help="Model file name to use for the competition.")
