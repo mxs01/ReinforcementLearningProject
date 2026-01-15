@@ -28,7 +28,8 @@ dev = [
     "torch==2.9.1",
 ]
 
-lint = [
+actions = [
+    "pytest==8.2.0",
     "ruff==0.4.4",
 ]
 
