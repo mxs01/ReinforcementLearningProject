@@ -12,53 +12,9 @@ from utils.logger import setup_logger
 import wandb
 import os
 
+from utils.train_utils import train
 
-def train(
-    train_env: gym.Env,
-    replay_buffer: AbstractReplayBuffer,
-    agent: AbstractAgent,
-    config: TrainingConfig,
-) -> None:
-    logging.info("Starting training loop...")
 
-    # reset the environment to get the initial state
-    state, _ = train_env.reset()
-
-    rewards = [0.0]
-    losses = []
-
-    for step in range(config.timesteps):
-        action, _ = agent.select_action(state=state)
-        total_reward_for_action = 0.0
-        for _ in range(config.action_repeats):
-            next_state, reward, terminated, truncated, info = train_env.step(action=action)
-            total_reward_for_action += reward
-            done = terminated or truncated
-            if done:
-                break
-
-        replay_buffer.add_experience(state=state, action=action, reward=total_reward_for_action, next_state=next_state, done=done)
-
-        rewards[-1] += total_reward_for_action
-        if done:
-            state, _ = train_env.reset()
-            # open new loss/reward bucket for next episode
-            rewards.append(0.0)
-            logging.info(f"Episode finished after {step+1} timesteps")
-        else:
-            state = next_state
-
-        if step > config.warmup_steps and step % config.train_frequency == 0:
-            # sample a batch from the replay buffer
-            batch = replay_buffer.sample_batch(batch_size=config.batch_size)
-            # train the policy network
-            loss = agent.training_step(batch=batch, step=step)
-
-            # add loss and reward to the current bucket
-            losses.append(loss)
-
-        if step % config.checkpoint_frequency == 0 and step > 0:
-            agent.save_checkpoint(artifact_name=config.agent.agent_mode, step=step, seeds=TRAINING_SEEDS)
 
 
 def main() -> None:
