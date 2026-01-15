@@ -21,7 +21,7 @@ jobs:
           cache: "pip"
 
       - name: Install dependencies
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[actions]"
 
       - name: Ruff Lint
         run: ruff check .
@@ -43,7 +43,7 @@ jobs:
           cache: "pip"
 
       - name: Install project with dev dependencies
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[actions]"
 
       - name: Run tests
         run: pytest --maxfail=1 --disable-warnings -q
