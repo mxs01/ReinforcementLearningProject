@@ -55,7 +55,7 @@ def train(
                 loss, td_errors = agent.training_step(batch=batch, step=step, weights=weights)
                 # update priorities
                 replay_buffer.update_priorities(idxs=idxs, td_errors=td_errors)
-            else: # assuming STANDARD replay buffer as default
+            else:  # assuming STANDARD replay buffer as default
                 batch = replay_buffer.sample_batch(batch_size=config.batch_size)
                 # train the policy network
                 loss, _ = agent.training_step(batch=batch, step=step)

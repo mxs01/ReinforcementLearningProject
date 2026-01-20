@@ -217,7 +217,7 @@ class AbstractAgent(ABC):
         if batch is None or len(batch) == 0:
             logging.warning("Received empty batch for training.")
             return 0.0
-        
+
         if weights is not None:
             weights = weights.to(self.device)
 

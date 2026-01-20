@@ -221,7 +221,9 @@ class SACAgent(AbstractActorCriticAgent):
         self.optimizers["policy"].step()
         return loss
 
-    def _update_critic_networks(self, states: torch.Tensor, actions: torch.Tensor, soft_bellmann_target: torch.Tensor, weights: torch.Tensor=None) -> tuple[torch.Tensor, torch.Tensor]:
+    def _update_critic_networks(
+        self, states: torch.Tensor, actions: torch.Tensor, soft_bellmann_target: torch.Tensor, weights: torch.Tensor = None
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         """Update the two critic networks
 
         Args:
@@ -240,9 +242,9 @@ class SACAgent(AbstractActorCriticAgent):
         if weights is None:
             loss_q1 = F.mse_loss(q_1_pred, soft_bellmann_target)
             loss_q2 = F.mse_loss(q_2_pred, soft_bellmann_target)
-        else: 
-            loss_q1 = (weights * F.mse_loss(q_1_pred, soft_bellmann_target, reduction='none')).mean()
-            loss_q2 = (weights * F.mse_loss(q_2_pred, soft_bellmann_target, reduction='none')).mean()
+        else:
+            loss_q1 = (weights * F.mse_loss(q_1_pred, soft_bellmann_target, reduction="none")).mean()
+            loss_q2 = (weights * F.mse_loss(q_2_pred, soft_bellmann_target, reduction="none")).mean()
 
         # optimize soft q network 1
         self.optimizers["soft_qnet_1"].zero_grad()
@@ -274,7 +276,9 @@ class SACAgent(AbstractActorCriticAgent):
         self.alpha_optimizer.step()
         return alpha_loss, self._current_alpha()
 
-    def _train(self, states: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_states: torch.Tensor, dones: torch.Tensor, weights: torch.Tensor = None) -> tuple[dict, np.ndarray]:
+    def _train(
+        self, states: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_states: torch.Tensor, dones: torch.Tensor, weights: torch.Tensor = None
+    ) -> tuple[dict, np.ndarray]:
         """Training loop of the SAC v2 Network
 
         Args:
@@ -308,9 +312,20 @@ class SACAgent(AbstractActorCriticAgent):
 
         # update entropy temperature (alpha) if enabled
         alpha_loss, alpha = self._update_alpha(log_prob_next_actions)
-        
+
         with torch.no_grad():
-            td_errors = ((torch.abs(self.networks["soft_qnet_1"](states, actions) - soft_bellmann_target) + torch.abs(self.networks["soft_qnet_1"](states, actions) - soft_bellmann_target))/2).detach().cpu().numpy()
+            td_errors = (
+                (
+                    (
+                        torch.abs(self.networks["soft_qnet_1"](states, actions) - soft_bellmann_target)
+                        + torch.abs(self.networks["soft_qnet_1"](states, actions) - soft_bellmann_target)
+                    )
+                    / 2
+                )
+                .detach()
+                .cpu()
+                .numpy()
+            )
 
         # update the target networks
         self._update_target_networks()
