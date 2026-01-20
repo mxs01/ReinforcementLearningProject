@@ -144,7 +144,9 @@ class TD3Agent(AbstractActorCriticAgent):
         self.optimizers["policy"].step()
         return loss
 
-    def _update_critic_networks(self, states: torch.Tensor, actions: torch.Tensor, bellmann_target: torch.Tensor, weights: torch.Tensor=None) -> tuple[torch.Tensor, torch.Tensor]:
+    def _update_critic_networks(
+        self, states: torch.Tensor, actions: torch.Tensor, bellmann_target: torch.Tensor, weights: torch.Tensor = None
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         """Update the two critic networks
 
         Args:
@@ -164,8 +166,8 @@ class TD3Agent(AbstractActorCriticAgent):
             loss_q1 = F.mse_loss(q_1_pred, bellmann_target)
             loss_q2 = F.mse_loss(q_2_pred, bellmann_target)
         else:
-            loss_q1 = (weights * F.mse_loss(q_1_pred, bellmann_target, reduction='none')).mean()
-            loss_q2 = (weights * F.mse_loss(q_2_pred, bellmann_target, reduction='none')).mean()
+            loss_q1 = (weights * F.mse_loss(q_1_pred, bellmann_target, reduction="none")).mean()
+            loss_q2 = (weights * F.mse_loss(q_2_pred, bellmann_target, reduction="none")).mean()
 
         # optimize soft q network 1
         self.optimizers["critic_1"].zero_grad()
@@ -179,7 +181,9 @@ class TD3Agent(AbstractActorCriticAgent):
 
         return loss_q1, loss_q2
 
-    def _train(self, states: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_states: torch.Tensor, dones: torch.Tensor, weights: torch.Tensor = None) -> tuple[dict, np.ndarray]:
+    def _train(
+        self, states: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_states: torch.Tensor, dones: torch.Tensor, weights: torch.Tensor = None
+    ) -> tuple[dict, np.ndarray]:
         """Training loop of the TD3 Network
 
         Args:
@@ -208,7 +212,7 @@ class TD3Agent(AbstractActorCriticAgent):
             # compute bellmann target with min of the two target q networks
             bellmann_target = self._compute_bellmann_target(rewards, dones, torch.min(target_q1, target_q2))
             avg_q_value = torch.min(target_q1, target_q2).mean().item()
-            
+
         # update the critic networks
         loss_q1, loss_q2 = self._update_critic_networks(states, actions, bellmann_target, weights=weights)
 
@@ -217,10 +221,9 @@ class TD3Agent(AbstractActorCriticAgent):
             "loss_q2": loss_q2.item(),
             "avg_q_value": avg_q_value,
         }
-        
+
         with torch.no_grad():
             td_errors = torch.abs(self.networks["critic_1"](states, actions) - bellmann_target).detach().cpu().numpy()
-
 
         # delayed update of the policy and target network
         if self.count % self.agent_config.policy_update_freq == 0:
