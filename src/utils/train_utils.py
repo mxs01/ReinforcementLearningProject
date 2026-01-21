@@ -2,9 +2,9 @@ from hockey.hockey_env import gym
 from agents import AbstractAgent
 from replay_buffer.base import AbstractReplayBuffer
 from utils.constants import TRAINING_SEEDS
-from utils.train_utils import train
 from configs import TrainingConfig
 import logging
+
 
 def train(
     train_env: gym.Env,
@@ -24,13 +24,15 @@ def train(
         action, _ = agent.select_action(state=state)
         total_reward_for_action = 0.0
         for _ in range(config.action_repeats):
-            next_state, reward, terminated, truncated, info = train_env.step(action=action)
+            next_state, reward, terminated, truncated, info = train_env.step(
+                action=action)
             total_reward_for_action += reward
             done = terminated or truncated
             if done:
                 break
 
-        replay_buffer.add_experience(state=state, action=action, reward=total_reward_for_action, next_state=next_state, done=done)
+        replay_buffer.add_experience(
+            state=state, action=action, reward=total_reward_for_action, next_state=next_state, done=done)
 
         rewards[-1] += total_reward_for_action
         if done:
@@ -51,4 +53,5 @@ def train(
             losses.append(loss)
 
         if step % config.checkpoint_frequency == 0 and step > 0:
-            agent.save_checkpoint(artifact_name=config.agent.agent_mode, step=step, seeds=TRAINING_SEEDS)
+            agent.save_checkpoint(
+                artifact_name=config.agent.agent_mode, step=step, seeds=TRAINING_SEEDS)

@@ -21,6 +21,9 @@ class BaseConfig:
     no_display: bool
     log_level: str
     file_logging: bool
+    opponent_model_dir: str
+    opponent_model_filename: str
+    apply_custom_opponent: bool
 
 
 @dataclass
