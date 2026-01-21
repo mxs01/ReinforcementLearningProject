@@ -6,7 +6,7 @@
 
 #SBATCH --job-name=RLFinalProject
 
-#SBATCH --mail-user=selina.mail@student.uni-tuebingen.de
+#SBATCH --mail-user=maximilian-schnitt.schnitt@student.uni-tuebingen.de
 #SBATCH	--mail-type=ALL
 
 
@@ -36,19 +36,11 @@
 #SBATCH --output=tcml_runs/job.%J.out
 # write the standard output to job.*jobID*.out
 
-####
-#b) Env variables for W&B
-####
-source ~/.bashrc
-export WANDB_MODE="run"
-export WANDB_DIR="./wandb_logs"
-mkdir -p $WANDB_DIR
-
-VENV_PYTHON="./venv/bin/python3"
 
 ####
 #c) Execute your file.
 ####
+
 
 set -euo pipefail
 
@@ -65,7 +57,18 @@ if [ -z "${WANDB_API_KEY:-}" ]; then
 fi
 
 
-singularity exec --nv --env-file .env rl_project.simg python3 src/train.py
-#singularity exec --nv --env WANDB_API_KEY=$WANDB_API_KEY --env WANDB_MODE=$WANDB_MODE --env WANDB_DIR=$WANDB_DIR rl_project.simg $VENV_PYTHON src/train.py
+singularity exec --nv --env-file .env rl_project.simg python3 src/train_checkpoint_2.py --no_display \
+                                                                            --timesteps 2000000 \
+                                                                            --batch_size 256 \
+                                                                            --policy_lr 0.003 \
+                                                                            --critic_lr 0.003 \
+                                                                            --tau 0.005 \
+                                                                            --gamma 0.97 \
+                                                                            --warmup_steps 10000 \
+                                                                            --update_frequency 300 \
+                                                                            --action_repeats 2 \
+                                                                            --agent_mode SAC \
+                                                                            --opponent_model_filename TD3.pth \
+                                                                            --apply_custom_opponent
 
 echo DONE!
