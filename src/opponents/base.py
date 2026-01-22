@@ -49,7 +49,7 @@ class HockeyEnv_TrainedOpponent(HockeyEnv):
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.opponent = TrainedOpponent(model_path, device=self.device)
         # opponent is player two; action_space for your agent is 4 (fx, fy, torque, shoot)
-        # self.action_space = spaces.Box(-1, +1, (4,), dtype=np.float32)
+        self.action_space = spaces.Box(-1, +1, (4,), dtype=np.float32)
 
     def step(self, action):
         ob2 = self.obs_agent_two()
