@@ -4,7 +4,8 @@
 
 from utils.constants import OPPONENTS_MODEL_DIR
 import os
-from opponents.base import gym
+import gymnasium as gym
+import opponents.base
 
 
 def load_opponent_model(model_filename: str, apply_custom_opponent: bool) -> gym.Env:
