@@ -12,10 +12,10 @@ from utils.logger import setup_logger
 from utils.wb import download_model_artifact
 from configs.agents import Checkpoint
 import wandb
-from typing import Literal, Any
+from typing import Literal
 
 
-def main(prefix:Literal["eval","test"]="eval") -> None:
+def main(prefix: Literal["eval", "test"] = "eval") -> None:
     """Main logic for the model evaluation"""
     config = EvalCLIParser().parse_to_dataclass()
     setup_logger(config.log_level, config.file_logging)
