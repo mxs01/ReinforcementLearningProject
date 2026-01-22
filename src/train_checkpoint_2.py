@@ -5,7 +5,7 @@ import logging
 from hockey.hockey_env import gym
 from agents import init_agent
 from replay_buffer import init_replay_buffer
-from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, PROJECT_NAME
+from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, PROJECT_NAME, EVALUATION_SEEDS
 from utils.custom_parser import TrainingCLIParser
 from utils.logger import setup_logger
 import wandb
@@ -14,6 +14,8 @@ import os
 from opponents.utils import load_opponent_model
 
 from utils.train_utils import train
+
+from eval_checkpoint_2 import main as eval_main
 
 
 def main() -> None:
@@ -60,6 +62,13 @@ def main() -> None:
         agent=agent,
         config=config,
     )
+    
+    
+    logging.info("Training completed. Start final excessive evaluation.")
+    
+    logging.info(f"Amount of evaluation seeds {len(EVALUATION_SEEDS)}")
+    
+    eval_main(prefix="test")
 
 
 if __name__ == "__main__":
