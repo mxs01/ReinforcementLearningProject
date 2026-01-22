@@ -3,23 +3,24 @@
 import logging
 import os
 
-from hockey.hockey_env import gym
 import torch
 from agents import init_agent
+from opponents.utils import load_opponent_model
 from utils.constants import ENTITY_NAME, EVALUATION_SEEDS, PROJECT_NAME
 from utils.custom_parser import AgentConfig, EvalCLIParser
 from utils.logger import setup_logger
 from utils.wb import download_model_artifact
 from configs.agents import Checkpoint
 import wandb
+from typing import Literal
 
 
-def main() -> None:
+def main(prefix: Literal["eval", "test"] = "eval") -> None:
     """Main logic for the model evaluation"""
     config = EvalCLIParser().parse_to_dataclass()
     setup_logger(config.log_level, config.file_logging)
 
-    eval_env = gym.make("Hockey-One-v0", disable_env_checker=True)
+    eval_env = load_opponent_model(model_filename=config.opponent_model_filename, apply_custom_opponent=config.apply_custom_opponent)
 
     artifact_dir = download_model_artifact(
         artifact_name=config.agent_filename,
@@ -72,7 +73,7 @@ def main() -> None:
 
     agent.load_checkpoint(checkpoint=checkpoint)
 
-    avg_reward, win_ratio = agent.eval(0, EVALUATION_SEEDS)
+    avg_reward, win_ratio = agent.eval(0, EVALUATION_SEEDS, prefix=prefix)
     return avg_reward, win_ratio
 
 

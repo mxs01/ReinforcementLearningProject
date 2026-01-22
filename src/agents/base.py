@@ -7,7 +7,7 @@ import logging
 import os
 import tempfile
 from abc import ABC, abstractmethod
-from typing import Optional, Union, final
+from typing import Optional, Union, final, Literal
 import gymnasium as gym
 import numpy as np
 import torch
@@ -258,7 +258,7 @@ class AbstractAgent(ABC):
             else:
                 logging.warning(f"Optimizer '{name}' not found in the current agent. Skipping loading its state.")
 
-    def eval(self, step: int, seeds: list[int]) -> tuple[float, float]:
+    def eval(self, step: int, seeds: list[int], prefix: Literal["eval", "test"] = "eval") -> tuple[float, float]:
         """Evaluate the model for step k.
 
         Args:
@@ -316,12 +316,12 @@ class AbstractAgent(ABC):
 
         wandb.log(
             {
-                "eval/reward": wandb.Histogram(episode_rewards),
-                "eval/avg_reward": avg_reward,
-                "eval/median_reward": median_reward,
-                "eval/win_ratio": win_ratio,
-                "eval/draw_ratio": draw_ratio,
-                "eval/losses_ratio": losses_ratio,
+                f"{prefix}/reward": wandb.Histogram(episode_rewards),
+                f"{prefix}/avg_reward": avg_reward,
+                f"{prefix}/median_reward": median_reward,
+                f"{prefix}/win_ratio": win_ratio,
+                f"{prefix}/draw_ratio": draw_ratio,
+                f"{prefix}/losses_ratio": losses_ratio,
             },
             step=step,
         )
