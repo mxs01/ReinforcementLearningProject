@@ -1,6 +1,7 @@
 """
-	@fileoverview: Utility functions for opponent agents.
+@fileoverview: Utility functions for opponent agents.
 """
+
 from utils.constants import OPPONENTS_MODEL_DIR
 import os
 from opponents.base import gym
@@ -22,10 +23,8 @@ def load_opponent_model(model_filename: str, apply_custom_opponent: bool) -> gym
     if apply_custom_opponent:
         path = os.path.join(OPPONENTS_MODEL_DIR, model_filename)
         if not os.path.exists(path):
-            raise FileNotFoundError(
-                f"Opponent model file not found at path: {path}")
-        return gym.make("HockeyEnv-TrainedOpponent",
-                        disable_env_checker=True, model_path=path)
+            raise FileNotFoundError(f"Opponent model file not found at path: {path}")
+        return gym.make("HockeyEnv-TrainedOpponent", disable_env_checker=True, model_path=path)
 
     else:
         return gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=False)

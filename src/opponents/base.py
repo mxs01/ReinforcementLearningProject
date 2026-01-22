@@ -1,22 +1,20 @@
 """
-	BaseClass for custom trained opponents in the Hockey environment.
+BaseClass for custom trained opponents in the Hockey environment.
 """
 
-from abc import abstractmethod, ABC
 import torch
 import numpy as np
-from typing import final
-from hockey.hockey_env import gym, Mode, spaces, HockeyEnv, register
+from typing import Any, Literal
+from hockey.hockey_env import Mode, spaces, HockeyEnv, register
 
 from agents.registry import init_agent
 from configs.agents import Checkpoint
 
 
 class TrainedOpponent:
-    def __init__(self, model_path, device="cuda"):
+    def __init__(self, model_path: str, device: Literal["cuda", "cpu"] = "cuda"):
         self.device = device
-        ckpt_dict = torch.load(
-            model_path, map_location=self.device, weights_only=False)
+        ckpt_dict = torch.load(model_path, map_location=self.device, weights_only=False)
         # stored by training, not needed for inference
         ckpt_dict.pop("step", None)
         checkpoint = Checkpoint(**ckpt_dict)
@@ -34,24 +32,23 @@ class TrainedOpponent:
         self.policy_network = self.agent.networks["policy"]
 
     @torch.no_grad()
-    def act(self, obs):
+    def act(self, obs: np.ndarray) -> np.ndarray:
         # obs is from env.obs_agent_two(): shape (18,) if keep_mode
-        x = torch.tensor(obs, dtype=torch.float32,
-                         device=self.device).unsqueeze(0)
+        x = torch.tensor(obs, dtype=torch.float32, device=self.device).unsqueeze(0)
         # expected shape (4,) with keep_mode
         action = self.policy_network(x).cpu().numpy()[0]
         return np.clip(action, -1, 1)
 
 
 class HockeyEnv_TrainedOpponent(HockeyEnv):
-    def __init__(self, model_path, mode=Mode.NORMAL, keep_mode=True):
+    def __init__(self, model_path: str, mode: Mode = Mode.NORMAL, keep_mode: bool = True):
         super().__init__(mode=mode, keep_mode=keep_mode)
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.opponent = TrainedOpponent(model_path, device=self.device)
         # opponent is player two; action_space for your agent is 4 (fx, fy, torque, shoot)
         self.action_space = spaces.Box(-1, +1, (4,), dtype=np.float32)
 
-    def step(self, action):
+    def step(self, action: np.ndarray) -> tuple[np.ndarray, float, bool, Literal[False], dict[str, Any]]:
         ob2 = self.obs_agent_two()
         a2 = self.opponent.act(ob2)  # opponent acts as player two
         # your agent acts as player one: [fx, fy, torque, shoot]
@@ -59,7 +56,4 @@ class HockeyEnv_TrainedOpponent(HockeyEnv):
         return super().step(action2)
 
 
-register("HockeyEnv-TrainedOpponent",
-         entry_point='src.opponents.base:HockeyEnv_TrainedOpponent',
-         kwargs={'mode': 0}
-         )
+register("HockeyEnv-TrainedOpponent", entry_point="src.opponents.base:HockeyEnv_TrainedOpponent", kwargs={"mode": 0})
