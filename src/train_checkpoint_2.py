@@ -62,12 +62,11 @@ def main() -> None:
         agent=agent,
         config=config,
     )
-    
-    
+
     logging.info("Training completed. Start final excessive evaluation.")
-    
+
     logging.info(f"Amount of evaluation seeds {len(EVALUATION_SEEDS)}")
-    
+
     eval_main(prefix="test")
 
 
