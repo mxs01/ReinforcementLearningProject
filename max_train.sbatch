@@ -15,7 +15,7 @@
 #SBATCH --cpus-per-task=4
 # the job can use and see 4 CPUs (from max 24).
 
-#SBATCH --partition=day
+#SBATCH --partition=week
 # the slurm partition the job is queued to.
 
 #SBATCH --mem-per-cpu=3G
@@ -24,7 +24,7 @@
 #SBATCH --gres=gpu:1
 #the job can use and see 1 GPUs (4 GPUs are available in total on one node)
 
-#SBATCH --time=12:00:00
+#SBATCH --time=6-23:59:59
 # the maximum time the scripts needs to run
 # "minutes:seconds", "hours:minutes:seconds", "days-hours", "days-hours:minutes" and "days-hours:minutes:seconds"
 
@@ -58,7 +58,7 @@ fi
 
 
 singularity exec --nv --env-file .env rl_project.simg python3 src/train_checkpoint_2.py --no_display \
-                                                                            --timesteps 2000000 \
+                                                                            --timesteps 4000000 \
                                                                             --batch_size 256 \
                                                                             --policy_lr 0.003 \
                                                                             --critic_lr 0.003 \
