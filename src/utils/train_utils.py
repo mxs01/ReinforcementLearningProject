@@ -18,7 +18,6 @@ def train(
     state, _ = train_env.reset()
 
     rewards = [0.0]
-    losses = []
 
     for step in range(config.timesteps):
         action, _ = agent.select_action(state=state)
