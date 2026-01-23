@@ -43,12 +43,16 @@ def train(
 
         if step > config.warmup_steps and step % config.train_frequency == 0:
             # sample a batch from the replay buffer
-            batch = replay_buffer.sample_batch(batch_size=config.batch_size)
-            # train the policy network
-            loss = agent.training_step(batch=batch, step=step)
-
-            # add loss and reward to the current bucket
-            losses.append(loss)
+            if config.replay_buffer.buffer_name == "PRIORITIZED":
+                batch, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
+                # train the policy network
+                loss, td_errors = agent.training_step(batch=batch, step=step, weights=weights)
+                # update priorities
+                replay_buffer.update_priorities(idxs=idxs, td_errors=td_errors)
+            else:  # assuming STANDARD replay buffer as default
+                batch = replay_buffer.sample_batch(batch_size=config.batch_size)
+                # train the policy network
+                loss, _ = agent.training_step(batch=batch, step=step)
 
         if step % config.checkpoint_frequency == 0 and step > 0:
             agent.save_checkpoint(artifact_name=config.agent.agent_mode, step=step, seeds=TRAINING_SEEDS)
