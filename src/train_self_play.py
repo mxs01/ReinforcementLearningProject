@@ -15,7 +15,7 @@ from typing import Optional
 import numpy as np
 import torch
 
-from hockey.hockey_env import gym, HockeyEnv
+from hockey.hockey_env import gym, HockeyEnv, Mode, HockeyEnv_BasicOpponent
 from agents import AbstractAgent, init_agent
 from replay_buffer import init_replay_buffer
 from replay_buffer.base import AbstractReplayBuffer
@@ -179,7 +179,8 @@ def train_self_play(
             # Beobachtung aus Sicht des Gegners
             obs_opponent = env.obs_agent_two()
             with torch.no_grad():
-                opponent_action, _ = current_opponent.select_action(
+                # Opponent ist im eval mode, gibt nur action zurück
+                opponent_action = current_opponent.select_action(
                     state=obs_opponent)
         else:
             opponent_action = None  # Built-in opponent
@@ -286,15 +287,14 @@ def main() -> None:
     OPPONENT_POOL_SIZE = 20        # Max. Anzahl gespeicherter Gegner
     LATEST_OPPONENT_PROB = 0.5     # Wahrsch. den neuesten Gegner zu wählen
     OPPONENT_UPDATE_FREQ = 50000   # Alle N Steps neuen Gegner hinzufügen
-    SELF_PLAY_START = 100000       # Ab wann Self-Play beginnt
+    SELF_PLAY_START = 100000     # Ab wann Self-Play beginnt
 
     for key, value in vars(config).items():
         logging.info(f"{key:<15}: {value!s:>10}")
 
-    # Hockey Environment (ohne weak_opponent für Self-Play)
-    # Nutze BasicOpponent nur am Anfang
-    env = gym.make("Hockey-One-v0", disable_env_checker=True,
-                   weak_opponent=True)
+    # Hockey Environment direkt instanziieren (ohne Gymnasium-Wrapper)
+    # Nutze weak BasicOpponent am Anfang
+    env = HockeyEnv_BasicOpponent(mode=Mode.NORMAL, weak_opponent=True)
 
     state_shape = env.observation_space.shape
 
@@ -305,11 +305,14 @@ def main() -> None:
 
     logging.info(f"State: {state_shape} | Actions: {action_dim}")
 
+    # Separate eval environment für Checkpoints
+    eval_env = HockeyEnv_BasicOpponent(mode=Mode.NORMAL, weak_opponent=True)
+
     # Agent initialisieren
     agent = init_agent(
         agent_config=config.agent,
         train_env=env,
-        eval_env=None,
+        eval_env=eval_env,
         state_dim=state_shape,
         action_dim=(action_dim,),
     )

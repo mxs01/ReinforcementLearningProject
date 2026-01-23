@@ -64,8 +64,8 @@ singularity exec --nv --env-file .env \
                                 -B "$project_dir":/workspace \
                                 --pwd /workspace \
                                 rl_project.simg \
-                                python3 /workspace/src/train_checkpoint_2.py --no_display \
-                                    --timesteps 4000000 \
+                                python3 /workspace/src/train_self_play.py --no_display \
+                                    --timesteps 8000000 \
                                     --batch_size 256 \
                                     --policy_lr 0.003 \
                                     --critic_lr 0.003 \
@@ -75,8 +75,6 @@ singularity exec --nv --env-file .env \
                                     --update_frequency 300 \
                                     --action_repeats 2 \
                                     --agent_mode SAC \
-                                    --opponent_model_filename TD3.pth \
-                                    --apply_custom_opponent
 
 
 # singularity exec --nv --env-file .env rl_project.simg python3 src/train_checkpoint_2.py --no_display \

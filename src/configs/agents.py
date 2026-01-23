@@ -57,7 +57,7 @@ class SACAgentConfig(AgentCriticConfig):
     log_lower_bound: float = -20.0
     log_upper_bound: float = 2.0
     auto_alpha: bool = True
-    alpha_init: float = 0.2
+    alpha_init: float = 0.8
     alpha_lr: float = 3e-4
     target_entropy: Optional[float] = None
 
