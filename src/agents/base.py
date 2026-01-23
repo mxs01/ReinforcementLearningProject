@@ -197,7 +197,7 @@ class AbstractAgent(ABC):
             optimizers_state_dict={name: optim.state_dict() for name, optim in self.optimizers.items()},
         )
 
-    def training_step(self, batch: np.ndarray, step: int) -> float:
+    def training_step(self, batch: np.ndarray, step: int, weights: torch.Tensor = None) -> tuple[float, np.ndarray]:
         """Wrapper to ensure consistent W&B logging
 
         Args:
@@ -218,6 +218,9 @@ class AbstractAgent(ABC):
             logging.warning("Received empty batch for training.")
             return 0.0
 
+        if weights is not None:
+            weights = weights.to(self.device)
+
         states = batch[0]
         actions = batch[1]
         rewards = batch[2]
@@ -229,7 +232,7 @@ class AbstractAgent(ABC):
         next_states = torch.tensor(np.vstack(next_states), dtype=torch.float32, device=self.device)
         dones = torch.tensor(np.vstack(dones), dtype=torch.float32, device=self.device)
 
-        training_metrics = self._train(states=states, actions=actions, rewards=rewards, next_states=next_states, dones=dones)
+        training_metrics, td_errors = self._train(states=states, actions=actions, rewards=rewards, next_states=next_states, dones=dones, weights=weights)
 
         if "loss" not in training_metrics:
             raise KeyError("Training metrics must include 'loss' key for logging.")
@@ -242,7 +245,7 @@ class AbstractAgent(ABC):
             logging.info(f"{key:<20}: {value:>8.2f}")
 
         wandb.log(metrics, step=step)
-        return training_metrics["loss"]
+        return training_metrics["loss"], td_errors
 
     def load_checkpoint(self, checkpoint: Checkpoint) -> None:
         """Load model and optimizer states from a checkpoint.
