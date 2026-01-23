@@ -45,5 +45,8 @@ jobs:
       - name: Install project with dev dependencies
         run: pip install -e ".[actions]"
 
+      - name: Install cpu only torch
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+
       - name: Run tests
         run: pytest --maxfail=1 --disable-warnings -q
