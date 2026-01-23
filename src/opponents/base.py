@@ -36,7 +36,9 @@ class TrainedOpponent:
         # obs is from env.obs_agent_two(): shape (18,) if keep_mode
         x = torch.tensor(obs, dtype=torch.float32, device=self.device).unsqueeze(0)
         # expected shape (4,) with keep_mode
-        action = self.policy_network(x).cpu().numpy()[0]
+        out = self.policy_network(x)
+        tensor = out[0] if isinstance(out, tuple) else out  # robust for SAC and TD3 agent
+        action = tensor.cpu().numpy()[0]
         return np.clip(action, -1, 1)
 
 
