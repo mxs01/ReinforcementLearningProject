@@ -2,7 +2,7 @@
 @fileoverview: Module that contains all dataclass configurations for the agents.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 
@@ -12,10 +12,14 @@ class AgentConfig:
     Attributes:
             agent_mode (str): Mode of the agent (e.g., 'SAC', 'DQN', etc.)
             agent_filename (str): Name of the file for logging purposes.
+            train_from_checkpoint (bool): Whether to train from a checkpoint (optional, for training only).
+            load_model_path (Optional[str]): Path to the checkpoint to load (optional, for training only).
     """
 
     agent_mode: str
     agent_filename: str
+    train_from_checkpoint: bool = field(default=False, kw_only=True)
+    load_model_path: Optional[str] = field(default=None, kw_only=True)
 
 
 @dataclass
