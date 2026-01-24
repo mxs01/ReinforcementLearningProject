@@ -25,7 +25,8 @@ os.makedirs(OPPONENTS_MODEL_DIR, exist_ok=True)
 # offline: log to disk only
 # disabled: no logging
 # shared: for use in shared environments like Colab -> don't use this
-ENABLE_WANDB_LOGGING: Literal["online", "offline", "disabled", "shared"] = "online"
+ENABLE_WANDB_LOGGING: Literal["online",
+                              "offline", "disabled", "shared"] = "online"
 ARTIFACT_NAME = "agent"
 ################################ DON'T CHANGE THESE ######################################
 ENTITY_NAME = "reinforcement_learningws25"
@@ -65,23 +66,26 @@ SEEDS_DIR = Path(BASE_DIR) / "src/utils/seeds"
 SEEDS_DIR.mkdir(parents=True, exist_ok=True)
 
 
-TRAINING_SEEDS = [
-    1110998701,
-    1229511706,
-    3777166792,
-    1332450781,
-    3245496890,
-    3292008989,
-    3407903758,
-    3839932303,
-    831471439,
-    3252097056,
-    985427104,
-    4236340815,
-    681136291,
-    2792575997,
-    3185374687,
-]
+# TRAINING_SEEDS = [
+#     1110998701,
+#     1229511706,
+#     3777166792,
+#     1332450781,
+#     3245496890,
+#     3292008989,
+#     3407903758,
+#     3839932303,
+#     831471439,
+#     3252097056,
+#     985427104,
+#     4236340815,
+#     681136291,
+#     2792575997,
+#     3185374687,
+# ]
+
+TRAINING_SEEDS = np.loadtxt(
+    SEEDS_DIR / "evaluation_seeds_training.txt", dtype=np.uint32).astype(np.uint32).tolist()
 ##########################################################################################
 
 ################################ Evaluation Constants ######################################
@@ -187,9 +191,10 @@ TRAINING_SEEDS = [
 #     3855447891,
 #     3606838437,
 # ]
-EVALUATION_SEEDS = np.loadtxt(SEEDS_DIR / "evaluation_seeds.txt", dtype=np.uint32).astype(np.uint32).tolist()
+EVALUATION_SEEDS = np.loadtxt(
+    SEEDS_DIR / "evaluation_seeds.txt", dtype=np.uint32).astype(np.uint32).tolist()
 
 
 if __name__ == "__main__":
     print("Constants module executed directly.")
-    print(len(EVALUATION_SEEDS))
+    print(len(TRAINING_SEEDS))
