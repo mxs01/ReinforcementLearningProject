@@ -61,7 +61,7 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--warmup_steps", type=int, default=5000,
                           help="Number of warmup steps before training starts.")
 
-        self.add_argument("--timesteps", type=int, default=int(1e6),
+        self.add_argument("--timesteps", type=int, default=int(4e6),
                           help="Total number of training timesteps.")
 
         self.add_argument("--train_frequency", type=int,
@@ -70,7 +70,7 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--update_frequency", type=int, default=300,
                           help="Frequency of target network updates.")
 
-        self.add_argument("--checkpoint_frequency", type=int, default=500,
+        self.add_argument("--checkpoint_frequency", type=int, default=50000,
                           help="Frequency (in steps) to save model checkpoints.")
 
         self.add_argument("--action_repeats", type=int, default=2,
