@@ -64,7 +64,7 @@ singularity exec --nv --env-file .env \
                                 -B "$project_dir":/workspace \
                                 --pwd /workspace \
                                 rl_project.simg \
-                                python3 /workspace/src/train_checkpoint_2.py --no_display \
+                                python3 /workspace/src/train_checkpoint_3.py --no_display \
                                     --timesteps 4000000 \
                                     --batch_size 256 \
                                     --policy_lr 0.003 \
@@ -76,7 +76,10 @@ singularity exec --nv --env-file .env \
                                     --action_repeats 2 \
                                     --agent_mode SAC \
                                     --opponent_model_filename TD3.pth \
-                                    --apply_custom_opponent
+                                    --checkpoint_frequency 20000 \
+                                    --apply_custom_opponent\
+                                    --train_from_checkpoint\
+                                    --load_model_path /home/stud256/documents/ReinforcementLearningProject/src/opponents/models/SAC.pth
 
 
 # singularity exec --nv --env-file .env rl_project.simg python3 src/train_checkpoint_2.py --no_display \
