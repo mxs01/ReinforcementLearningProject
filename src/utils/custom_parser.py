@@ -86,6 +86,10 @@ class TrainingCLIParser(BaseCLIParser):
 
         self.add_argument("--train_from_checkpoint", action="store_true", default=False,
                           help="Flag to indicate whether to train from a checkpoint.")
+        
+        self.add_argument("--eval_frequency", type=int, default=5000,
+                          help="Frequency (in steps) to evaluate the agent during training.")
+        
         # replay buffer arguments
         self.add_argument(
             "--replay_buffer",
@@ -131,6 +135,7 @@ class TrainingCLIParser(BaseCLIParser):
                 tau=args.pop("tau"),
                 train_from_checkpoint=args.pop("train_from_checkpoint"),
                 load_model_path=args.pop("load_model_path"),
+                eval_frequency=args.pop("eval_frequency"),
             )
         elif agent_mode == "TD3":
             agent_config = TD3AgentConfig(
@@ -140,6 +145,7 @@ class TrainingCLIParser(BaseCLIParser):
                 critic_lr=args.pop("critic_lr"),
                 gamma=args.pop("gamma"),
                 tau=args.pop("tau"),
+                eval_frequency=args.pop("eval_frequency"),
             )
         else:
             agent_config = AgentConfig(agent_mode=args.pop(

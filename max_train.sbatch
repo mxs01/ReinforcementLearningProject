@@ -73,6 +73,7 @@ singularity exec --nv --env-file .env \
                                     --gamma 0.97 \
                                     --warmup_steps 10000 \
                                     --update_frequency 300 \
+                                    --eval_frequency 5000 \
                                     --action_repeats 2 \
                                     --agent_mode SAC \
                                     --opponent_model_filename TD3.pth \

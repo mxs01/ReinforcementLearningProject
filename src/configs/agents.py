@@ -20,6 +20,7 @@ class AgentConfig:
     agent_filename: str
     train_from_checkpoint: bool = field(default=False, kw_only=True)
     load_model_path: Optional[str] = field(default=None, kw_only=True)
+    eval_frequency: int = field(default=1000, kw_only=True)
 
 
 @dataclass
