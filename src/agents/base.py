@@ -169,7 +169,14 @@ class AbstractAgent(ABC):
                     name=artifact_name,
                     type="model",
                     description="Trained RL Agent Model",
-                    metadata={"step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
+                    metadata={
+                        "step": int(step),
+                        "val_reward": float(avg_eval_reward),
+                        "win_ratio": float(avg_eval_win_ratio),
+                        "run_name": wandb.run.name,
+                        "run_id": wandb.run.id,
+                        "is_best_model": bool(is_best_model),
+                    },
                 )
 
                 checkpoint_artifact.add_file(out_file, name=model_name)

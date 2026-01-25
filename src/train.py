@@ -65,6 +65,7 @@ def train(
             
             if step % config.agent.eval_frequency == 0 and step > 0:
                  agent.eval(step=step, seeds=TRAINING_SEEDS)
+                 
                  agent._set_model_to_train()
                  
 

@@ -60,17 +60,43 @@ project_dir="$HOME/documents/ReinforcementLearningProject"
 
 cd "$project_dir"
 
+# Configuration
+RUN_PATH="reinforcement_learningws25/HockeyRLAgent/d7got6uo"
+TAG="v34148" 
+AGENT_FILENAME="SAC_selfplay"
+APPLY_CUSTOM_OPPONENT=false  # In Bash, this is just a string "true"
+OPPONENT_FILE_NAME="SAC.pth"
 
-singularity exec --nv --env-file .env \
-                                -B "$project_dir":/workspace \
-                                --pwd /workspace \
-                                rl_project.simg \
-                                python3 /workspace/src/eval_checkpoint_2.py --no_display \
-                                   --run_path reinforcement_learningws25/HockeyRLAgent/d7got6uo \
-								   --tag v34148 \
-								   --agent_filename SAC_selfplay \
-								   --no_display \
-								   --opponent_model_filename SAC.pth \
-								   --apply_custom_opponent 
+echo "RUN PATH: $RUN_PATH"
+echo "TAG: $TAG"
+echo "AGENT FILENAME: $AGENT_FILENAME"
 
-echo DONE!
+
+# Correct Bash If-Statement
+if [ "$APPLY_CUSTOM_OPPONENT" = true ]; then
+    echo "Running with custom opponent: $OPPONENT_FILE_NAME"
+    singularity exec --nv --env-file .env \
+        -B "$project_dir":/workspace \
+        --pwd /workspace \
+        rl_project.simg \
+        python3 /workspace/src/eval_checkpoint_2.py \
+            --run_path "$RUN_PATH" \
+            --tag "$TAG" \
+            --agent_filename "$AGENT_FILENAME" \
+            --no_display \
+            --opponent_model_filename "$OPPONENT_FILE_NAME" \
+            --apply_custom_opponent 
+else
+    echo "Running without custom opponent"
+    singularity exec --nv --env-file .env \
+        -B "$project_dir":/workspace \
+        --pwd /workspace \
+        rl_project.simg \
+        python3 /workspace/src/eval_checkpoint_2.py \
+            --run_path "$RUN_PATH" \
+            --tag "$TAG" \
+            --agent_filename "$AGENT_FILENAME" \
+            --no_display
+fi
+
+echo "DONE!"

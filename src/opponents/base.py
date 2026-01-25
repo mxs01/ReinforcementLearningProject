@@ -36,7 +36,12 @@ class TrainedOpponent:
         # obs is from env.obs_agent_two(): shape (18,) if keep_mode
         x = torch.tensor(obs, dtype=torch.float32, device=self.device).unsqueeze(0)
         # expected shape (4,) with keep_mode
-        action = self.policy_network(x).cpu().numpy()[0]
+        # policy_network returns (mu, log_std) tuple for SAC; use mu as deterministic action
+        output = self.policy_network(x)
+        if isinstance(output, tuple):
+            action = output[0].cpu().numpy()[0]  # mu is the first element
+        else:
+            action = output.cpu().numpy()[0]
         return np.clip(action, -1, 1)
 
 
