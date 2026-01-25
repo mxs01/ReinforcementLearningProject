@@ -56,45 +56,48 @@ if [ -z "${WANDB_API_KEY:-}" ]; then
     exit 1
 fi
 
-project_dir="/mnt/beegfs/home/stud256/documents/ReinforcementLearningProject"
+project_dir="$HOME/documents/ReinforcementLearningProject"
 
 cd "$project_dir"
+
+# singularity exec --nv --env-file .env \
+#                                 -B "$project_dir":/workspace \
+#                                 --pwd /workspace \
+#                                 rl_project.simg \
+#                                 python3 /workspace/src/train_checkpoint_3.py --no_display \
+#                                     --timesteps 4000000 \
+#                                     --batch_size 256 \
+#                                     --policy_lr 0.003 \
+#                                     --critic_lr 0.003 \
+#                                     --tau 0.005 \
+#                                     --gamma 0.97 \
+#                                     --warmup_steps 10000 \
+#                                     --update_frequency 300 \
+#                                     --eval_frequency 5000 \
+#                                     --action_repeats 2 \
+#                                     --agent_mode SAC \
+#                                     --opponent_model_filename SAC.pth \
+#                                     --checkpoint_frequency 50000 \
+#                                     --apply_custom_opponent\
+#                                     --train_from_checkpoint\
+#                                     --load_model_path src/opponents/models/SAC.pth
+
 
 singularity exec --nv --env-file .env \
                                 -B "$project_dir":/workspace \
                                 --pwd /workspace \
                                 rl_project.simg \
-                                python3 /workspace/src/train_checkpoint_3.py --no_display \
-                                    --timesteps 4000000 \
+                                python3 /workspace/src/train_self_play.py --no_display \
+                                    --timesteps 8000000 \
                                     --batch_size 256 \
-                                    --policy_lr 0.003 \
-                                    --critic_lr 0.003 \
-                                    --tau 0.005 \
+                                    --policy_lr 0.0003 \
+                                    --critic_lr 0.0003 \
+                                    --tau 0.001 \
                                     --gamma 0.97 \
-                                    --warmup_steps 10000 \
+                                    --warmup_steps 25000 \
                                     --update_frequency 300 \
                                     --eval_frequency 5000 \
                                     --action_repeats 2 \
-                                    --agent_mode SAC \
-                                    --opponent_model_filename TD3.pth \
-                                    --checkpoint_frequency 20000 \
-                                    --apply_custom_opponent\
-                                    --train_from_checkpoint\
-                                    --load_model_path /home/stud256/documents/ReinforcementLearningProject/src/opponents/models/SAC.pth
-
-
-# singularity exec --nv --env-file .env rl_project.simg python3 src/train_checkpoint_2.py --no_display \
-#                                                                             --timesteps 4000000 \
-#                                                                             --batch_size 256 \
-#                                                                             --policy_lr 0.003 \
-#                                                                             --critic_lr 0.003 \
-#                                                                             --tau 0.005 \
-#                                                                             --gamma 0.97 \
-#                                                                             --warmup_steps 10000 \
-#                                                                             --update_frequency 300 \
-#                                                                             --action_repeats 2 \
-#                                                                             --agent_mode SAC \
-#                                                                             --opponent_model_filename TD3.pth \
-#                                                                             --apply_custom_opponent
+                                    --agent_mode SAC
 
 echo DONE!

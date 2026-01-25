@@ -229,4 +229,5 @@ container/*
 
 
 tcml_runs/
+tcml_evals/
 *.out
