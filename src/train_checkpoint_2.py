@@ -24,6 +24,11 @@ def main() -> None:
     setup_logger(config.log_level, config.file_logging)
     # store CLI config as run config without creating a metric
     wandb.config.update(vars(config))
+    
+    wandb.define_metric("train/reward", summary="max")
+    wandb.define_metric("eval/mean_reward", summary="max")
+    wandb.define_metric("eval/win_rate", summary="max")
+    wandb.define_metric("train/loss", summary="min")
 
     for key, value in vars(config).items():
         logging.info(f"{key:<15}: {value!s:>10}")

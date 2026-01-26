@@ -15,13 +15,20 @@ import wandb
 from typing import Literal
 from agents import AbstractAgent
 from typing import Optional
+import sys
 
 
 def main(prefix: Literal["eval", "test"] = "eval", agent: Optional[AbstractAgent] = None) -> None:
     """Main logic for the model evaluation"""
+    
+    run_path_provided = "--run_path" in sys.argv
+    
+    if agent is None and not run_path_provided:
+        raise ValueError("You must provide an agent or a run path.")
+    
     config = EvalCLIParser().parse_to_dataclass()
     setup_logger(config.log_level, config.file_logging)
-
+    
     eval_env = load_opponent_model(model_filename=config.opponent_model_filename, apply_custom_opponent=config.apply_custom_opponent)
 
     if agent is None:
@@ -31,7 +38,7 @@ def main(prefix: Literal["eval", "test"] = "eval", agent: Optional[AbstractAgent
             run_path=config.run_path,
             tag=config.tag,
         )
-        checkpoint_dict = torch.load(os.path.join(artifact_dir, f"{config.agent_filename}.pth"), weights_only=False)
+        checkpoint_dict = torch.load(os.path.join(artifact_dir, f"{config.agent_filename}.pth"), weights_only=False, map_location=torch.device('cpu')) # map location for evaluation on cpu
 
         # TODO: Tidy this hacky part up
         # remove step from checkpoint dict to avoid conflicts

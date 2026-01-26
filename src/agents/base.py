@@ -159,6 +159,8 @@ class AbstractAgent(ABC):
             logging.info(f"Saving checkpoint at step {step}...")
             with tempfile.TemporaryDirectory() as tmpdir:
                 model_name = f"{artifact_name}.pth"
+                unique_artifact_name = f"{artifact_name}-{wandb.run.id}.pth"
+
                 out_file = os.path.join(tmpdir, model_name)
 
                 checkpoint = {"step": step, **asdict(self._get_checkpoint_data())}
@@ -166,7 +168,7 @@ class AbstractAgent(ABC):
                 torch.save(checkpoint, out_file)
 
                 checkpoint_artifact = wandb.Artifact(
-                    name=artifact_name,
+                    name=unique_artifact_name,
                     type="model",
                     description="Trained RL Agent Model",
                     metadata={"step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
@@ -285,6 +287,9 @@ class AbstractAgent(ABC):
                 state, _ = self._eval_env.reset(seed=seed)
 
                 while True:
+                    # rendering
+                    self._eval_env.render()
+                    
                     action = self.select_action(state)
                     # swapped the actions here for right player
                     next_state, reward, terminated, truncated, info = self._eval_env.step(action)
