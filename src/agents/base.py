@@ -289,7 +289,7 @@ class AbstractAgent(ABC):
                 while True:
                     # rendering
                     self._eval_env.render()
-                    
+
                     action = self.select_action(state)
                     # swapped the actions here for right player
                     next_state, reward, terminated, truncated, info = self._eval_env.step(action)
