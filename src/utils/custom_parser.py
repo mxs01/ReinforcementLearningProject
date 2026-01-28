@@ -7,7 +7,7 @@ from argparse import ArgumentParser, Namespace
 import logging
 from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS, OPPONENTS_MODEL_DIR
 from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig
-from utils.constants import DOWNLOADED_MODELS_DIR
+from utils.constants import COMPETITION_DIR
 
 
 class BaseCLIParser(ArgumentParser, ABC):
@@ -86,10 +86,10 @@ class TrainingCLIParser(BaseCLIParser):
 
         self.add_argument("--train_from_checkpoint", action="store_true", default=False,
                           help="Flag to indicate whether to train from a checkpoint.")
-        
+
         self.add_argument("--eval_frequency", type=int, default=5000,
                           help="Frequency (in steps) to evaluate the agent during training.")
-        
+
         # replay buffer arguments
         self.add_argument(
             "--replay_buffer",
@@ -180,7 +180,7 @@ class EvalCLIParser(BaseCLIParser):
 class CompetitionCLIParser(ArgumentParser):
     def __init__(self):
         super().__init__(description="Argument Parser for the competition script.")
-        self.add_argument("--path_downloaded_models_dir", type=str, default=DOWNLOADED_MODELS_DIR,
+        self.add_argument("--path_downloaded_models_dir", type=str, default=COMPETITION_DIR,
                           help="Path to the directory containing downloaded models.")
         self.add_argument("--model_filename", type=str, default="TD3",
                           help="Model file name to use for the competition.")
