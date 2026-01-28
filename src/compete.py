@@ -11,8 +11,10 @@ from comprl.client import launch_client
 from agents import init_agent
 from configs import Checkpoint
 from utils.custom_parser import CompetitionCLIParser
+from dotenv import load_dotenv
 
 
+load_dotenv()
 class CompetitionAgentWrapper(Agent):
     def __init__(self, path_downloaded_models_dir: str, model_filename: str):
         super().__init__()

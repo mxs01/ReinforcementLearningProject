@@ -61,10 +61,10 @@ project_dir="$HOME/documents/ReinforcementLearningProject"
 cd "$project_dir"
 
 # Configuration
-RUN_PATH="reinforcement_learningws25/HockeyRLAgent/d7got6uo"
-TAG="v34148" 
+RUN_PATH="reinforcement_learningws25/HockeyRLAgent/ytbbar2z"
+TAG="v64979" 
 AGENT_FILENAME="SAC_selfplay"
-APPLY_CUSTOM_OPPONENT=false  # In Bash, this is just a string "true"
+APPLY_CUSTOM_OPPONENT=true  # In Bash, this is just a string "true"
 OPPONENT_FILE_NAME="SAC.pth"
 
 echo "RUN PATH: $RUN_PATH"
