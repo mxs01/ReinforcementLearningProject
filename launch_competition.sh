@@ -1,33 +1,81 @@
 #!/bin/bash
+# ==============================================================================
+# COMPETITION AUTOSTART WATCHDOG
+# ==============================================================================
 
-set -euo pipefail
+# --- Configuration ---
+THRESHOLD_TIME_WINDOW=600  
+THRESHOLD=10               
+MODEL_FILENAME="SAC_selfplay"
+MODEL_DIR="./competition"
+LOG_FILE="logs/competition_agent.log"
 
-echo "Launch Agent on competition server"
 
-if [ ! -f .env ]; then
-    echo "Error: .env file not found" >&2
+mkdir -p "logs/competition"
+
+# --- Create Log File if it doesn't exist ---
+if [ ! -f "${LOG_FILE}" ]; then
+    echo "Creating log file: ${LOG_FILE}"
+    touch "${LOG_FILE}"
+fi
+
+# --- 1. Load Environment Variables ---
+if [ -f .env ]; then
+    echo "[$(date +'%T')] Loading .env configuration..."
+    set -a
+    source .env
+    set +a
+else
+    echo "Error: .env file not found."
     exit 1
 fi
 
-source .env
-
-MODEL_FILENAME="SAC_selfplay"
-
-echo "Using model filename: $MODEL_FILENAME"
-
-if [ -z "$COMPRL_SERVER_URL" ] || [ -z "$COMPRL_SERVER_PORT" ] || [ -z "$COMPRL_ACCESS_TOKEN" ]; then
-	echo "Error: One or more required environment variables are not set."
-	echo "Please ensure COMPRL_SERVER_URL, COMPRL_SERVER_PORT, and COMPRL_ACCESS_TOKEN are defined in the .env file."
-	exit 1
+# --- 2. Validation (Matching your .env: COMPRL_ACCESS_TOKEN) ---
+if [ -z "${COMPRL_SERVER_URL:-}" ] || [ -z "${COMPRL_SERVER_PORT:-}" ] || [ -z "${COMPRL_ACCESS_TOKEN:-}" ]; then
+    echo "Error: Required vars missing in .env."
+    echo "Check COMPRL_SERVER_URL, COMPRL_SERVER_PORT, and COMPRL_ACCESS_TOKEN."
+    exit 1
 fi
 
+termination_times=()
 
-singularity exec --nv rl_project.simg python3 src/compete.py 
-					--server_url $COMPRL_SERVER_URL \
-					--server_port $COMPRL_SERVER_PORT \
-					--access_token $COMPRL_ACCESS_TOKEN \
-					--args \
-					--model_filename "$MODEL_FILENAME"
+echo "Watchdog active. Logging to $LOG_FILE"
+echo "Starting model: $MODEL_FILENAME"
 
+while true; do
+    echo "#################################################"
+    echo "#           Launching Agent Process             #"
+    echo "#################################################"
+    echo "Timestamp: $(date)" | tee -a "$LOG_FILE"
 
-echo "Agent competition script stopped...."
+    # --- 3. Direct Python Execution ---
+    # We pass the TOKEN specifically to the --token flag for launch_client
+    python3 src/compete.py \
+        --server-url "$COMPRL_SERVER_URL" \
+        --server-port "$COMPRL_SERVER_PORT" \
+        --token "$COMPRL_ACCESS_TOKEN" \
+        --args \
+        --path_downloaded_models_dir "$MODEL_DIR" \
+        --model_filename "$MODEL_FILENAME" 2>&1 | tee -a "$LOG_FILE"
+
+    # --- 4. Crash Handling ---
+    current_time=$(date +%s)
+    termination_times+=("$current_time")
+
+    # Filter out old timestamps
+    new_times=()
+    for t in "${termination_times[@]}"; do
+        if (( current_time - t <= THRESHOLD_TIME_WINDOW )); then
+            new_times+=("$t")
+        fi
+    done
+    termination_times=("${new_times[@]}")
+
+    if (( ${#termination_times[@]} > THRESHOLD )); then
+        echo -e "\nCRITICAL: Too many crashes (${#termination_times[@]}) in 10 minutes." | tee -a "$LOG_FILE"
+        exit 1
+    fi
+
+    echo -e "\n[$(date +'%T')] Disconnected. Restarting in 20s..." | tee -a "$LOG_FILE"
+    sleep 20
+done
