@@ -122,14 +122,18 @@ class EvalCLIParser(BaseCLIParser):
     def __init__(self):
         super().__init__(description="Argument Parser for the evaluation script.")
         # Add evaluation specific arguments here
-        self.add_argument("--run_path", type=str, default="53h32nuu", required=True, help="Run path (copied from W&B) to load the trained agent.")
+        self.add_argument("--run_path", type=str, default="53h32nuu", required=False, help="Run path (copied from W&B) to load the trained agent.")
 
         self.add_argument("--download_dir", type=str, default="./downloaded_models", help="Directory to download the model artifacts.")
 
         self.add_argument("--tag", type=str, default="best", help="Tag of the artifact to download.")
 
     def parse_to_dataclass(self) -> EvalConfig:
-        args = vars(self.parse_args())
+        known_args, unknown_args = self.parse_known_args()
+
+        if unknown_args:
+            logging.warning(f"Unknown arguments are ignored in the eval parser: {unknown_args}")
+        args = vars(known_args)
         return EvalConfig(**args)
 
 

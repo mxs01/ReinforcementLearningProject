@@ -187,7 +187,7 @@ TRAINING_SEEDS = [
 #     3855447891,
 #     3606838437,
 # ]
-EVALUATION_SEEDS = np.loadtxt(SEEDS_DIR / "evaluation_seeds.txt", dtype=np.uint32).astype(np.uint32).tolist()
+EVALUATION_SEEDS = np.loadtxt(SEEDS_DIR / "small_evaluation_seeds.txt", dtype=np.uint32).astype(np.uint32).tolist()
 
 
 if __name__ == "__main__":
