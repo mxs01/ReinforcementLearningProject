@@ -45,18 +45,19 @@ singularity exec --nv --env-file .env \
         --wandb_name_prefix "PPO_PhaseA_Weak" \
         --timesteps 2000000 \
         --action_repeats 1 \
-        --policy_lr 0.0003 \
+        --policy_lr 0.0002 \
         --gamma 0.99 \
         --gae_lambda 0.95 \
         --rollout_len 2048 \
-        --ppo_epochs 10 \
+        --ppo_epochs 5 \
         --minibatch_size 128 \
         --clip_eps 0.2 \
-        --ent_coef 0.01 \
+        --ent_coef 0.005 \
         --vf_coef 0.5 \
         --max_grad_norm 0.5 \
         --target_kl 0.02 \
         --checkpoint_frequency 50000 \
+        --eval_episodes 50 \
         --log_level INFO
 
 echo DONE!

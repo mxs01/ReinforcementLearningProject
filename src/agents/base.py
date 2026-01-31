@@ -261,83 +261,102 @@ class AbstractAgent(ABC):
             else:
                 logging.warning(f"Optimizer '{name}' not found in the current agent. Skipping loading its state.")
 
-    def eval(self, step: int, seeds: list[int], prefix: Literal["eval", "test"] = "eval") -> tuple[float, float]:
+    
+    def eval(self, step: int, seeds: list[int], prefix: Literal["eval", "test"] = "eval", n_episodes: Optional[int] = None, log_every: int = 0) -> tuple[float, float]:
         """Evaluate the model for step k.
 
         Args:
-            step (int): current step in training loop
-            seeds (list[int]): list of seeds for evaluation episodes
+            step: current step in training loop
+            seeds: list of seeds for evaluation episodes
+            prefix: wandb prefix ("eval" or "test")
+            n_episodes: if set, number of evaluation episodes to run (total)
+            log_every: if > 0, log per-episode line every log_every episodes; if 0, no per-episode logging
 
         Returns:
-            tuple[float, float]: avg reward, win_ratio
+            (avg_reward, win_ratio)
         """
-        # check if the network is setup properly
         self._sanity_check_networks()
+        
+        if seeds is None or len(seeds) == 0:
+            raise ValueError("eval(): seeds must be a non-empty list")
 
-        episode_rewards = []
-        episode_wins = []
+        if n_episodes is None:
+            n_episodes = len(seeds)
+        else:
+            n_episodes = int(n_episodes)
+            if n_episodes <= 0:
+                raise ValueError("eval(): n_episodes must be > 0")
+
+        episode_rewards: list[float] = []
+        episode_wins: list[int] = []
 
         self._set_model_to_eval()
 
-        with torch.no_grad():
-            for episode, seed in enumerate(seeds):
-                total_episode_reward = 0.0
-                state, _ = self._eval_env.reset(seed=seed)
+        try:
+            with torch.no_grad():
+                for episode in range(n_episodes):
+                    seed = int(seeds[episode % len(seeds)])
+                    total_episode_reward = 0.0
+                    state, _ = self._eval_env.reset(seed=seed)
 
-                while True:
-                    action = self.select_action(state)
-                    # swapped the actions here for right player
-                    next_state, reward, terminated, truncated, info = self._eval_env.step(action)
+                    while True:
+                        action = self.select_action(state)  # deterministic because eval mode
+                        next_state, reward, terminated, truncated, info = self._eval_env.step(action)
 
-                    done = terminated or truncated
+                        done = terminated or truncated
+                        state = next_state
+                        total_episode_reward += float(reward)
 
-                    state = next_state
+                        if done:
+                            winner = int(info.get("winner", -1))
+                            episode_rewards.append(total_episode_reward)
+                            episode_wins.append(winner)
+                            break
 
-                    # add the reward to the current episode reward
-                    total_episode_reward += reward
-                    if done:
-                        # check for win
-                        # Winner logic
-                        # -1 = loss, 0 = draw, 1 = win
-                        winner = info.get("winner", -1)
+                    if log_every and ((episode + 1) % int(log_every) == 0):
+                        logging.info(
+                            f"Evaluation Episode {episode + 1:>3}/{n_episodes:>3}: "
+                            f"Started: {getattr(self._eval_env.unwrapped, 'one_starts', 'n/a'):>5} | "
+                            f"Wins: {episode_wins.count(1):>4}/{len(episode_wins):>4} | "
+                            f"Draws: {episode_wins.count(0):>4}/{len(episode_wins):>4} | "
+                            f"Losses: {episode_wins.count(-1):>4}/{len(episode_wins):>4} | "
+                            f"Reward: {total_episode_reward:>8.2f}"
+                        )
 
-                        episode_rewards.append(total_episode_reward)
-                        episode_wins.append(winner)
-                        break
+            episode_rewards_np = np.array(episode_rewards, np.float32)
+            episode_wins_np = np.array(episode_wins, np.int8)
 
-                logging.info(
-                    f"Evaluation Episode {episode + 1:>3}: Started: {getattr(self._eval_env.unwrapped, 'one_starts', 'n/a'):>5} | Wins: {episode_wins.count(1):>4}/{len(episode_wins):>4} | Draws: {episode_wins.count(0):>4}/{len(episode_wins):>4} | Losses: {episode_wins.count(-1):>4}/{len(episode_wins):>4} | Reward: {total_episode_reward:>8.2f}"
-                )
-        episode_rewards = np.array(episode_rewards, np.float32)
-        episode_wins = np.array(episode_wins, np.int8)
+            avg_reward = float(np.mean(episode_rewards_np))
+            median_reward = float(np.median(episode_rewards_np))
+            win_ratio = float(np.sum(episode_wins_np == 1) / len(episode_wins_np))
+            losses_ratio = float(np.sum(episode_wins_np == -1) / len(episode_wins_np))
+            draw_ratio = float(np.sum(episode_wins_np == 0) / len(episode_wins_np))
 
-        avg_reward = np.mean(episode_rewards)
-        median_reward = np.median(episode_rewards)
-        win_ratio = np.sum(episode_wins == 1.0) / len(episode_wins)
-        losses_ratio = np.sum(episode_wins == -1.0) / len(episode_wins)
-        draw_ratio = np.sum(episode_wins == 0.0) / len(episode_wins)
+            wandb.log(
+                {
+                    f"{prefix}/reward": wandb.Histogram(episode_rewards_np),
+                    f"{prefix}/avg_reward": avg_reward,
+                    f"{prefix}/median_reward": median_reward,
+                    f"{prefix}/win_ratio": win_ratio,
+                    f"{prefix}/draw_ratio": draw_ratio,
+                    f"{prefix}/losses_ratio": losses_ratio,
+                    f"{prefix}/n_episodes": int(n_episodes),
+                },
+                step=step,
+            )
 
-        wandb.log(
-            {
-                f"{prefix}/reward": wandb.Histogram(episode_rewards),
-                f"{prefix}/avg_reward": avg_reward,
-                f"{prefix}/median_reward": median_reward,
-                f"{prefix}/win_ratio": win_ratio,
-                f"{prefix}/draw_ratio": draw_ratio,
-                f"{prefix}/losses_ratio": losses_ratio,
-            },
-            step=step,
-        )
+            logging.info("########################################################################")
+            logging.info(f"Performance over Evaluation Episodes (n={n_episodes}):")
+            logging.info(f"{'Average Reward':<20}: {avg_reward:>8.2f}")
+            logging.info(f"{'Median Reward':<20}: {median_reward:>8.2f}")
+            logging.info(f"{'Win Ratio':<20}: {win_ratio:>8.2f}")
+            logging.info(f"{'Draw Ratio':<20}: {draw_ratio:>8.2f}")
+            logging.info(f"{'Losses Ratio':<20}: {losses_ratio:>8.2f}")
 
-        logging.info("########################################################################")
-        logging.info("Performance over Evaluation Episodes:")
-        logging.info(f"{'Average Reward':<20}: {avg_reward:>8.2f}")
-        logging.info(f"{'Median Reward':<20}: {median_reward:>8.2f}")
-        logging.info(f"{'Win Ratio':<20}: {win_ratio:>8.2f}")
-        logging.info(f"{'Draw Ratio':<20}: {draw_ratio:>8.2f}")
-        logging.info(f"{'Losses Ratio':<20}: {losses_ratio:>8.2f}")
+            return avg_reward, win_ratio
 
-        return avg_reward, win_ratio
+        finally:
+            self._set_model_to_train()
 
     @abstractmethod
     def select_action(self, state: np.ndarray) -> np.ndarray:

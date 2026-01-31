@@ -50,7 +50,7 @@ def _logprob_consistency_check(agent, rollout_buffer, step: int, n: int = 256) -
         max_abs = (lp_new - lp_old).abs().max().item()
 
     wandb.log({"sanity/logp_absdiff_mean": diff, "sanity/logp_absdiff_max": max_abs}, step=step)
-    logging.info(f"[SANITY] logp consistency: mean_abs_diff={diff:.6e} max_abs_diff={max_abs:.6e}")
+    # logging.info(f"[SANITY] logp consistency: mean_abs_diff={diff:.6e} max_abs_diff={max_abs:.6e}")
 
 
 def set_seed(seed: int) -> None:
@@ -185,7 +185,7 @@ def train_ppo_hockey_phase_a(
                     },
                     step=step,
                 )
-                logging.info(f"[SANITY] buffer summary: {summ}")
+                # logging.info(f"[SANITY] buffer summary: {summ}")
 
             # --- logprob consistency (should be ~0 BEFORE updating) ---
             _logprob_consistency_check(agent, rollout_buffer, step=step, n=256)
@@ -209,9 +209,14 @@ def train_ppo_hockey_phase_a(
 
             rollout_buffer.reset()
 
-        # ✅ CHECKPOINTING MUST BE INSIDE THE LOOP
+        # CHECKPOINTING MUST BE INSIDE THE LOOP
         if step > 0 and (step % config.checkpoint_frequency == 0):
-            avg_eval_reward, avg_eval_win_ratio = agent.eval(step=step, seeds=EVALUATION_SEEDS)
+            avg_eval_reward, avg_eval_win_ratio = agent.eval(
+                step=step,
+                seeds=EVALUATION_SEEDS,
+                n_episodes=int(config.eval_episodes),
+                log_every=0,
+            )
 
             artifact_name = f"PPO_PhaseA_Weak_seed{config.seed}"
 

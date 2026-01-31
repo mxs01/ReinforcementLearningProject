@@ -52,6 +52,7 @@ class TrainingConfig(BaseConfig):
     checkpoint_frequency: int
     action_repeats: int
     seed: int = 0
+    eval_episodes: int = 20
     rollout_buffer: RolloutBufferConfig | None = None
     wandb_group: Optional[str] = None
     wandb_name_prefix: Optional[str] = None

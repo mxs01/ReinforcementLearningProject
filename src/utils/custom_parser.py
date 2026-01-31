@@ -59,6 +59,8 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--checkpoint_frequency", type=int, default=500, help="Frequency (in steps) to save model checkpoints.")
         self.add_argument("--action_repeats", type=int, default=2, help="Number of times to repeat each action in the environment.")
 
+        self.add_argument("--eval_episodes", type=int, default=20, help="Number of evaluation episodes per evaluation call (e.g., at checkpointing).")
+
         self.add_argument("--seed", type=int, default=0, help="Random seed for reproducible training.")
         self.add_argument("--wandb_group", type=str, default=None, help="W&B group name (e.g., PPO_PhaseA_Weak).")
         self.add_argument("--wandb_name_prefix", type=str, default=None, help="Prefix for W&B run name.")

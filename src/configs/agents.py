@@ -107,7 +107,7 @@ class PPOAgentConfig(AgentConfig):
     max_grad_norm: float = 0.5
 
     log_lower_bound: float = -5.0
-    log_upper_bound: float = 2.0
+    log_upper_bound: float = 0.5
     epsilon: float = 1e-6
 
     use_tanh_squash: bool = True
