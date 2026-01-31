@@ -1,0 +1,184 @@
+"""
+	@fileoverview: This module defines the Payoff matrix for the different strategies in a league setting.
+	@module: league.payoff_matrix
+	@description: This module contains the payoff matrix which contains detailed win ratios of the opponents in the opponent pool with the main agent. This is necessary because air hockey is an intransitive game. 
+				  Intransitive:= A wins against B, B wins against C, but C wins against A.
+"""
+
+from typing import Literal, final
+import numpy as np
+import random
+
+
+class PayOffMatrix:
+    def __init__(self, opponent_pool_size: int, pfsp_weighting_in_pct: float = 0.8,  weak_opp_weighting_in_pct: float = 0.2) -> None:
+        self.opponent_pool_size = opponent_pool_size
+
+        assert pfsp_weighting_in_pct + \
+            weak_opp_weighting_in_pct == 1.0, "The sum of all weighting percentages must be 1.0"
+        self.main_agent_idx = 0
+
+        self.pfsp_weighting_in_pct = pfsp_weighting_in_pct
+        self.weak_opp_weighting_in_pct = weak_opp_weighting_in_pct
+
+        self.agent_id_to_matrix_idx = {}
+        self.matrix_idx_to_agent_id = {}
+
+        # opponent pool size + 1 to account for the main policy
+        self.counts = np.zeros(
+            (opponent_pool_size+1, opponent_pool_size+1, 3), dtype=int)
+
+        # list of free slots in the payoff matrix
+        self.free_slots = list(range(opponent_pool_size))
+
+    @final
+    def _clear_matrix_entries_for_agent(self, matrix_idx: int) -> None:
+        self.counts[matrix_idx, :, :] = 0
+        self.counts[:, matrix_idx, :] = 0
+
+    @final
+    def assign_agent_id(self, agent_id: int) -> int:
+        """Assigns an agent id to a matrix index.
+
+        Args:
+            agent_id (int): The agent id to assign.
+
+        Returns:
+            int: The matrix index assigned to the agent id.
+        """
+        if not self.free_slots:
+            raise ValueError("No free slots available in the payoff matrix.")
+
+        matrix_idx = self.free_slots.pop(0)
+        self.agent_id_to_matrix_idx[agent_id] = matrix_idx
+        self.matrix_idx_to_agent_id[matrix_idx] = agent_id
+
+        self._clear_matrix_entries_for_agent(matrix_idx)
+
+        return matrix_idx
+
+    @final
+    def _reset_matrix(self) -> None:
+        self.counts = np.zeros(
+            (self.opponent_pool_size, self.opponent_pool_size, 3), dtype=int)
+
+    @final
+    def _remove_pruned_agent(self, pruned_agent_id: int) -> None:
+
+        matrix_idx = self.agent_id_to_matrix_idx[pruned_agent_id]
+
+        # remove the mappings
+        del self.agent_id_to_matrix_idx[pruned_agent_id]
+        del self.matrix_idx_to_agent_id[matrix_idx]
+
+        # add the new free slot to the list
+        self.free_slots.append(matrix_idx)
+
+    def update_payoff(self, opponent_id: int, result: Literal[1, 0, -1]) -> None:
+        """update the payoff matrix after a finished game.
+
+        Args:
+            main_policy (int): Index of the main policy
+            opponent_id (int): Id of the opponent policy
+            result (Literal[1,0,-1]): Result of the game
+        """
+        matrix_idx_opponent = self.agent_id_to_matrix_idx[opponent_id]
+        if result == 1:
+            self.counts[self.main_agent_idx, matrix_idx_opponent, 0] += 1
+            self.counts[matrix_idx_opponent, self.main_agent_idx, 2] += 1
+        elif result == 0:
+            self.counts[self.main_agent_idx, matrix_idx_opponent, 1] += 1
+            self.counts[matrix_idx_opponent, self.main_agent_idx, 1] += 1
+        elif result == -1:
+            self.counts[self.main_agent_idx, matrix_idx_opponent, 2] += 1
+            self.counts[matrix_idx_opponent, self.main_agent_idx, 0] += 1
+        else:
+            raise ValueError(
+                "Invalid result value. Must be 'win', 'lose', or 'draw'.")
+
+    @property
+    def win_ratio(self, main_policy: int, opponent: int) -> float:
+        """get the win ratio of the main policy against opponent b.
+
+        Args:
+            main_policy (int): Index of the main policy
+            opponent_b (int): Index of the opponent policy
+
+        Returns:
+            float: Win ratio of the main policy against opponent b.
+        """
+        wins = self.counts[main_policy, opponent, 0]
+        draws = self.counts[main_policy, opponent, 1]
+        losses = self.counts[main_policy, opponent, 2]
+        total_games = wins + draws + losses
+
+        if total_games == 0:
+            return 0.0
+
+        win_score = wins + 0.5 * draws
+
+        return np.divide(
+            win_score,
+            total_games,
+            out=np.full_like(win_score, 0.5),
+            where=total_games != 0
+        )
+
+    @final
+    def sample_match(self) -> tuple[int, int]:
+        sampled = random.random()
+        if sampled < self.weak_opp_weighting_in_pct:
+            return self._sample_weak_opponent()
+        return self._sample_pfsp_opponent()
+
+    def _sample_pfsp_opponent(self) -> int:
+        """Sample a opponent based on PFSP sampling. This is more efficient than just doing self learning, because it trains on all previous self play agents weighted by the main agents failure rate.
+
+        Returns:
+            int: _description_
+        """
+        win_ratios = self.win_ratio[self.main_agent_idx, :]
+
+        sampling_probabilities = np.square(1-win_ratios)
+
+        # set probability of main agent to 0
+        sampling_probabilities[self.main_agent_idx] = 0.0
+
+        # set probabilities of free slots to 0
+        if self.free_slots:
+            sampling_probabilities[list(self.free_slots)] = 0.0
+
+        total = np.sum(sampling_probabilities)
+        if total == 0:
+            sampling_probabilities = np.ones_like(sampling_probabilities)
+            sampling_probabilities[self.main_agent_idx] = 0.0
+            if self.free_slots:
+                sampling_probabilities[list(self.free_slots)] = 0.0
+            total = np.sum(sampling_probabilities)
+
+        if total > 0:
+            sampling_probabilities /= total
+        else:
+            return np.random.choice(self.opponent_pool_size)
+        return np.random.choice(
+            a=self.opponent_pool_size,
+            p=sampling_probabilities)
+
+    def _sample_weak_opponent(self) -> int:
+        """Sample weak opponent to prevent catastrophic forgetting.
+
+        Returns:
+            int: idx of the sampled weak opponent.
+        """
+        win_ratios = self.win_ratio[self.main_agent_idx, :]
+
+        indices_of_weak_opponents = np.where(win_ratios >= 0.6)[0]
+
+        indices_of_weak_opponents = indices_of_weak_opponents[
+            indices_of_weak_opponents != self.main_agent_idx]
+
+        if len(indices_of_weak_opponents) == 0:
+            # otherwise sample any opponent except the main agent and free slots
+            return random.choice([i for i in range(self.opponent_pool_size) if i != self.main_agent_idx and i not in self.free_slots])
+
+        return random.choice(indices_of_weak_opponents.tolist())
