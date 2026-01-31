@@ -4,7 +4,8 @@
 
 from dataclasses import dataclass
 from .agents import AgentConfig
-from .replay_buffer import ReplayBufferConfig
+from .replay_buffer import ReplayBufferConfig, RolloutBufferConfig
+from typing import Optional
 
 
 @dataclass
@@ -50,7 +51,10 @@ class TrainingConfig(BaseConfig):
     update_frequency: int
     checkpoint_frequency: int
     action_repeats: int
-
+    seed: int = 0
+    rollout_buffer: RolloutBufferConfig | None = None
+    wandb_group: Optional[str] = None
+    wandb_name_prefix: Optional[str] = None
 
 @dataclass
 class EvalConfig(BaseConfig):

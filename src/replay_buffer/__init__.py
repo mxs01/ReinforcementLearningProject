@@ -1,4 +1,5 @@
 from .base import AbstractReplayBuffer
-from .registry import init_replay_buffer
+from .rollout_base import AbstractRolloutBuffer
+from .registry import init_replay_buffer, init_rollout_buffer
 
-__all__ = ["AbstractReplayBuffer", "init_replay_buffer"]
+__all__ = ["AbstractReplayBuffer", "AbstractRolloutBuffer", "init_replay_buffer", "init_rollout_buffer"]

@@ -1,0 +1,429 @@
+"""
+@author: <dein Name>
+@fileoverview: PPO Agent implementation (on-policy Actor-Critic).
+
+Pendulum sanity stability notes:
+- Use GLOBAL log_std (nn.Parameter) instead of state-dependent log_std head.
+- Correct tanh-squash log_prob with numerically stable Jacobian.
+- Stronger critic stability: enable value clipping by default (PPO2-style), optional Huber.
+- Keep evaluation deterministic (mu) in base class / select_action eval.
+"""
+
+import os
+import shutil
+import logging
+from pathlib import Path
+from dataclasses import asdict
+
+import gymnasium as gym
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+import wandb
+
+from agents.base import AbstractActorCriticAgent
+from configs import PPOAgentConfig
+
+
+class ActorCriticNetwork(nn.Module):
+    """Shared backbone with actor (mu + global log_std) and critic (value)."""
+
+    def __init__(self, state_dim: tuple, action_dim: tuple) -> None:
+        super().__init__()
+        act_dim = int(action_dim[0])
+
+        self.mlp = nn.Sequential(
+            nn.Linear(state_dim[0], 128),
+            nn.ReLU(),
+            nn.Linear(128, 128),
+            nn.ReLU(),
+        )
+
+        self.mu_head = nn.Linear(128, act_dim)
+        self.value_head = nn.Linear(128, 1)
+
+        # Global log_std (state-independent) -> more stable for PPO
+        self.log_std = nn.Parameter(torch.ones(act_dim) * -0.5)
+
+        # Optional: init last layers smaller (helps early stability)
+        nn.init.orthogonal_(self.mu_head.weight, gain=0.01)
+        nn.init.zeros_(self.mu_head.bias)
+
+        nn.init.orthogonal_(self.value_head.weight, gain=0.1)
+        nn.init.zeros_(self.value_head.bias)
+
+    def forward(self, states: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        latent = self.mlp(states)
+        mu = self.mu_head(latent)
+        log_std = self.log_std.unsqueeze(0).expand_as(mu)  # [B, act_dim]
+        value = self.value_head(latent)  # [B,1]
+        return mu, log_std, value
+
+
+def _tanh_squash_action_and_logprob(
+    dist: torch.distributions.Normal,
+    z: torch.Tensor,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """
+    Tanh-squash and correct log_prob.
+
+    a = tanh(z)
+    log pi(a) = log pi(z) - sum log(1 - tanh(z)^2)
+
+    Numerically stable identity:
+    log(1 - tanh(z)^2) = 2 * (log(2) - z - softplus(-2z))
+    """
+    a = torch.tanh(z)
+
+    logp_z = dist.log_prob(z)  # [B, act_dim]
+
+    # torch-constant on correct device/dtype
+    log2 = torch.log(torch.tensor(2.0, device=z.device, dtype=z.dtype))
+    log_det = 2.0 * (log2 - z - F.softplus(-2.0 * z))  # [B, act_dim]
+
+    logp = logp_z - log_det
+    logp = logp.sum(dim=-1, keepdim=True)  # [B,1]
+    return a, logp
+
+
+class PPOAgent(AbstractActorCriticAgent):
+    def __init__(
+        self,
+        agent_config: PPOAgentConfig,
+        state_dim: tuple,
+        action_dim: tuple,
+        train_env: gym.Env,
+        eval_env: gym.Env,
+    ) -> None:
+        super().__init__(
+            agent_config=agent_config,
+            state_dim=state_dim,
+            action_dim=action_dim,
+            train_env=train_env,
+            eval_env=eval_env,
+        )
+
+        self._register_component(
+            "policy",
+            ActorCriticNetwork,
+            action_dim=action_dim,
+            state_dim=state_dim,
+            lr=agent_config.policy_lr,
+        )
+
+        # PPO: Adam (no weight decay)
+        self.optimizers["policy"] = torch.optim.Adam(
+            self.networks["policy"].parameters(), lr=agent_config.policy_lr
+        )
+
+        # Hyperparameters
+        self.gamma = float(agent_config.gamma)
+        self.gae_lambda = float(agent_config.gae_lambda)
+
+        self.clip_eps = float(agent_config.clip_eps)
+        self.ent_coef = float(agent_config.ent_coef)
+        self.vf_coef = float(agent_config.vf_coef)
+
+        self.ppo_epochs = int(agent_config.ppo_epochs)
+        self.minibatch_size = int(agent_config.minibatch_size)
+        self.max_grad_norm = float(agent_config.max_grad_norm)
+
+        self.log_lower_bound = float(agent_config.log_lower_bound)
+        self.log_upper_bound = float(agent_config.log_upper_bound)
+        self.epsilon = float(agent_config.epsilon)
+
+        self.use_tanh_squash = bool(agent_config.use_tanh_squash)
+        self.target_kl = agent_config.target_kl  # None or float
+
+        # Critic stability: default ON for sanity
+        self.clip_value_loss = bool(getattr(agent_config, "clip_value_loss", True))
+        self.value_clip_eps = float(getattr(agent_config, "value_clip_eps", self.clip_eps))
+
+        # Optional Huber value loss (often more stable than pure MSE)
+        self.use_huber_value_loss = bool(getattr(agent_config, "use_huber_value_loss", True))
+        self.huber_delta = float(getattr(agent_config, "huber_delta", 10.0))
+
+        # Advantage clamp: OFF by default (can kill learning). Keep optional.
+        self.adv_clip = getattr(agent_config, "adv_clip", None)  # e.g. 10.0 or None
+
+        self.debug_ppo = bool(getattr(agent_config, "debug_ppo", True))
+
+    # Off-policy interface not used
+    def _update_policy_network(self, states: torch.Tensor) -> torch.Tensor:
+        raise NotImplementedError
+
+    def _update_critic_networks(
+        self, states: torch.Tensor, actions: torch.Tensor, soft_bellmann_target: torch.Tensor, weights: torch.Tensor = None
+    ):
+        raise NotImplementedError
+
+    def _dist_and_value(self, states: torch.Tensor):
+        mu, log_std, value = self.networks["policy"](states)
+        log_std = torch.clamp(log_std, min=self.log_lower_bound, max=self.log_upper_bound)
+        std = log_std.exp()
+        dist = torch.distributions.Normal(mu, std)
+        return dist, value, mu, log_std
+
+    @torch.no_grad()
+    def get_value(self, state: np.ndarray) -> np.ndarray:
+        state_t = torch.tensor(state, dtype=torch.float32, device=self.device)
+        if state_t.dim() == 1:
+            state_t = state_t.unsqueeze(0)
+        _, value, _, _ = self._dist_and_value(state_t)
+        return value.squeeze(0).squeeze(-1).detach().cpu().numpy()
+
+    def evaluate_actions(self, states: torch.Tensor, actions: torch.Tensor):
+        dist, value, mu, log_std = self._dist_and_value(states)
+
+        if self.use_tanh_squash:
+            a = torch.clamp(actions, -1.0 + self.epsilon, 1.0 - self.epsilon)
+            z = torch.atanh(a)
+            _, logp = _tanh_squash_action_and_logprob(dist, z)
+            # entropy of squashed policy isn't analytic; use base normal entropy as proxy
+            entropy = dist.entropy().sum(dim=-1, keepdim=True)
+        else:
+            logp = dist.log_prob(actions).sum(dim=-1, keepdim=True)
+            entropy = dist.entropy().sum(dim=-1, keepdim=True)
+
+        dbg = {
+            "mu_mean": mu.mean(),
+            "mu_std": mu.std(unbiased=False),
+            "log_std_mean": log_std.mean(),
+            "log_std_std": log_std.std(unbiased=False),
+            "std_mean": log_std.exp().mean(),
+            "value_mean": value.mean(),
+            "value_std": value.std(unbiased=False),
+        }
+        return logp, entropy, value, dbg
+
+    def _select_action_train(self, state: np.ndarray):
+        state_t = torch.tensor(state, dtype=torch.float32, device=self.device)
+        if state_t.dim() == 1:
+            state_t = state_t.unsqueeze(0)
+
+        dist, _, _, _ = self._dist_and_value(state_t)
+        z = dist.sample()
+
+        if self.use_tanh_squash:
+            action, log_prob = _tanh_squash_action_and_logprob(dist, z)
+        else:
+            action = z
+            log_prob = dist.log_prob(action).sum(dim=-1, keepdim=True)
+
+        return action.squeeze(0), log_prob.squeeze(0)
+
+    def _select_action_eval(self, state: np.ndarray) -> torch.Tensor:
+        state_t = torch.tensor(state, dtype=torch.float32, device=self.device)
+        if state_t.dim() == 1:
+            state_t = state_t.unsqueeze(0)
+
+        mu, _, _ = self.networks["policy"](state_t)
+        action = torch.tanh(mu) if self.use_tanh_squash else mu
+        return action.squeeze(0)
+
+    def training_step_rollout(self, batch: dict, step: int) -> dict:
+        self._sanity_check_networks()
+        self._set_model_to_train()
+
+        states = batch["states"].to(self.device).float()
+        actions = batch["actions"].to(self.device).float()
+        logp_old = batch["log_probs_old"].to(self.device).float()
+        returns = batch["returns"].to(self.device).float()
+        adv = batch["advantages"].to(self.device).float()
+
+        # Optional: mild advantage clip (only if configured)
+        if self.adv_clip is not None:
+            adv = torch.clamp(adv, -float(self.adv_clip), float(self.adv_clip))
+
+        # Log raw adv stats BEFORE normalization (debug!)
+        adv_raw = adv
+
+        # Advantage normalization (important!)
+        adv = (adv_raw - adv_raw.mean()) / (adv_raw.std(unbiased=False) + 1e-8)
+
+        logp, entropy, value, dbg = self.evaluate_actions(states, actions)
+
+        log_ratio = logp - logp_old
+        ratio = torch.exp(log_ratio)
+
+        # PPO clipped objective
+        unclipped = ratio * adv
+        clipped = torch.clamp(ratio, 1.0 - self.clip_eps, 1.0 + self.clip_eps) * adv
+        loss_policy = -torch.min(unclipped, clipped).mean()
+
+        # Critic loss (value clipping + huber)
+        value_clip_active = False
+        if self.clip_value_loss and "values_old" in batch:
+            values_old = batch["values_old"].to(self.device).float()
+            value_clipped = values_old + torch.clamp(
+                value - values_old, -self.value_clip_eps, self.value_clip_eps
+            )
+            value_clip_active = True
+
+            if self.use_huber_value_loss:
+                v1 = F.huber_loss(value, returns, delta=self.huber_delta, reduction="none")
+                v2 = F.huber_loss(value_clipped, returns, delta=self.huber_delta, reduction="none")
+                loss_value = torch.max(v1, v2).mean()
+            else:
+                loss_v1 = (value - returns).pow(2)
+                loss_v2 = (value_clipped - returns).pow(2)
+                loss_value = 0.5 * torch.max(loss_v1, loss_v2).mean()
+        else:
+            # If values_old is missing, value clipping is NOT active -> log that clearly
+            if self.use_huber_value_loss:
+                loss_value = F.huber_loss(value, returns, delta=self.huber_delta)
+            else:
+                loss_value = F.mse_loss(value, returns)
+
+        loss_entropy = -entropy.mean()
+        loss = loss_policy + self.vf_coef * loss_value + self.ent_coef * loss_entropy
+
+        self.optimizers["policy"].zero_grad(set_to_none=True)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(self.networks["policy"].parameters(), self.max_grad_norm)
+        self.optimizers["policy"].step()
+
+        with torch.no_grad():
+            approx_kl = (torch.exp(log_ratio) - 1 - log_ratio).mean()
+            clip_frac = (torch.abs(ratio - 1.0) > self.clip_eps).float().mean()
+
+            metrics = {
+                "loss_policy": float(loss_policy.item()),
+                "loss_value": float(loss_value.item()),
+                "loss_entropy": float(loss_entropy.item()),
+                "approx_kl": float(approx_kl.item()),
+                "clip_frac": float(clip_frac.item()),
+                "ratio_mean": float(ratio.mean().item()),
+                "ratio_std": float(ratio.std(unbiased=False).item()),
+                "ratio_max": float(ratio.max().item()),
+                "adv_mean": float(adv.mean().item()),
+                "adv_std": float(adv.std(unbiased=False).item()),
+                "adv_raw_mean": float(adv_raw.mean().item()),
+                "adv_raw_std": float(adv_raw.std(unbiased=False).item()),
+                "returns_mean": float(returns.mean().item()),
+                "returns_std": float(returns.std(unbiased=False).item()),
+                "value_mean": float(value.mean().item()),
+                "value_std": float(value.std(unbiased=False).item()),
+                "value_clip_active": float(1.0 if value_clip_active else 0.0),
+                "loss": float(loss.item()),
+            }
+
+            if self.debug_ppo:
+                metrics.update(
+                    {
+                        "mu_mean": float(dbg["mu_mean"].item()),
+                        "mu_std": float(dbg["mu_std"].item()),
+                        "log_std_mean": float(dbg["log_std_mean"].item()),
+                        "log_std_std": float(dbg["log_std_std"].item()),
+                        "std_mean": float(dbg["std_mean"].item()),
+                    }
+                )
+
+        wandb.log({f"train/{k}": v for k, v in metrics.items()}, step=step)
+        return metrics
+
+    def save_checkpoint_local(
+        self,
+        artifact_name: str,
+        step: int,
+        avg_eval_reward: float,
+        avg_eval_win_ratio: float,
+        save_dir: str | Path = "checkpoints",
+    ) -> dict:
+        """
+        Local checkpointing:
+        checkpoints/{artifact_name}/step_{step}.pth
+        checkpoints/{artifact_name}/latest.pth
+        checkpoints/{artifact_name}/best.pth  (if best win_ratio so far in this run)
+        """
+        base = Path(save_dir)
+        ckpt_dir = base / artifact_name
+        ckpt_dir.mkdir(parents=True, exist_ok=True)
+
+        # best tracking (per run/seed)
+        current_best = float(getattr(self, "_eval_win_ratio", -1.0))
+        is_best = float(avg_eval_win_ratio) > current_best
+        if is_best:
+            self._eval_win_ratio = float(avg_eval_win_ratio)
+
+        ckpt = {
+            "step": int(step),
+            "agent_config": asdict(self.agent_config) if hasattr(self, "agent_config") else None,
+            "state_dim": self.state_dim,
+            "action_dim": self.action_dim,
+            "networks_state_dict": self.networks.state_dict(),
+            "optimizers_state_dict": {k: opt.state_dict() for k, opt in self.optimizers.items()},
+            "eval_win_ratio": float(avg_eval_win_ratio),
+            "eval_reward": float(avg_eval_reward),
+        }
+
+        step_path = ckpt_dir / f"step_{step}.pth"
+        latest_path = ckpt_dir / "latest.pth"
+        best_path = ckpt_dir / "best.pth"
+
+        torch.save(ckpt, str(step_path))
+        shutil.copy2(str(step_path), str(latest_path))
+        if is_best:
+            shutil.copy2(str(step_path), str(best_path))
+
+        logging.info(f"[CKPT] saved : {step_path}")
+        logging.info(f"[CKPT] latest: {latest_path}")
+        if is_best:
+            logging.info(f"[CKPT] best : {best_path}")
+
+        return {
+            "step_path": str(step_path),
+            "latest_path": str(latest_path),
+            "best_path": str(best_path),
+            "is_best": bool(is_best),
+        }
+
+
+    def log_checkpoint_to_wandb(
+        self,
+        artifact_name: str,
+        step: int,
+        step_path: str,
+        avg_eval_reward: float,
+        avg_eval_win_ratio: float,
+        is_best: bool,
+    ) -> None:
+        """Optional: log the locally saved file as W&B artifact."""
+        if wandb.run is None:
+            return
+
+        aliases = [f"step_{step}", "latest"]
+        if is_best:
+            aliases.append("best")
+
+        art = wandb.Artifact(
+            name=artifact_name,
+            type="model",
+            description="Trained PPO Agent (local checkpoint uploaded)",
+            metadata={"step": int(step), "val_reward": float(avg_eval_reward), "win_ratio": float(avg_eval_win_ratio)},
+        )
+        art.add_file(step_path, name=f"{artifact_name}.pth")
+        wandb.log_artifact(art, aliases=aliases)
+
+
+    def load_checkpoint_local(self, path: str | Path) -> int:
+        """Resume training from a local .pth checkpoint."""
+        path = Path(path)
+        ckpt = torch.load(str(path), map_location=self.device)
+
+        self.networks.load_state_dict(ckpt["networks_state_dict"])
+        for name, opt_state in ckpt["optimizers_state_dict"].items():
+            if name in self.optimizers:
+                self.optimizers[name].load_state_dict(opt_state)
+
+        if "eval_win_ratio" in ckpt:
+            self._eval_win_ratio = float(ckpt["eval_win_ratio"])
+
+        step = int(ckpt.get("step", 0))
+        logging.info(f"[CKPT] loaded {path} (step={step})")
+        return step
+
+
+    def _train(self, states, actions, rewards, next_states, dones, weights=None):
+        raise NotImplementedError("Use training_step_rollout(...) for PPO.")

@@ -18,3 +18,18 @@ class ReplayBufferConfig:
     buffer_name: str
     buffer_size: int
     kwargs: Optional[dict[str, Any]] = None
+
+
+@dataclass
+class RolloutBufferConfig:
+    """
+    Configuration for on-policy rollout buffers (e.g., PPO RolloutBuffer).
+
+    Attributes:
+        buffer_name: name/type of the rollout buffer (e.g. "ROLLOUT_BUFFER" depending on registry key)
+        rollout_len: number of steps per rollout
+        kwargs: additional params (e.g., gamma, gae_lambda)
+    """
+    buffer_name: str
+    rollout_len: int
+    kwargs: Optional[dict[str, Any]] = None
