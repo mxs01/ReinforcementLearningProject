@@ -1,8 +1,8 @@
 """
-	@fileoverview: This module defines the Payoff matrix for the different strategies in a league setting.
-	@module: league.payoff_matrix
-	@description: This module contains the payoff matrix which contains detailed win ratios of the opponents in the opponent pool with the main agent. This is necessary because air hockey is an intransitive game. 
-				  Intransitive:= A wins against B, B wins against C, but C wins against A.
+@fileoverview: This module defines the Payoff matrix for the different strategies in a league setting.
+@module: league.payoff_matrix
+@description: This module contains the payoff matrix which contains detailed win ratios of the opponents in the opponent pool with the main agent. This is necessary because air hockey is an intransitive game.
+                          Intransitive:= A wins against B, B wins against C, but C wins against A.
 """
 
 from typing import Literal, final
@@ -11,12 +11,11 @@ import random
 
 
 class PayOffMatrix:
-    def __init__(self, opponent_pool_size: int, pfsp_weighting_in_pct: float = 0.8,  weak_opp_weighting_in_pct: float = 0.2) -> None:
+    def __init__(self, opponent_pool_size: int, pfsp_weighting_in_pct: float = 0.8, weak_opp_weighting_in_pct: float = 0.2) -> None:
         self.opponent_pool_size = opponent_pool_size
 
-        assert pfsp_weighting_in_pct + \
-            weak_opp_weighting_in_pct == 1.0, "The sum of all weighting percentages must be 1.0"
-        self.main_agent_idx = 0
+        assert pfsp_weighting_in_pct + weak_opp_weighting_in_pct == 1.0, "The sum of all weighting percentages must be 1.0"
+        self.main_agent_matrix_idx = None
 
         self.pfsp_weighting_in_pct = pfsp_weighting_in_pct
         self.weak_opp_weighting_in_pct = weak_opp_weighting_in_pct
@@ -25,14 +24,18 @@ class PayOffMatrix:
         self.matrix_idx_to_agent_id = {}
 
         # opponent pool size + 1 to account for the main policy
-        self.counts = np.zeros(
-            (opponent_pool_size+1, opponent_pool_size+1, 3), dtype=int)
+        self.counts = np.zeros((opponent_pool_size, opponent_pool_size, 3), dtype=int)
 
         # list of free slots in the payoff matrix
-        self.free_slots = list(range(opponent_pool_size))
+        self.free_slots = list(range(0, opponent_pool_size))
 
     @final
     def _clear_matrix_entries_for_agent(self, matrix_idx: int) -> None:
+        """Helper function to reset entries for a specific opponent
+
+        Args:
+            matrix_idx (int): Index of the agent in the payoff matrix
+        """
         self.counts[matrix_idx, :, :] = 0
         self.counts[:, matrix_idx, :] = 0
 
@@ -46,6 +49,9 @@ class PayOffMatrix:
         Returns:
             int: The matrix index assigned to the agent id.
         """
+        if agent_id in self.agent_id_to_matrix_idx:
+            return self.agent_id_to_matrix_idx[agent_id]
+
         if not self.free_slots:
             raise ValueError("No free slots available in the payoff matrix.")
 
@@ -59,12 +65,10 @@ class PayOffMatrix:
 
     @final
     def _reset_matrix(self) -> None:
-        self.counts = np.zeros(
-            (self.opponent_pool_size, self.opponent_pool_size, 3), dtype=int)
+        self.counts = np.zeros((self.opponent_pool_size, self.opponent_pool_size, 3), dtype=int)
 
     @final
     def _remove_pruned_agent(self, pruned_agent_id: int) -> None:
-
         matrix_idx = self.agent_id_to_matrix_idx[pruned_agent_id]
 
         # remove the mappings
@@ -74,7 +78,7 @@ class PayOffMatrix:
         # add the new free slot to the list
         self.free_slots.append(matrix_idx)
 
-    def update_payoff(self, opponent_id: int, result: Literal[1, 0, -1]) -> None:
+    def update_payoff(self, main_agent_id: int, opponent_id: int, result: Literal[1, 0, -1]) -> None:
         """update the payoff matrix after a finished game.
 
         Args:
@@ -82,22 +86,25 @@ class PayOffMatrix:
             opponent_id (int): Id of the opponent policy
             result (Literal[1,0,-1]): Result of the game
         """
-        matrix_idx_opponent = self.agent_id_to_matrix_idx[opponent_id]
+        idx_main = self.assign_agent_id(main_agent_id)
+        idx_opp = self.assign_agent_id(opponent_id)
+
+        # 2. Update the pointer to who is "Main" currently
+        self.main_agent_matrix_idx = idx_main
         if result == 1:
-            self.counts[self.main_agent_idx, matrix_idx_opponent, 0] += 1
-            self.counts[matrix_idx_opponent, self.main_agent_idx, 2] += 1
+            self.counts[self.main_agent_matrix_idx, idx_opp, 0] += 1
+            self.counts[idx_opp, self.main_agent_matrix_idx, 2] += 1
         elif result == 0:
-            self.counts[self.main_agent_idx, matrix_idx_opponent, 1] += 1
-            self.counts[matrix_idx_opponent, self.main_agent_idx, 1] += 1
+            self.counts[self.main_agent_matrix_idx, idx_opp, 1] += 1
+            self.counts[idx_opp, self.main_agent_matrix_idx, 1] += 1
         elif result == -1:
-            self.counts[self.main_agent_idx, matrix_idx_opponent, 2] += 1
-            self.counts[matrix_idx_opponent, self.main_agent_idx, 0] += 1
+            self.counts[self.main_agent_matrix_idx, idx_opp, 2] += 1
+            self.counts[idx_opp, self.main_agent_matrix_idx, 0] += 1
         else:
-            raise ValueError(
-                "Invalid result value. Must be 'win', 'lose', or 'draw'.")
+            raise ValueError("Invalid result value. Must be 'win', 'lose', or 'draw'.")
 
     @property
-    def win_ratio(self, main_policy: int, opponent: int) -> float:
+    def win_ratio(self) -> float:
         """get the win ratio of the main policy against opponent b.
 
         Args:
@@ -107,29 +114,31 @@ class PayOffMatrix:
         Returns:
             float: Win ratio of the main policy against opponent b.
         """
-        wins = self.counts[main_policy, opponent, 0]
-        draws = self.counts[main_policy, opponent, 1]
-        losses = self.counts[main_policy, opponent, 2]
+        wins = self.counts[:, :, 0]
+        draws = self.counts[:, :, 1]
+        losses = self.counts[:, :, 2]
         total_games = wins + draws + losses
-
-        if total_games == 0:
-            return 0.0
 
         win_score = wins + 0.5 * draws
 
-        return np.divide(
-            win_score,
-            total_games,
-            out=np.full_like(win_score, 0.5),
-            where=total_games != 0
-        )
+        return np.divide(win_score, total_games, out=np.full_like(win_score, 0.5), where=total_games != 0)
 
     @final
     def sample_match(self) -> tuple[int, int]:
+        """Sample a match from the opponent pool based on payoff matrix
+
+        Returns:
+            tuple[int, int]: id of main agent, id of sampled opponent
+        """
+        if self.main_agent_matrix_idx is None:
+            raise RuntimeError("Main agent is not set in the payoff matrix. You need to run update_payoff at least once before sampling.")
+
         sampled = random.random()
         if sampled < self.weak_opp_weighting_in_pct:
-            return self._sample_weak_opponent()
-        return self._sample_pfsp_opponent()
+            agent = self._sample_weak_opponent()
+        else:
+            agent = self._sample_pfsp_opponent()
+        return self.matrix_idx_to_agent_id[self.main_agent_matrix_idx], self.matrix_idx_to_agent_id[agent]
 
     def _sample_pfsp_opponent(self) -> int:
         """Sample a opponent based on PFSP sampling. This is more efficient than just doing self learning, because it trains on all previous self play agents weighted by the main agents failure rate.
@@ -137,12 +146,12 @@ class PayOffMatrix:
         Returns:
             int: _description_
         """
-        win_ratios = self.win_ratio[self.main_agent_idx, :]
+        win_ratios = self.win_ratio[self.main_agent_matrix_idx, :]
 
-        sampling_probabilities = np.square(1-win_ratios)
+        sampling_probabilities = np.square(1 - win_ratios)
 
         # set probability of main agent to 0
-        sampling_probabilities[self.main_agent_idx] = 0.0
+        sampling_probabilities[self.main_agent_matrix_idx] = 0.0
 
         # set probabilities of free slots to 0
         if self.free_slots:
@@ -151,7 +160,7 @@ class PayOffMatrix:
         total = np.sum(sampling_probabilities)
         if total == 0:
             sampling_probabilities = np.ones_like(sampling_probabilities)
-            sampling_probabilities[self.main_agent_idx] = 0.0
+            sampling_probabilities[self.main_agent_matrix_idx] = 0.0
             if self.free_slots:
                 sampling_probabilities[list(self.free_slots)] = 0.0
             total = np.sum(sampling_probabilities)
@@ -160,9 +169,7 @@ class PayOffMatrix:
             sampling_probabilities /= total
         else:
             return np.random.choice(self.opponent_pool_size)
-        return np.random.choice(
-            a=self.opponent_pool_size,
-            p=sampling_probabilities)
+        return np.random.choice(a=self.opponent_pool_size, p=sampling_probabilities)
 
     def _sample_weak_opponent(self) -> int:
         """Sample weak opponent to prevent catastrophic forgetting.
@@ -170,15 +177,14 @@ class PayOffMatrix:
         Returns:
             int: idx of the sampled weak opponent.
         """
-        win_ratios = self.win_ratio[self.main_agent_idx, :]
+        win_ratios = self.win_ratio[self.main_agent_matrix_idx, :]
 
         indices_of_weak_opponents = np.where(win_ratios >= 0.6)[0]
 
-        indices_of_weak_opponents = indices_of_weak_opponents[
-            indices_of_weak_opponents != self.main_agent_idx]
+        indices_of_weak_opponents = indices_of_weak_opponents[indices_of_weak_opponents != self.main_agent_matrix_idx]
 
         if len(indices_of_weak_opponents) == 0:
             # otherwise sample any opponent except the main agent and free slots
-            return random.choice([i for i in range(self.opponent_pool_size) if i != self.main_agent_idx and i not in self.free_slots])
+            return random.choice([i for i in range(self.opponent_pool_size) if i != self.main_agent_matrix_idx and i not in self.free_slots])
 
         return random.choice(indices_of_weak_opponents.tolist())
