@@ -1,7 +1,7 @@
 """
-	@fileoverview: Abstract base class for opponent pools in a league setting.
-	@module: league.opponent_pool.base
-	@description: This module defines the abstract base class for opponent pools used in league-based training
+@fileoverview: Abstract base class for opponent pools in a league setting.
+@module: league.opponent_pool.base
+@description: This module defines the abstract base class for opponent pools used in league-based training
 """
 
 from abc import ABC, abstractmethod
@@ -35,11 +35,8 @@ class OpponentPoolBase(ABC):
 
     @final
     def _prune_opponents(self) -> None:
-        """Prune opponents from the pool to maintain the maximum pool size.
-        """
-        non_milestone_candidates = [
-            agent_id for agent_id in self.agents_ids if agent_id not in self.milestones
-        ]
+        """Prune opponents from the pool to maintain the maximum pool size."""
+        non_milestone_candidates = [agent_id for agent_id in self.agents_ids if agent_id not in self.milestones]
         # If all agents are milestones, we delete the oldest one
         if not non_milestone_candidates:
             deleted_agent_id = self.agents_ids[0]
