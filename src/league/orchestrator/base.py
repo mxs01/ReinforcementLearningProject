@@ -8,6 +8,7 @@ from abc import ABC, abstractmethod
 from typing import Any, Literal, final
 
 import copy
+import torch
 
 from src.league.matchmaking import AbstractMatchmaker
 from src.league.opponent_pool import OpponentPoolBase
@@ -67,6 +68,16 @@ class OrchestratorBase(ABC):
 
         # copy the agent instead of only referencing it
         agent = copy.deepcopy(self.get_opponent_pool().get_opponent(agent_id))
+
+        # shrink footprint: drop optimizers, move weights to CPU, drop buffers if present
+        if hasattr(agent, "optimizers"):
+            agent.optimizers = {}
+        if hasattr(agent, "networks"):
+            agent.networks.to(torch.device("cpu"))
+        if hasattr(agent, "device"):
+            agent.device = torch.device("cpu")
+        if hasattr(agent, "replay_buffer"):
+            agent.replay_buffer = None
 
         agent._set_model_to_eval()
         # add the agent to the opponent pool and get the new id
