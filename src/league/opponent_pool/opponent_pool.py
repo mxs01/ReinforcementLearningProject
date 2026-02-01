@@ -4,8 +4,7 @@
 @description: This module defines the abstract base class for opponent pools used in league-based training
 """
 
-from abc import ABC, abstractmethod
-from typing import Any, final
+from typing import final
 from src.agents.base import AbstractAgent
 
 

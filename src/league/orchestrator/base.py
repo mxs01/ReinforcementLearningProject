@@ -4,8 +4,8 @@
 @description: This module contains the abstract base class for the orchestrator used in league-based training.
 """
 
-from abc import ABC, abstractmethod
-from typing import Any, Literal, final
+from abc import ABC
+from typing import Any, final
 
 import copy
 import torch
@@ -26,14 +26,6 @@ class OrchestratorBase(ABC):
     @final
     def get_opponent_pool(self) -> OpponentPool:
         return self._opponent_pool
-
-    @abstractmethod
-    def start_next_game(self):
-        pass
-
-    @abstractmethod
-    def get_game_result(self, game_id: int) -> Literal[-1, 0, 1]:
-        pass
 
     def _process_game_result(self, main_agent_id: int, opponent_agent_id: int, score_agent_a: int, score_agent_b: int) -> None:
         """Process the result of a game and update the matchmaking system accordingly.

@@ -38,7 +38,7 @@ class EloScorer:
         Returns:
                 float: ELO score of the specific agent
         """
-        if not agent_id in self.elo_ratings:
+        if agent_id not in self.elo_ratings:
             raise RuntimeError(f"Agent id {agent_id} not found in ELO ratings.")
         return self.elo_ratings[agent_id]
 
