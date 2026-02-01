@@ -449,10 +449,10 @@ def train_ppo_hockey(
                     metrics = agent.training_step_rollout(mb, step=step)
 
                     if agent.target_kl is not None:
-                        if metrics.get("approx_kl", 0.0) > 1.5 * float(agent.target_kl):
+                        if metrics.get("approx_kl", 0.0) > 2.0 * float(agent.target_kl):
                             logging.info(
                                 f"Early stop PPO update at epoch {epoch} due to KL: "
-                                f"{metrics['approx_kl']:.6f} > {1.5 * float(agent.target_kl):.6f}"
+                                f"{metrics['approx_kl']:.6f} > {2.0 * float(agent.target_kl):.6f}"
                             )
                             stop_early = True
                             break
@@ -462,7 +462,7 @@ def train_ppo_hockey(
             rollout_buffer.reset()
 
         # CHECKPOINTING
-        if step > 0 and (step % int(config.checkpoint_frequency) == 0):
+        if step > int(start_step) and (step % int(config.checkpoint_frequency) == 0):
             # Evaluate vs WEAK (fixed eval env)
             eval_reward_weak, win_weak = eval_vs_basic_opponent(
                 eval_env=eval_env_weak,
@@ -544,7 +544,6 @@ def train_ppo_hockey(
                 {"eval/best_selection_score_so_far": float(getattr(agent, "_eval_best_score", selection_score))},
                 step=step,
             )
-
 
 
 # =========================

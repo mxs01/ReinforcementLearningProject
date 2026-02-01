@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=PPO_PhaseB_StrongEnd
+#SBATCH --job-name=PPO_PhaseB_MidStrong
 #SBATCH --cpus-per-task=4
 #SBATCH --partition=week
 #SBATCH --mem-per-cpu=3G
@@ -30,7 +30,6 @@ fi
 
 export WANDB_MODE=online
 export WANDB__SERVICE_WAIT=300
-
 export PYTHONPATH="/workspace/src:${PYTHONPATH:-}"
 
 # =======================
@@ -39,15 +38,13 @@ export PYTHONPATH="/workspace/src:${PYTHONPATH:-}"
 
 RESUME_PATH="/workspace/checkpoints/PPO_PhaseA_Weak_seed3292008989/step_1350000.pth"
 
-# Original smooth curriculum + ab 1.2M offset 100% strong
-# (Offsets sind relativ zu Phase-B Startstep)
-CURRICULUM="0:weak=0.8,strong=0.2;300000:weak=0.6,strong=0.4;600000:weak=0.4,strong=0.6;900000:weak=0.2,strong=0.8;1200000:strong=1.0"
+# Earlier strong exposure, but no pure strong
+CURRICULUM="0:weak=0.7,strong=0.3;300000:weak=0.5,strong=0.5;600000:weak=0.3,strong=0.7;900000:weak=0.2,strong=0.8"
 
 TIMESTEPS=2550000
 
 WANDB_GROUP="PPO_PhaseB_Curriculum"
-WANDB_PREFIX="PPO_PhaseB_StrongEnd"
-RUN_TAG="phaseB_strongend_seed${SEED}"
+WANDB_PREFIX="PPO_PhaseB_MidStrong"
 
 TIMESTEPS="${TIMESTEPS_OVERRIDE:-$TIMESTEPS}"
 CURRICULUM="${CURRICULUM_OVERRIDE:-$CURRICULUM}"
@@ -57,7 +54,6 @@ echo "[INFO] SEED       : $SEED"
 echo "[INFO] RESUME_PATH: $RESUME_PATH"
 echo "[INFO] TIMESTEPS  : $TIMESTEPS"
 echo "[INFO] CURRICULUM : $CURRICULUM"
-echo "[INFO] RUN_TAG    : $RUN_TAG"
 
 singularity exec --nv --env-file .env \
     -B "$project_dir":/workspace \

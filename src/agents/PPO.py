@@ -323,6 +323,55 @@ class PPOAgent(AbstractActorCriticAgent):
         wandb.log({f"train/{k}": v for k, v in metrics.items()}, step=step)
         return metrics
 
+    def load_checkpoint_local(self, path: str | Path) -> int:
+        """Resume training from a local .pth checkpoint."""
+        path = Path(path)
+        ckpt = torch.load(str(path), map_location=self.device)
+
+        # --- restore networks ---
+        self.networks.load_state_dict(ckpt["networks_state_dict"])
+
+        # --- restore optimizers (but override LR afterwards) ---
+        if "optimizers_state_dict" in ckpt:
+            for name, opt_state in ckpt["optimizers_state_dict"].items():
+                if name in self.optimizers:
+                    self.optimizers[name].load_state_dict(opt_state)
+
+        # Keep last eval_win_ratio (purely informational/backwards compat)
+        if "eval_win_ratio" in ckpt:
+            self._eval_win_ratio = float(ckpt["eval_win_ratio"])
+
+        # ✅ Best-score initialization:
+        # If selection_score exists -> restore (Phase B checkpoint).
+        # Else -> DO NOT use eval_win_ratio (Phase A metric mismatch). Reset best tracking.
+        if "selection_score" in ckpt:
+            self._eval_best_score = float(ckpt["selection_score"])
+            best_score_source = "selection_score(ckpt)"
+        else:
+            self._eval_best_score = -1e9
+            best_score_source = "reset(-1e9) [phase-metric mismatch]"
+
+        # ✅ Force LR from current config (optimizer state can override it)
+        desired_lr = float(getattr(self.agent_config, "policy_lr", 0.0))
+        lr_overridden = False
+        try:
+            if "policy" in self.optimizers and desired_lr > 0:
+                for pg in self.optimizers["policy"].param_groups:
+                    pg["lr"] = desired_lr
+                lr_overridden = True
+        except Exception as e:
+            logging.warning(f"[CKPT] could not override optimizer lr: {e}")
+
+        step = int(ckpt.get("step", 0))
+        logging.info(
+            f"[CKPT] loaded {path} (step={step}) "
+            f"eval_win_ratio={getattr(self,'_eval_win_ratio',None)} "
+            f"best_score={getattr(self,'_eval_best_score',None)} "
+            f"best_score_source={best_score_source} "
+            f"lr_override={'yes' if lr_overridden else 'no'} desired_lr={desired_lr}"
+        )
+        return step
+
     def save_checkpoint_local(
         self,
         artifact_name: str,
@@ -357,15 +406,12 @@ class PPOAgent(AbstractActorCriticAgent):
             self._eval_best_score = float(selection_score)
 
         ckpt = {
-            # IMPORTANT for TrainedOpponent compatibility:
             "step": int(step),
-            "agent_config": self.agent_config,  # dataclass, NOT asdict
+            "agent_config": self.agent_config,  # keep dataclass for compatibility
             "state_dim": self.state_dim,
             "action_dim": self.action_dim,
             "networks_state_dict": self.networks.state_dict(),
             "optimizers_state_dict": {k: opt.state_dict() for k, opt in self.optimizers.items()},
-
-            # optional metadata (safe if your TrainedOpponent filters keys)
             "eval_reward": float(avg_eval_reward),
             "eval_win_ratio": float(avg_eval_win_ratio),
             "selection_score": float(selection_score),
@@ -385,8 +431,12 @@ class PPOAgent(AbstractActorCriticAgent):
 
         logging.info(f"[CKPT] saved : {step_path}")
         logging.info(f"[CKPT] latest: {latest_path}")
+        logging.info(
+            f"[CKPT] best?={is_best} selection_score={float(selection_score):.4f} "
+            f"(prev_best={current_best:.4f})"
+        )
         if is_best:
-            logging.info(f"[CKPT] best : {best_path} (score={selection_score:.4f})")
+            logging.info(f"[CKPT] best : {best_path}")
 
         return {
             "step_path": str(step_path),
@@ -395,7 +445,6 @@ class PPOAgent(AbstractActorCriticAgent):
             "is_best": bool(is_best),
             "selection_score": float(selection_score),
         }
-
 
     def log_checkpoint_to_wandb(
         self,
@@ -422,36 +471,6 @@ class PPOAgent(AbstractActorCriticAgent):
         )
         art.add_file(step_path, name=f"{artifact_name}.pth")
         wandb.log_artifact(art, aliases=aliases)
-
-
-    def load_checkpoint_local(self, path: str | Path) -> int:
-        """Resume training from a local .pth checkpoint."""
-        path = Path(path)
-        ckpt = torch.load(str(path), map_location=self.device)
-
-        self.networks.load_state_dict(ckpt["networks_state_dict"])
-        for name, opt_state in ckpt["optimizers_state_dict"].items():
-            if name in self.optimizers:
-                self.optimizers[name].load_state_dict(opt_state)
-
-        # (optional) keep last eval win ratio for logging/backwards compat
-        if "eval_win_ratio" in ckpt:
-            self._eval_win_ratio = float(ckpt["eval_win_ratio"])
-
-        # ✅ ADD THIS: restore best-tracking score for this run
-        if "selection_score" in ckpt:
-            self._eval_best_score = float(ckpt["selection_score"])
-        elif "eval_win_ratio" in ckpt:
-            # fallback for older ckpts
-            self._eval_best_score = float(ckpt["eval_win_ratio"])
-
-        step = int(ckpt.get("step", 0))
-        logging.info(
-            f"[CKPT] loaded {path} (step={step}) "
-            f"eval_win_ratio={getattr(self,'_eval_win_ratio',None)} "
-            f"best_score={getattr(self,'_eval_best_score',None)}"
-        )
-        return step
 
     def _train(self, states, actions, rewards, next_states, dones, weights=None):
         raise NotImplementedError("Use training_step_rollout(...) for PPO.")
