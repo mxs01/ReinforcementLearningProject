@@ -81,11 +81,11 @@ class TrainingCLIParser(BaseCLIParser):
                           required=False, help="Mode of the agent. (filename without .py)")
 
         # path to saved models
-        self.add_argument("--load_model_path", type=str,
-                          default=None, help="Path to load trained models from.")
+        # self.add_argument("--load_model_path", type=str,
+        #                   default=None, help="Path to load trained models from.")
 
-        self.add_argument("--train_from_checkpoint", action="store_true", default=False,
-                          help="Flag to indicate whether to train from a checkpoint.")
+        # self.add_argument("--train_from_checkpoint", action="store_true", default=False,
+        #                   help="Flag to indicate whether to train from a checkpoint.")
 
         self.add_argument("--eval_frequency", type=int, default=5000,
                           help="Frequency (in steps) to evaluate the agent during training.")

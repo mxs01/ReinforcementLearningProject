@@ -9,7 +9,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from agents.base import AbstractActorCriticAgent
-from typing import Optional
+from typing import Optional, Dict
 
 from configs.agents import TD3AgentConfig
 
@@ -85,7 +85,7 @@ class TD3Agent(AbstractActorCriticAgent):
         super().__init__(agent_config=agent_config, state_dim=state_dim, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
 
         self.count = 0
-
+        
         # fill the registry with the networks and their optimizers
         self._register_component("policy", ActorNetwork, action_dim, state_dim, agent_config.policy_lr)
         self._register_component("target_policy", ActorNetwork, action_dim, state_dim)
@@ -109,7 +109,7 @@ class TD3Agent(AbstractActorCriticAgent):
         # exploration noise
         noise = torch.randn_like(action) * self.agent_config.exploration_noise
         action = action + noise
-        action = action.clamp(-2, 2)  # RescaleAction wrapper rescales to [-2, 2]
+        action = action.clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
 
         return action, None  # deterministic action but using the actor critic agent interface
 
@@ -124,25 +124,46 @@ class TD3Agent(AbstractActorCriticAgent):
         """
         state = torch.tensor(state, dtype=torch.float32, device=self.device)
         action = self.networks["policy"](state)
-        action = action.clamp(-2, 2)  # RescaleAction wrapper rescales to [-2, 2]
+        action = action.clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
 
         return action
 
-    def _update_policy_network(self, states: torch.Tensor) -> torch.Tensor:
+    def _update_policy_network(self, states: torch.Tensor, buffer_actions: torch.Tensor) -> Dict[str, torch.Tensor]:
         """Policy network update step
 
         Args:
             states (torch.Tensor): batch of current states
 
         Returns:
-            torch.Tensor: policy network loss
+            Dict[str, torch.Tensor]: policy loss, bc loss, policy difference
         """
-        loss = -self.networks["critic_1"](states, self.networks["policy"](states)).mean()
+        actions = self.networks["policy"](states)
+        q_vals = self.networks["critic_1"](states, actions)
+        
+        # Calculate behavior cloning loss
+        loss_bc = F.mse_loss(actions, buffer_actions)
+        
+        with torch.no_grad():
+            old_actions = self.networks["target_policy"](states)
 
+        # Trust Region Penalty
+        policy_diff = torch.norm(actions - old_actions, p=2, dim=-1).mean()
+        # Calculate ppo loss
+        loss_trust_region = torch.clamp(policy_diff - self.agent_config.eps_ppo, min=0.0)
+        
+        alpha = self.agent_config.alpha_bc /q_vals.abs().mean().detach()
+        
+        loss = - alpha * q_vals.mean() + loss_bc + loss_trust_region
+        
         self.optimizers["policy"].zero_grad()
         loss.backward()
         self.optimizers["policy"].step()
-        return loss
+        
+        return {
+            "loss_policy": loss,
+            "loss_bc": loss_bc.detach(),
+            "trust_region_diff": policy_diff.detach()
+        }
 
     def _update_critic_networks(
         self, states: torch.Tensor, actions: torch.Tensor, bellmann_target: torch.Tensor, weights: torch.Tensor = None
@@ -203,7 +224,7 @@ class TD3Agent(AbstractActorCriticAgent):
         with torch.no_grad():
             # target policy smoothing
             noise = (torch.randn_like(actions) * self.agent_config.policy_noise).clamp(-self.agent_config.noise_clip, self.agent_config.noise_clip)
-            next_actions = (self.networks["target_policy"](next_states) + noise).clamp(-2, 2)  # RescaleAction wrapper rescales to [-2, 2]
+            next_actions = (self.networks["target_policy"](next_states) + noise).clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
 
             # clipped double q-learning
             target_q1 = self.networks["target_critic_1"](next_states, next_actions)
@@ -227,11 +248,11 @@ class TD3Agent(AbstractActorCriticAgent):
 
         # delayed update of the policy and target network
         if self.count % self.agent_config.policy_update_freq == 0:
-            loss_p = self._update_policy_network(states)
+            policy_results_dict = self._update_policy_network(states, actions)
             self._update_target_networks()
-
-            metrics["loss_policy"] = loss_p.item()
-            metrics["loss"] = (loss_q1 + loss_q2 + loss_p).item()
+            
+            metrics.update({k: v.item() for k,v in policy_results_dict.items()})
+            metrics["loss"] = (loss_q1 + loss_q2 + policy_results_dict["loss_policy"]).item()
         else:
             metrics["loss"] = (loss_q1 + loss_q2).item()
 
