@@ -11,11 +11,11 @@ import copy
 import torch
 
 from src.league.matchmaking import AbstractMatchmaker
-from src.league.opponent_pool import OpponentPoolBase
+from src.league.opponent_pool import OpponentPool
 
 
 class OrchestratorBase(ABC):
-    def __init__(self, opponent_pool: OpponentPoolBase, matchmaker: AbstractMatchmaker) -> None:
+    def __init__(self, opponent_pool: OpponentPool, matchmaker: AbstractMatchmaker) -> None:
         self._opponent_pool = opponent_pool
         self._matchmaker = matchmaker
 
@@ -24,7 +24,7 @@ class OrchestratorBase(ABC):
         return self._matchmaker
 
     @final
-    def get_opponent_pool(self) -> OpponentPoolBase:
+    def get_opponent_pool(self) -> OpponentPool:
         return self._opponent_pool
 
     @abstractmethod
@@ -90,6 +90,7 @@ class OrchestratorBase(ABC):
             self.get_matchmaker().get_payoff_matrix().remove_agent(agent_id=new_opponent_id)
 
         # add a new agent with the current elo to the elo scoring system
-        self.get_matchmaker().get_elo_scorer().add_agent(agent_id=new_opponent_id, current_elo=current_elo)
+        self.get_matchmaker().get_elo_scorer().add_agent(
+            agent_id=new_opponent_id, current_elo=current_elo)
         # add a new agent to the payoff matrix
         self.get_matchmaker().get_payoff_matrix().add_agent(agent_id=new_opponent_id)

@@ -1,25 +1,72 @@
 """
-@fileoverview: This module contains the opponent pool used in the league based training.
-@module: league.opponent_pool
-@description: The module implements an opponent pool to manage different opponent policies in a league setting. It contains sampling and storing of snapshots of opponent policies.
+@fileoverview: Abstract base class for opponent pools in a league setting.
+@module: league.opponent_pool.base
+@description: This module defines the abstract base class for opponent pools used in league-based training
 """
 
-from src.league.opponent_pool.base import OpponentPoolBase
+from abc import ABC, abstractmethod
+from typing import Any, final
 from src.agents.base import AbstractAgent
 
 
-class OpponentPool(OpponentPoolBase):
-    """Concrete implementation of opponent pool for league training."""
-
+class OpponentPool:
     def __init__(self, max_pool_size: int) -> None:
-        super().__init__(max_pool_size)
-        self.next_id = 0
-        self.available_ids = set(range(max_pool_size))
+        self.max_pool_size = max_pool_size
 
-    def sample_opponent(self) -> AbstractAgent:
-        """Random sampling - actual logic is in Matchmaker."""
+        self.agents = {}
+        self.agents_ids: list[int] = []
 
-        if not self.agents_ids:
-            raise RuntimeError("No agents in pool")
-        agent_id = random.choice(self.agents_ids)
-        return self.get_opponent(agent_id)
+        self.available_ids = set()
+
+        self.milestones = set()
+
+        self.idx = 0
+
+    @final
+    def get_opponent(self, agent_id: int) -> AbstractAgent:
+        if agent_id not in self.agents_ids:
+            raise RuntimeError(
+                f"Agent id {agent_id} not found in opponent pool.")
+        return self.agents[agent_id]
+
+    @final
+    def add_agent(self, opponent: AbstractAgent, is_milestone: bool = False) -> tuple[int, bool]:
+        """Add an opponent to the OpponentPool
+
+        Args:
+            opponent (AbstractAgent): new agent
+            is_milestone (bool, optional): flag if it is a milestone opponent. Defaults to False.
+
+        Returns:
+            tuple[int, bool]: new assigned id, flag if we need to clean the payoff matrix + elo score.
+        """
+        clean_payoff_matrix_and_elo = False
+        if len(self.agents) >= self.max_pool_size:
+            pruned_id = self._prune_opponents()
+            clean_payoff_matrix_and_elo = True
+
+        new_agent_id = self.available_ids.pop()
+        self.agents[new_agent_id] = opponent
+        self.agents_ids.append(new_agent_id)
+        if is_milestone:
+            self.milestones.add(new_agent_id)
+
+        return new_agent_id, clean_payoff_matrix_and_elo
+
+    @final
+    def _prune_opponents(self) -> int:
+        """Prune opponents from the pool to maintain the maximum pool size.
+        Returns:
+            int: The id of the removed agent.
+        """
+        non_milestone_candidates = [
+            agent_id for agent_id in self.agents_ids if agent_id not in self.milestones]
+        # If all agents are milestones, we delete the oldest one
+        if not non_milestone_candidates:
+            deleted_agent_id = self.agents_ids[0]
+        else:
+            deleted_agent_id = non_milestone_candidates[0]
+        self.agents.pop(deleted_agent_id)
+        self.agents_ids.remove(deleted_agent_id)
+        self.available_ids.add(deleted_agent_id)
+        return deleted_agent_id

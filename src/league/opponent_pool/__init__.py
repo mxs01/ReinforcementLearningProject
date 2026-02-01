@@ -1,1 +1,1 @@
-from .base import OpponentPoolBase
+from .opponent_pool import OpponentPool
