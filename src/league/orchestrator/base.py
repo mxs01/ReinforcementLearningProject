@@ -80,7 +80,7 @@ class OrchestratorBase(ABC):
 
         agent._set_model_to_eval()
         # add the agent to the opponent pool and get the new id
-        new_opponent_id, clean_payoff_and_elo = self.get_opponent_pool()._add_opponent(agent)
+        new_opponent_id, clean_payoff_and_elo = self.get_opponent_pool().add_agent(agent)
 
         # get the current elo for the snapshot agent
         current_elo = self.get_matchmaker().get_elo_scorer().get_elo_score(agent_id)
