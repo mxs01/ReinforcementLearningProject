@@ -42,7 +42,7 @@ class OpponentPool:
         """
         clean_payoff_matrix_and_elo = False
         if len(self.agents) >= self.max_pool_size:
-            pruned_id = self._prune_opponents()
+            self._prune_opponents()
             clean_payoff_matrix_and_elo = True
 
         new_agent_id = self.available_ids.pop()
