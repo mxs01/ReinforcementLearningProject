@@ -38,12 +38,12 @@ class OrchestratorBase(ABC):
     def _process_game_result(self, main_agent_id: int, opponent_agent_id: int, score_agent_a: int, score_agent_b: int) -> None:
         """Process the result of a game and update the matchmaking system accordingly.
 
-                Args:
-                        main_agent_id (int): id of the main agent
-                        opponent_agent_id (int): id of the opponent agent
-                        score_agent_a (int): score of the main agent
-                        score_agent_b (int): score of the opponent agent
-                """
+        Args:
+                main_agent_id (int): id of the main agent
+                opponent_agent_id (int): id of the opponent agent
+                score_agent_a (int): score of the main agent
+                score_agent_b (int): score of the opponent agent
+        """
         if main_agent_id == opponent_agent_id:
             return
         if score_agent_a > score_agent_b:
@@ -65,7 +65,6 @@ class OrchestratorBase(ABC):
 
     @final
     def snapshot(self, agent_id: int) -> dict[str, Any]:
-
         # copy the agent instead of only referencing it
         agent = copy.deepcopy(self.get_opponent_pool().get_opponent(agent_id))
 
@@ -88,11 +87,9 @@ class OrchestratorBase(ABC):
 
         if clean_payoff_and_elo:
             self.get_matchmaker().get_elo_scorer().remove_agent(agent_id=new_opponent_id)
-            self.get_matchmaker().get_payoff_matrix().remove_agent(
-                agent_id=new_opponent_id)
+            self.get_matchmaker().get_payoff_matrix().remove_agent(agent_id=new_opponent_id)
 
         # add a new agent with the current elo to the elo scoring system
-        self.get_matchmaker().get_elo_scorer().add_agent(
-            agent_id=new_opponent_id, current_elo=current_elo)
+        self.get_matchmaker().get_elo_scorer().add_agent(agent_id=new_opponent_id, current_elo=current_elo)
         # add a new agent to the payoff matrix
         self.get_matchmaker().get_payoff_matrix().add_agent(agent_id=new_opponent_id)

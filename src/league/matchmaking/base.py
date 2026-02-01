@@ -42,11 +42,9 @@ class AbstractMatchmaker(ABC):
                 matrix_result (float): The result to update in the payoff matrix.
                 elo_result (float): The result to update in the Elo scorer.
         """
-        self.get_payoff_matrix().update_payoff(
-            main_agent_id=self.main_agent_id, opponent_id=opponent_id, matrix_result=matrix_result)
+        self.get_payoff_matrix().update_payoff(main_agent_id=self.main_agent_id, opponent_id=opponent_id, matrix_result=matrix_result)
 
-        self.get_elo_scorer().update_elo(agent_id=self.main_agent_id,
-                                         opponent_id=opponent_id, elo_result=elo_result)
+        self.get_elo_scorer().update_elo(agent_id=self.main_agent_id, opponent_id=opponent_id, elo_result=elo_result)
 
     @abstractmethod
     def sample_opponent(self) -> tuple[int, int]:

@@ -39,8 +39,7 @@ class EloScorer:
                 float: ELO score of the specific agent
         """
         if not agent_id in self.elo_ratings:
-            raise RuntimeError(
-                f"Agent id {agent_id} not found in ELO ratings.")
+            raise RuntimeError(f"Agent id {agent_id} not found in ELO ratings.")
         return self.elo_ratings[agent_id]
 
     def remove_agent(self, agent_id: int) -> None:
@@ -52,8 +51,7 @@ class EloScorer:
         if agent_id in self.elo_ratings:
             del self.elo_ratings[agent_id]
         else:
-            logging.warning(
-                f"Attempted to remove agent id {agent_id} which is not in ELO ratings.")
+            logging.warning(f"Attempted to remove agent id {agent_id} which is not in ELO ratings.")
 
     def add_agent(self, agent_id: int, current_elo: Optional[float] = None) -> None:
         """Add a new agent to the ELO ratings with the initial ELO score.
@@ -83,12 +81,10 @@ class EloScorer:
                         RuntimeError: Raised if the opponent agent id is not found in the ELO ratings.
         """
         if agent_id not in self.elo_ratings:
-            raise RuntimeError(
-                f"Agent id {agent_id} not found in ELO ratings.")
+            raise RuntimeError(f"Agent id {agent_id} not found in ELO ratings.")
 
         if opponent_id not in self.elo_ratings:
-            raise RuntimeError(
-                f"Opponent id {opponent_id} not found in ELO ratings.")
+            raise RuntimeError(f"Opponent id {opponent_id} not found in ELO ratings.")
 
         old_elo = self.elo_ratings[agent_id]
         old_opponent_elo = self.elo_ratings[opponent_id]
@@ -99,10 +95,8 @@ class EloScorer:
         expected_score_agent = self.compute_score(old_opponent_elo, old_elo)
         expected_score_opponent = 1 - expected_score_agent
 
-        new_elo_agent = old_elo + self.k_factor * \
-            (agent_actual_result - expected_score_agent)
-        new_elo_opponent = old_opponent_elo + self.k_factor * \
-            (opponent_actual_result - expected_score_opponent)
+        new_elo_agent = old_elo + self.k_factor * (agent_actual_result - expected_score_agent)
+        new_elo_opponent = old_opponent_elo + self.k_factor * (opponent_actual_result - expected_score_opponent)
         self.elo_ratings[agent_id] = new_elo_agent
         self.elo_ratings[opponent_id] = new_elo_opponent
 
@@ -128,10 +122,8 @@ class EloScorer:
                 tuple[int,int]: agent id, agent id of the most similar opponent
         """
         if agent_id not in self.elo_ratings:
-            raise RuntimeError(
-                f"Agent id {agent_id} not found in ELO ratings.")
+            raise RuntimeError(f"Agent id {agent_id} not found in ELO ratings.")
         if len(self.elo_ratings) < 2:
-            raise RuntimeError(
-                "Not enough agents in ELO ratings to find a similar opponent.")
+            raise RuntimeError("Not enough agents in ELO ratings to find a similar opponent.")
         target_elo = self.elo_ratings[agent_id]
         return agent_id, min(self.elo_ratings, key=lambda other_id: abs(self.elo_ratings[other_id] - target_elo) if other_id != agent_id else float("inf"))

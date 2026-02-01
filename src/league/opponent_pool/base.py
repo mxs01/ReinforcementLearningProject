@@ -25,16 +25,15 @@ class OpponentPoolBase(ABC):
     @final
     def get_opponent(self, agent_id: int) -> AbstractAgent:
         if agent_id not in self.agents_ids:
-            raise RuntimeError(
-                f"Agent id {agent_id} not found in opponent pool.")
+            raise RuntimeError(f"Agent id {agent_id} not found in opponent pool.")
         return self.agents[agent_id]
 
     @final
     def _add_opponent(self, opponent: AbstractAgent, is_milestone: bool = False) -> tuple[int, bool]:
-        """Add an opponent to the OpponentPool 
+        """Add an opponent to the OpponentPool
 
         Args:
-            opponent (AbstractAgent): new agent 
+            opponent (AbstractAgent): new agent
             is_milestone (bool, optional): flag if it is a milestone opponent. Defaults to False.
 
         Returns:
@@ -58,8 +57,7 @@ class OpponentPoolBase(ABC):
         Returns:
             int: The id of the removed agent.
         """
-        non_milestone_candidates = [
-            agent_id for agent_id in self.agents_ids if agent_id not in self.milestones]
+        non_milestone_candidates = [agent_id for agent_id in self.agents_ids if agent_id not in self.milestones]
         # If all agents are milestones, we delete the oldest one
         if not non_milestone_candidates:
             deleted_agent_id = self.agents_ids[0]
