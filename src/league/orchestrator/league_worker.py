@@ -2,7 +2,7 @@ from typing import final, Optional, Literal
 from hockey.hockey_env import HockeyEnv
 import numpy as np
 from dataclasses import dataclass
-from src.league.orchestrator.base import OrchestratorBase
+from src.league.orchestrator.base import Orchestrator
 from league.orchestrator.role_wrapper import RoleWrapper, MainExploiterRole
 
 
@@ -16,7 +16,7 @@ class TransitionState:
 
 
 class LeagueWorker:
-    def __init__(self, env: HockeyEnv, orchestrator: OrchestratorBase, role: Optional[RoleWrapper] = None) -> None:
+    def __init__(self, env: HockeyEnv, orchestrator: Orchestrator, role: Optional[RoleWrapper] = None) -> None:
         self._env = env
         self._orchestrator = orchestrator
         self._transition: list[TransitionState] = []
@@ -51,7 +51,8 @@ class LeagueWorker:
         # Sample opponent based on role or matchmaker
         main_agent_id = agent_id
         role_enum = self._role.role if self._role else None
-        opponent_agent_id = self.get_orchestrator().get_matchmaker().sample_opponent(role_enum)[1]
+        opponent_agent_id = self.get_orchestrator(
+        ).get_matchmaker().sample_opponent(role_enum)[1]
 
         main_agent = self._orchestrator.get_opponent_pool().get_opponent(main_agent_id)
         opponent_agent = self._orchestrator.get_opponent_pool().get_opponent(opponent_agent_id)
@@ -122,7 +123,7 @@ class LeagueWorker:
         }
 
     @final
-    def get_orchestrator(self) -> OrchestratorBase:
+    def get_orchestrator(self) -> Orchestrator:
         return self._orchestrator
 
     @final
@@ -158,6 +159,3 @@ class LeagueWorker:
         """Clean up environment."""
         if self._env is not None:
             self._env.close()
-
-
-

@@ -4,7 +4,6 @@
 @description: This module contains the abstract base class for the orchestrator used in league-based training.
 """
 
-from abc import ABC
 from typing import Any, final
 
 import copy
@@ -14,7 +13,7 @@ from src.league.matchmaking import AbstractMatchmaker
 from src.league.opponent_pool import OpponentPool
 
 
-class OrchestratorBase(ABC):
+class Orchestrator:
     def __init__(self, opponent_pool: OpponentPool, matchmaker: AbstractMatchmaker) -> None:
         self._opponent_pool = opponent_pool
         self._matchmaker = matchmaker
