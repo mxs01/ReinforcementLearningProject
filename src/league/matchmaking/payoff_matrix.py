@@ -78,6 +78,26 @@ class PayOffMatrix:
         # add the new free slot to the list
         self.free_slots.append(matrix_idx)
 
+    @final
+    def add_agent(self, agent_id: int) -> None:
+        """Add a new agent to the payoff matrix.
+        
+        Args:
+            agent_id: The ID of the agent to add
+        """
+        # assign_agent_id handles the actual addition
+        self.assign_agent_id(agent_id)
+
+    @final
+    def remove_agent(self, agent_id: int) -> None:
+        """Remove an agent from the payoff matrix.
+        
+        Args:
+            agent_id: The ID of the agent to remove
+        """
+        if agent_id in self.agent_id_to_matrix_idx:
+            self._remove_pruned_agent(agent_id)
+
     def update_payoff(self, main_agent_id: int, opponent_id: int, result: Literal[1, 0, -1]) -> None:
         """update the payoff matrix after a finished game.
 

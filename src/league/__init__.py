@@ -1,4 +1,4 @@
-from src.league.role_wrapper import (
+from league.orchestrator.role_wrapper import (
     AgentRole,
     RoleWrapper,
     MainAgentRole,

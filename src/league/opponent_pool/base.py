@@ -29,7 +29,7 @@ class OpponentPoolBase(ABC):
         return self.agents[agent_id]
 
     @final
-    def _add_opponent(self, opponent: AbstractAgent, is_milestone: bool = False) -> tuple[int, bool]:
+    def add_agent(self, opponent: AbstractAgent, is_milestone: bool = False) -> tuple[int, bool]:
         """Add an opponent to the OpponentPool
 
         Args:
@@ -41,8 +41,9 @@ class OpponentPoolBase(ABC):
         """
         clean_payoff_matrix_and_elo = False
         if len(self.agents) >= self.max_pool_size:
-            new_agent_id = self._prune_opponents()
+            pruned_id = self._prune_opponents()
             clean_payoff_matrix_and_elo = True
+        
         new_agent_id = self.available_ids.pop()
         self.agents[new_agent_id] = opponent
         self.agents_ids.append(new_agent_id)

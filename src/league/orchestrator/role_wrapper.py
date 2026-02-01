@@ -7,16 +7,19 @@
 
 from abc import ABC, abstractmethod
 from enum import Enum, auto
-from typing import List, Literal, Optional
+from typing import Literal, TYPE_CHECKING, Optional
 import random
+
+if TYPE_CHECKING:
+    from ..matchmaking.payoff_matrix import PayOffMatrix
 
 
 class AgentRole(Enum):
     """Enum defining the different agent roles in the league."""
 
-    MAIN_AGENT = auto()  # The primary agent being trained
-    MAIN_EXPLOITER = auto()  # Exploiter focused on finding weaknesses in main agent
-    LEAGUE_EXPLOITER = auto()  # Exploiter that targets the entire league
+    MAIN_AGENT = auto()
+    MAIN_EXPLOITER = auto()
+    LEAGUE_EXPLOITER = auto()
 
 
 class RoleWrapper(ABC):
@@ -27,19 +30,6 @@ class RoleWrapper(ABC):
         self.wins = 0
         self.draws = 0
         self.losses = 0
-
-    @abstractmethod
-    def sample_opponent_ids(self, available_opponent_ids: List[int], main_agent_id: int) -> int:
-        """Sample an opponent based on the role's specific strategy.
-
-        Args:
-            available_opponent_ids: List of all available opponent IDs in the pool
-            main_agent_id: ID of the current main agent
-
-        Returns:
-            The selected opponent ID
-        """
-        pass
 
     @abstractmethod
     def should_snapshot(self) -> bool:
@@ -59,6 +49,25 @@ class RoleWrapper(ABC):
             self.draws += 1
         else:
             self.losses += 1
+
+    @abstractmethod
+    def sample_opponent_ids(
+        self, 
+        available_opponent_ids: list[int], 
+        main_agent_id: int,
+        payoff_matrix: Optional[PayOffMatrix] = None
+    ) -> int:
+        """Sample an opponent based on the role's specific strategy.
+
+        Args:
+            available_opponent_ids: List of all available opponent IDs in the pool
+            main_agent_id: ID of the current main agent
+            payoff_matrix: Optional PayoffMatrix for PFSP sampling
+
+        Returns:
+            The selected opponent ID
+        """
+        pass
 
     @property
     def win_rate(self) -> float:
@@ -83,36 +92,11 @@ class MainAgentRole(RoleWrapper):
     def __init__(
         self,
         agent_id: int,
-        snapshot_interval: int = 1000,
-        pfsp_probability: float = 0.5,
+        snapshot_interval: int = 5000,
     ) -> None:
         super().__init__(agent_id, AgentRole.MAIN_AGENT)
         self.snapshot_interval = snapshot_interval
-        self.pfsp_probability = pfsp_probability
         self._games_since_snapshot = 0
-
-    def sample_opponent_ids(self, available_opponent_ids: List[int], main_agent_id: int) -> int:
-        """Sample opponent using PFSP from historical versions.
-
-        Args:
-                available_opponent_ids (List[int]): List of available opponent IDs
-                main_agent_id (int): ID of the current main agent
-
-        Returns:
-                int: Selected opponent ID
-        """
-        self._games_since_snapshot += 1
-
-        if not available_opponent_ids:
-            return main_agent_id  # Self-play fallback
-
-        # With probability pfsp_probability, use PFSP, else uniform random
-        if random.random() < self.pfsp_probability:
-            # PFSP: Prefer opponents where we have ~50% win rate (most learning potential)
-            # For now, random selection - could be enhanced with payoff-matrix integration
-            return random.choice(available_opponent_ids)
-        else:
-            return random.choice(available_opponent_ids)
 
     def should_snapshot(self) -> bool:
         """Snapshot periodically based on games played."""
@@ -120,6 +104,34 @@ class MainAgentRole(RoleWrapper):
             self._games_since_snapshot = 0
             return True
         return False
+
+    def sample_opponent_ids(
+        self, 
+        available_opponent_ids: list[int], 
+        main_agent_id: int,
+        payoff_matrix: "PayOffMatrix | None" = None
+    ) -> int:
+        """Sample opponent using PFSP strategy from the league pool.
+
+        Args:
+            available_opponent_ids: List of all available opponent IDs in the pool 
+                                   (includes historical snapshots, weak/strong opponents)
+            main_agent_id: ID of the current main agent
+            payoff_matrix: PayoffMatrix for PFSP sampling
+        Returns:
+            The selected opponent ID
+        """
+        self._games_since_snapshot += 1
+
+        if payoff_matrix is None:
+            # Fallback: uniform random
+            if not available_opponent_ids:
+                raise RuntimeError("No available opponents in the pool.")
+            return random.choice(available_opponent_ids)
+        
+        # Use PayoffMatrix PFSP implementation
+        _, opponent_id = payoff_matrix.sample_match()
+        return opponent_id
 
 
 class MainExploiterRole(RoleWrapper):
@@ -141,20 +153,25 @@ class MainExploiterRole(RoleWrapper):
         self.min_games_before_reset = min_games_before_reset
         self._should_reset = False
 
-    def sample_opponent_ids(self, available_opponent_ids: List[int], main_agent_id: int) -> int:
-        """Always returns the main_agent ID because the main exploiter only plays against this agent.
-
-        Args:
-                available_opponent_ids (List[int]): List of available opponent IDs
-                main_agent_id (int): ID of the current main agent
-
-        Returns:
-                int: main agent ID
-        """
-        return main_agent_id
-
     def should_snapshot(self) -> bool:
         return False
+
+    def sample_opponent_ids(
+        self, 
+        available_opponent_ids: list[int], 
+        main_agent_id: int,
+        payoff_matrix: "PayOffMatrix | None" = None
+    ) -> int:
+        """Always play against the main agent.
+
+        Args:
+            available_opponent_ids: List of available opponent IDs (ignored)
+            main_agent_id: ID of the current main agent
+            payoff_matrix: PayoffMatrix (ignored)
+        Returns:
+            The main agent ID
+        """
+        return main_agent_id
 
     def should_reset_to_main(self) -> bool:
         """Resetting function to restart the main exploiter to prevent from too narrow weakness search
@@ -186,32 +203,36 @@ class LeagueExploiterRole(RoleWrapper):
         agent_id: int,
         snapshot_win_rate_threshold: float = 0.7,
         min_games_before_snapshot: int = 200,
-        pfsp_probability: float = 0.8,
     ) -> None:
         super().__init__(agent_id, AgentRole.LEAGUE_EXPLOITER)
         self.snapshot_win_rate_threshold = snapshot_win_rate_threshold
         self.min_games_before_snapshot = min_games_before_snapshot
-        self.pfsp_probability = pfsp_probability
         self._has_snapshotted = False
 
-    def sample_opponent_ids(self, available_opponent_ids: List[int], main_agent_id: int) -> int:
-        """Sample opponent using PFSP from the league.
+    def sample_opponent_ids(
+        self, 
+        available_opponent_ids: list[int], 
+        main_agent_id: int,
+        payoff_matrix: "PayOffMatrix | None" = None
+    ) -> int:
+        """Sample opponent from entire league pool using PFSP.
 
         Args:
-                available_opponent_ids (List[int]): List of available opponent IDs
-                main_agent_id (int): ID of the current main agent
-
+            available_opponent_ids: List of all available opponent IDs
+            main_agent_id: ID of the current main agent
+            payoff_matrix: PayoffMatrix for PFSP sampling
         Returns:
-                int: Selected opponent ID
+            The selected opponent ID
         """
-        if not available_opponent_ids:
-            return main_agent_id
-
-        # PFSP: Prioritize opponents we struggle against
-        if random.random() < self.pfsp_probability:
+        if payoff_matrix is None:
+            # Fallback: uniform random
+            if not available_opponent_ids:
+                raise RuntimeError("No available opponents in the pool.")
             return random.choice(available_opponent_ids)
-        else:
-            return random.choice(available_opponent_ids)
+        
+        # Use PayoffMatrix PFSP implementation
+        _, opponent_id = payoff_matrix.sample_match()
+        return opponent_id
 
     def should_snapshot(self) -> bool:
         """Check if snapshot should be taken

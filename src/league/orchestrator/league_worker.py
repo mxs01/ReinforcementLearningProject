@@ -3,7 +3,7 @@ from hockey.hockey_env import HockeyEnv
 import numpy as np
 from dataclasses import dataclass
 from src.league.orchestrator.base import OrchestratorBase
-from src.league.role_wrapper import RoleWrapper, MainExploiterRole
+from league.orchestrator.role_wrapper import RoleWrapper, MainExploiterRole
 
 
 @dataclass(frozen=True)
@@ -21,15 +21,6 @@ class LeagueWorker:
         self._orchestrator = orchestrator
         self._transition: list[TransitionState] = []
         self._role = role
-
-    def _sample_opponent_id(self, main_agent_id: int) -> int:
-        """Sample opponent based on role or matchmaker."""
-        if self._role is not None:
-            available_ids = self._orchestrator.get_opponent_pool().agents_ids.copy()
-            return self._role.sample_opponent_ids(available_ids, main_agent_id)
-        else:
-            _, opponent_id = self._orchestrator.get_matchmaker().sample_opponent()
-            return opponent_id
 
     def _determine_outcome(self, score_main: float, score_opp: float) -> Literal["win", "draw", "loss"]:
         """Determine game outcome based on scores."""
@@ -59,7 +50,8 @@ class LeagueWorker:
 
         # Sample opponent based on role or matchmaker
         main_agent_id = agent_id
-        opponent_agent_id = self._sample_opponent_id(main_agent_id)
+        role_enum = self._role.role if self._role else None
+        opponent_agent_id = self.get_orchestrator().get_matchmaker().sample_opponent(role_enum)[1]
 
         main_agent = self._orchestrator.get_opponent_pool().get_opponent(main_agent_id)
         opponent_agent = self._orchestrator.get_opponent_pool().get_opponent(opponent_agent_id)
@@ -85,6 +77,9 @@ class LeagueWorker:
             next_state, rewards, terminated, truncated, info = self._env.step(
                 combined_action)
 
+            # Update done before writing the transition
+            done = terminated or truncated
+
             rewards_opp = self.get_env().get_reward_agent_two(
                 self.get_env().get_info_agent_two())
 
@@ -98,7 +93,6 @@ class LeagueWorker:
 
             state = next_state
             steps += 1
-            done = terminated or truncated
             if done:
                 winner = info.get("winner", None)
 
@@ -166,17 +160,4 @@ class LeagueWorker:
             self._env.close()
 
 
-class MainExploiterWorker(LeagueWorker):
-    def __init__(self, env: HockeyEnv, orchestrator: OrchestratorBase, role: MainExploiterRole) -> None:
-        super().__init__(env, orchestrator, role)
 
-    def _sample_opponent_id(self, main_agent_id: int) -> int:
-        """Sample opponent for the Main Exploiter - always the main agent.
-
-        Args:
-                main_agent_id (int): ID of the main agent
-
-        Returns:
-                int: main agent ID
-        """
-        return main_agent_id

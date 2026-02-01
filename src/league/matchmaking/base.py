@@ -6,6 +6,8 @@
 
 from typing import Optional, final
 from abc import abstractmethod, ABC
+
+from league.orchestrator.role_wrapper import AgentRole
 from src.league.matchmaking.elo_scorer import EloScorer
 from src.league.matchmaking.payoff_matrix import PayOffMatrix
 
@@ -39,17 +41,17 @@ class AbstractMatchmaker(ABC):
 
         Args:
                 opponent_id (int): The ID of the opponent agent.
-                matrix_result (float): The result to update in the payoff matrix.
-                elo_result (float): The result to update in the Elo scorer.
+                matrix_result (float): The result to update in the payoff matrix (1, 0, or -1).
+                elo_result (float): The result to update in the Elo scorer (1.0, 0.5, or 0.0).
         """
-        self.get_payoff_matrix().update_payoff(main_agent_id=self.main_agent_id, opponent_id=opponent_id, matrix_result=matrix_result)
+        self.get_payoff_matrix().update_payoff(main_agent_id=self.main_agent_id, opponent_id=opponent_id, result=matrix_result)
 
         self.get_elo_scorer().update_elo(agent_id=self.main_agent_id, opponent_id=opponent_id, elo_result=elo_result)
 
     @abstractmethod
-    def sample_opponent(self) -> tuple[int, int]:
+    def sample_opponent(self, role: Optional[AgentRole] = None) -> tuple[int, int]:
         """Samples the opponent from the opponent pool.
         Returns:
-                tuple[int, int]: _description_
+                tuple[int, int]: agent id, opponent id
         """
         pass

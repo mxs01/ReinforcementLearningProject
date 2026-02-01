@@ -4,12 +4,17 @@
 @description: The ClassicMatchmaker class extends the AbstractMatchmaker to provide a specific implementation for sampling opponents in a league-based training setting.
 """
 
+from typing import Optional
 from src.league.matchmaking.base import AbstractMatchmaker
 import random
+from league.orchestrator.role_wrapper import AgentRole
 
 
 class ClassicMatchmaker(AbstractMatchmaker):
-    def sample_opponent(self) -> tuple[int, int]:
+    def sample_opponent(self, role: Optional[AgentRole] = None) -> tuple[int, int]:
+        if role is not None and role == AgentRole.MAIN_EXPLOITER:
+            return self.main_agent_id, self.main_agent_id
+
         sampled = random.random()
         if self.epsilon_pfsp < sampled:
             try:
