@@ -82,7 +82,7 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--optimize", action="store_true", default=False, help="Flag to enable Optuna optimization during training.")
         self.add_argument("--n_trials", type=int, default=50, help="Number of trials for Optuna optimization.")
 
-        # --- PPO-specific args (NEW) ---
+        # --- PPO-specific args  ---
         self.add_argument("--gae_lambda", type=float, default=0.95, help="GAE lambda for PPO.")
         self.add_argument("--clip_eps", type=float, default=0.2, help="PPO clip epsilon.")
         self.add_argument("--ent_coef", type=float, default=0.0, help="Entropy coefficient for PPO.")
@@ -95,8 +95,15 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--epsilon", type=float, default=1e-6, help="Numerical epsilon (tanh/logprob stability).")
         self.add_argument("--use_tanh_squash", action="store_true", default=True, help="Use tanh squashing in PPO actor.")
         self.add_argument("--target_kl", type=float, default=None, help="Optional target KL for early stopping (PPO).")
+        # --- opponent selection ---
+        self.add_argument("--resume_path", type=str, default=None, help="Path to a local .pth checkpoint to resume training from.")
+        self.add_argument("--opponent_mode", type=str, default="basic", choices=["basic", "trained", "curriculum"], help="Opponent selection mode.")
+        self.add_argument("--curriculum", type=str, default=None, help="Curriculum schedule string for opponent sampling.")
+        self.add_argument("--selfplay_pool", type=str, default=None, help="Comma-separated list of self-play model paths or a directory.")
+        self.add_argument("--selfplay_update_every", type=int, default=200000, help="How often to snapshot/add self-play models.")
+        self.add_argument("--selfplay_max_pool", type=int, default=8, help="Max number of self-play models to keep.")
 
-        # --- RolloutBuffer (PPO) args (NEW) ---
+        # --- RolloutBuffer (PPO) args ---
         self.add_argument("--rollout_buffer_name", type=str, default="ROLLOUT_BUFFER", help="Rollout buffer registry key.")
         self.add_argument("--rollout_len", type=int, default=2048, help="Number of steps per PPO rollout.")
 

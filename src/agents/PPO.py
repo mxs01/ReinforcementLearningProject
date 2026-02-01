@@ -330,33 +330,49 @@ class PPOAgent(AbstractActorCriticAgent):
         avg_eval_reward: float,
         avg_eval_win_ratio: float,
         save_dir: str | Path = "checkpoints",
+        selection_score: float | None = None,
+        extra_metrics: dict | None = None,
     ) -> dict:
         """
         Local checkpointing:
         checkpoints/{artifact_name}/step_{step}.pth
         checkpoints/{artifact_name}/latest.pth
-        checkpoints/{artifact_name}/best.pth  (if best win_ratio so far in this run)
+        checkpoints/{artifact_name}/best.pth  (if best selection_score so far in this run)
+
+        selection_score:
+        - If provided, used to decide what "best" means.
+        - If None, falls back to avg_eval_win_ratio (Phase A behavior).
         """
         base = Path(save_dir)
         ckpt_dir = base / artifact_name
         ckpt_dir.mkdir(parents=True, exist_ok=True)
 
-        # best tracking (per run/seed)
-        current_best = float(getattr(self, "_eval_win_ratio", -1.0))
-        is_best = float(avg_eval_win_ratio) > current_best
+        if selection_score is None:
+            selection_score = float(avg_eval_win_ratio)
+
+        # best tracking (per run/seed) by selection_score
+        current_best = float(getattr(self, "_eval_best_score", -1e9))
+        is_best = float(selection_score) > current_best
         if is_best:
-            self._eval_win_ratio = float(avg_eval_win_ratio)
+            self._eval_best_score = float(selection_score)
 
         ckpt = {
+            # IMPORTANT for TrainedOpponent compatibility:
             "step": int(step),
-            "agent_config": asdict(self.agent_config) if hasattr(self, "agent_config") else None,
+            "agent_config": self.agent_config,  # dataclass, NOT asdict
             "state_dim": self.state_dim,
             "action_dim": self.action_dim,
             "networks_state_dict": self.networks.state_dict(),
             "optimizers_state_dict": {k: opt.state_dict() for k, opt in self.optimizers.items()},
-            "eval_win_ratio": float(avg_eval_win_ratio),
+
+            # optional metadata (safe if your TrainedOpponent filters keys)
             "eval_reward": float(avg_eval_reward),
+            "eval_win_ratio": float(avg_eval_win_ratio),
+            "selection_score": float(selection_score),
         }
+
+        if extra_metrics is not None:
+            ckpt["extra_metrics"] = dict(extra_metrics)
 
         step_path = ckpt_dir / f"step_{step}.pth"
         latest_path = ckpt_dir / "latest.pth"
@@ -370,13 +386,14 @@ class PPOAgent(AbstractActorCriticAgent):
         logging.info(f"[CKPT] saved : {step_path}")
         logging.info(f"[CKPT] latest: {latest_path}")
         if is_best:
-            logging.info(f"[CKPT] best : {best_path}")
+            logging.info(f"[CKPT] best : {best_path} (score={selection_score:.4f})")
 
         return {
             "step_path": str(step_path),
             "latest_path": str(latest_path),
             "best_path": str(best_path),
             "is_best": bool(is_best),
+            "selection_score": float(selection_score),
         }
 
 
@@ -417,13 +434,24 @@ class PPOAgent(AbstractActorCriticAgent):
             if name in self.optimizers:
                 self.optimizers[name].load_state_dict(opt_state)
 
+        # (optional) keep last eval win ratio for logging/backwards compat
         if "eval_win_ratio" in ckpt:
             self._eval_win_ratio = float(ckpt["eval_win_ratio"])
 
-        step = int(ckpt.get("step", 0))
-        logging.info(f"[CKPT] loaded {path} (step={step})")
-        return step
+        # ✅ ADD THIS: restore best-tracking score for this run
+        if "selection_score" in ckpt:
+            self._eval_best_score = float(ckpt["selection_score"])
+        elif "eval_win_ratio" in ckpt:
+            # fallback for older ckpts
+            self._eval_best_score = float(ckpt["eval_win_ratio"])
 
+        step = int(ckpt.get("step", 0))
+        logging.info(
+            f"[CKPT] loaded {path} (step={step}) "
+            f"eval_win_ratio={getattr(self,'_eval_win_ratio',None)} "
+            f"best_score={getattr(self,'_eval_best_score',None)}"
+        )
+        return step
 
     def _train(self, states, actions, rewards, next_states, dones, weights=None):
         raise NotImplementedError("Use training_step_rollout(...) for PPO.")

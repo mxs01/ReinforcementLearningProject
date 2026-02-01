@@ -14,10 +14,35 @@ from configs.agents import Checkpoint
 class TrainedOpponent:
     def __init__(self, model_path: str, device: Literal["cuda", "cpu"] = "cuda"):
         self.device = device
+
         ckpt_dict = torch.load(model_path, map_location=self.device, weights_only=False)
+
         # stored by training, not needed for inference
         ckpt_dict.pop("step", None)
-        checkpoint = Checkpoint(**ckpt_dict)
+
+        # --- robust: ignore any extra keys that are not part of Checkpoint ---
+        allowed = {
+            "agent_config",
+            "action_dim",
+            "state_dim",
+            "networks_state_dict",
+            "optimizers_state_dict",
+        }
+        filtered = {k: ckpt_dict[k] for k in allowed if k in ckpt_dict}
+
+        missing = allowed - set(filtered.keys())
+        if missing:
+            raise KeyError(
+                f"Checkpoint at '{model_path}' is missing required keys: {sorted(missing)}. "
+                f"Available keys: {sorted(list(ckpt_dict.keys()))}"
+            )
+
+        checkpoint = Checkpoint(**filtered)
+
+        # cache a few fields for act()-logic
+        self.agent_mode = getattr(checkpoint.agent_config, "agent_mode", None)
+        self.use_tanh_squash = bool(getattr(checkpoint.agent_config, "use_tanh_squash", False))
+
         self.agent = init_agent(
             agent_config=checkpoint.agent_config,
             state_dim=checkpoint.state_dim,
@@ -33,10 +58,39 @@ class TrainedOpponent:
 
     @torch.no_grad()
     def act(self, obs: np.ndarray) -> np.ndarray:
+        """
+        Return an action in [-1, 1]^act_dim for the opponent (player two).
+
+        PPO special-case:
+          - policy network returns (mu, log_std, value)
+          - we use deterministic mu (optionally tanh-squashed)
+
+        Non-PPO:
+          - assume policy network returns actions directly
+          - if it returns tuple/list, take first element as best-effort
+        """
         # obs is from env.obs_agent_two(): shape (18,) if keep_mode
         x = torch.tensor(obs, dtype=torch.float32, device=self.device).unsqueeze(0)
-        # expected shape (4,) with keep_mode
-        action = self.policy_network(x).cpu().numpy()[0]
+
+        out = self.policy_network(x)
+
+        # PPO: ActorCriticNetwork forward returns (mu, log_std, value)
+        if self.agent_mode == "PPO":
+            if not isinstance(out, (tuple, list)) or len(out) < 1:
+                raise RuntimeError(
+                    "Expected PPO policy network to return (mu, log_std, value), "
+                    f"got type={type(out)}"
+                )
+            mu = out[0]
+            a = torch.tanh(mu) if self.use_tanh_squash else mu
+            action = a.squeeze(0).detach().cpu().numpy()
+            return np.clip(action, -1, 1)
+
+        # Default: assume out is action tensor
+        if isinstance(out, (tuple, list)):
+            out = out[0]
+
+        action = out.squeeze(0).detach().cpu().numpy()
         return np.clip(action, -1, 1)
 
 

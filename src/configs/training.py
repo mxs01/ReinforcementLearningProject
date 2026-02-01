@@ -56,6 +56,13 @@ class TrainingConfig(BaseConfig):
     rollout_buffer: RolloutBufferConfig | None = None
     wandb_group: Optional[str] = None
     wandb_name_prefix: Optional[str] = None
+    resume_path: Optional[str] = None
+    opponent_mode: str = "basic"  # "basic" | "trained" | "curriculum"
+    curriculum: Optional[str] = None
+    # self-play options (used when opponent_mode="curriculum" and includes selfplay)
+    selfplay_pool: Optional[str] = None  # e.g. "path1,path2,..." or a directory
+    selfplay_update_every: int = 200000
+    selfplay_max_pool: int = 8
 
 @dataclass
 class EvalConfig(BaseConfig):
