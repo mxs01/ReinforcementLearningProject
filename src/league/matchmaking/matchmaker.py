@@ -1,7 +1,7 @@
 """
-	@fileoverview: This module implements a classic matchmaker that samples opponents based on ELO scores and a payoff matrix.
-	@module: league.matchmaking.matchmaker
-	@description: The ClassicMatchmaker class extends the AbstractMatchmaker to provide a specific implementation for sampling opponents in a league-based training setting.
+@fileoverview: This module implements a classic matchmaker that samples opponents based on ELO scores and a payoff matrix.
+@module: league.matchmaking.matchmaker
+@description: The ClassicMatchmaker class extends the AbstractMatchmaker to provide a specific implementation for sampling opponents in a league-based training setting.
 """
 
 from src.league.matchmaking.base import AbstractMatchmaker

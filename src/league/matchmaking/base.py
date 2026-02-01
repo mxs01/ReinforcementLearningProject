@@ -4,7 +4,7 @@
 @description: This module implements an opponent pool to manage different opponent policies in a league setting
 """
 
-from typing import Optional
+from typing import Optional, final
 from abc import abstractmethod, ABC
 from src.league.matchmaking.elo_scorer import EloScorer
 from src.league.matchmaking.payoff_matrix import PayOffMatrix
@@ -16,6 +16,37 @@ class AbstractMatchmaker(ABC):
         self.payoff_matrix = payoff_matrix
         self.epsilon_pfsp = epsilon_pfsp
         self.main_agent_id = main_agent_id
+
+    @final
+    def get_elo_scorer(self) -> EloScorer:
+        return self.scorer
+
+    @final
+    def get_payoff_matrix(self) -> PayOffMatrix:
+        return self.payoff_matrix
+
+    @final
+    def get_main_agent_id(self) -> int:
+        return self.main_agent_id
+
+    @final
+    def set_main_agent_id(self, agent_id: int) -> None:
+        self.main_agent_id = agent_id
+
+    @final
+    def update_matchmaking(self, opponent_id: int, matrix_result: float, elo_result: float) -> None:
+        """Updates both the payoff matrix and the Elo scorer with the results of a match.
+
+        Args:
+                opponent_id (int): The ID of the opponent agent.
+                matrix_result (float): The result to update in the payoff matrix.
+                elo_result (float): The result to update in the Elo scorer.
+        """
+        self.get_payoff_matrix().update_payoff(
+            main_agent_id=self.main_agent_id, opponent_id=opponent_id, matrix_result=matrix_result)
+
+        self.get_elo_scorer().update_elo(agent_id=self.main_agent_id,
+                                         opponent_id=opponent_id, elo_result=elo_result)
 
     @abstractmethod
     def sample_opponent(self) -> tuple[int, int]:
