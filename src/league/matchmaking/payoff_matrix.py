@@ -61,6 +61,10 @@ class PayOffMatrix:
 
         self._clear_matrix_entries_for_agent(matrix_idx)
 
+        # If main agent not set yet, default to first assigned agent
+        if self.main_agent_matrix_idx is None:
+            self.main_agent_matrix_idx = matrix_idx
+
         return matrix_idx
 
     @final
@@ -141,7 +145,8 @@ class PayOffMatrix:
 
         win_score = wins + 0.5 * draws
 
-        return np.divide(win_score, total_games, out=np.full_like(win_score, 0.5), where=total_games != 0)
+        # If no games have been played, return 0.0 (unknown performance)
+        return np.divide(win_score, total_games, out=np.full_like(win_score, 0.0), where=total_games != 0)
 
     @final
     def sample_match(self) -> tuple[int, int]:
@@ -164,7 +169,7 @@ class PayOffMatrix:
         """Sample a opponent based on PFSP sampling. This is more efficient than just doing self learning, because it trains on all previous self play agents weighted by the main agents failure rate.
 
         Returns:
-            int: _description_
+            int: matrix idx of the sampled opponent.
         """
         win_ratios = self.win_ratio[self.main_agent_matrix_idx, :]
 
@@ -195,7 +200,7 @@ class PayOffMatrix:
         """Sample weak opponent to prevent catastrophic forgetting.
 
         Returns:
-            int: idx of the sampled weak opponent.
+            int: matrix idx of the sampled weak opponent.
         """
         win_ratios = self.win_ratio[self.main_agent_matrix_idx, :]
 

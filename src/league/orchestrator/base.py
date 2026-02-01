@@ -9,8 +9,8 @@ from typing import Any, final
 import copy
 import torch
 
-from src.league.matchmaking import AbstractMatchmaker
-from src.league.opponent_pool import OpponentPool
+from league.matchmaking import AbstractMatchmaker
+from league.opponent_pool import OpponentPool
 
 
 class Orchestrator:

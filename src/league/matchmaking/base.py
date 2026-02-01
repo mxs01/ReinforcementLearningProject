@@ -8,8 +8,8 @@ from typing import Optional, final
 from abc import abstractmethod, ABC
 
 from league.orchestrator.role_wrapper import AgentRole
-from src.league.matchmaking.elo_scorer import EloScorer
-from src.league.matchmaking.payoff_matrix import PayOffMatrix
+from league.matchmaking.elo_scorer import EloScorer
+from league.matchmaking.payoff_matrix import PayOffMatrix
 
 
 class AbstractMatchmaker(ABC):

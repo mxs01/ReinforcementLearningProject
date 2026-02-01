@@ -5,7 +5,7 @@
 """
 
 from typing import Optional
-from src.league.matchmaking.base import AbstractMatchmaker
+from league.matchmaking.base import AbstractMatchmaker
 import random
 from league.orchestrator.role_wrapper import AgentRole
 

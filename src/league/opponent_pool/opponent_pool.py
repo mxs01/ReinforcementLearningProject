@@ -5,7 +5,7 @@
 """
 
 from typing import final
-from src.agents.base import AbstractAgent
+from agents.base import AbstractAgent
 
 
 class OpponentPool:

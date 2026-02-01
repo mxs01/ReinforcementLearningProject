@@ -5,13 +5,15 @@
               for population-based training similar to AlphaStar.
 """
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from enum import Enum, auto
 from typing import Literal, TYPE_CHECKING, Optional
 import random
 
 if TYPE_CHECKING:
-    from ..matchmaking.payoff_matrix import PayOffMatrix
+    from league.matchmaking.payoff_matrix import PayOffMatrix
 
 
 class AgentRole(Enum):

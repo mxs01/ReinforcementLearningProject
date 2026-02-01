@@ -3,8 +3,8 @@
 @module: league.evaluation
 """
 
-from src.league.evaluation.base import Evaluator, EvaluationResult
-from league.evaluation.league_evaluator import (
+from .base import Evaluator, EvaluationResult
+from .league_evaluator import (
     BaselineEvaluator,
     LeagueEvaluator,
 )

@@ -2,7 +2,7 @@ from typing import final, Optional, Literal
 from hockey.hockey_env import HockeyEnv
 import numpy as np
 from dataclasses import dataclass
-from src.league.orchestrator.base import Orchestrator
+from league.orchestrator.base import Orchestrator
 from league.orchestrator.role_wrapper import RoleWrapper, MainExploiterRole
 
 

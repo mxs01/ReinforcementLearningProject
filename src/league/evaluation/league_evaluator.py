@@ -9,8 +9,8 @@ from typing import Optional
 import numpy as np
 from hockey.hockey_env import HockeyEnv
 
-from src.agents.base import AbstractAgent
-from src.league.evaluation.base import Evaluator
+from agents.base import AbstractAgent
+from league.evaluation.base import Evaluator
 
 
 class LeagueEvaluator:
