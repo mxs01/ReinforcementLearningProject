@@ -69,7 +69,7 @@ class OrchestratorBase(ABC):
         # copy the agent instead of only referencing it
         agent = copy.deepcopy(self.get_opponent_pool().get_opponent(agent_id))
 
-        # shrink footprint: drop optimizers, move weights to CPU, drop buffers if present
+        # shrink the memory footprint of the snapshot agent
         if hasattr(agent, "optimizers"):
             agent.optimizers = {}
         if hasattr(agent, "networks"):
