@@ -81,7 +81,7 @@ class PayOffMatrix:
     @final
     def add_agent(self, agent_id: int) -> None:
         """Add a new agent to the payoff matrix.
-        
+
         Args:
             agent_id: The ID of the agent to add
         """
@@ -91,7 +91,7 @@ class PayOffMatrix:
     @final
     def remove_agent(self, agent_id: int) -> None:
         """Remove an agent from the payoff matrix.
-        
+
         Args:
             agent_id: The ID of the agent to remove
         """

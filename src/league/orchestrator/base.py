@@ -81,7 +81,6 @@ class Orchestrator:
             self.get_matchmaker().get_payoff_matrix().remove_agent(agent_id=new_opponent_id)
 
         # add a new agent with the current elo to the elo scoring system
-        self.get_matchmaker().get_elo_scorer().add_agent(
-            agent_id=new_opponent_id, current_elo=current_elo)
+        self.get_matchmaker().get_elo_scorer().add_agent(agent_id=new_opponent_id, current_elo=current_elo)
         # add a new agent to the payoff matrix
         self.get_matchmaker().get_payoff_matrix().add_agent(agent_id=new_opponent_id)

@@ -51,8 +51,7 @@ class LeagueWorker:
         # Sample opponent based on role or matchmaker
         main_agent_id = agent_id
         role_enum = self._role.role if self._role else None
-        opponent_agent_id = self.get_orchestrator(
-        ).get_matchmaker().sample_opponent(role_enum)[1]
+        opponent_agent_id = self.get_orchestrator().get_matchmaker().sample_opponent(role_enum)[1]
 
         main_agent = self._orchestrator.get_opponent_pool().get_opponent(main_agent_id)
         opponent_agent = self._orchestrator.get_opponent_pool().get_opponent(opponent_agent_id)
@@ -75,21 +74,18 @@ class LeagueWorker:
 
             # Step environment with both actions combined
             combined_action = np.hstack([action_main, action_opponent])
-            next_state, rewards, terminated, truncated, info = self._env.step(
-                combined_action)
+            next_state, rewards, terminated, truncated, info = self._env.step(combined_action)
 
             # Update done before writing the transition
             done = terminated or truncated
 
-            rewards_opp = self.get_env().get_reward_agent_two(
-                self.get_env().get_info_agent_two())
+            rewards_opp = self.get_env().get_reward_agent_two(self.get_env().get_info_agent_two())
 
             # Accumulate scores
             score_main += rewards
             score_opponent += rewards_opp
 
-            transition = TransitionState(
-                state=obs_main, action=action_main, reward=rewards, next_state=next_state, done=done)
+            transition = TransitionState(state=obs_main, action=action_main, reward=rewards, next_state=next_state, done=done)
             self._transition.append(transition)
 
             state = next_state
@@ -102,8 +98,7 @@ class LeagueWorker:
             outcome = self._determine_outcome(score_main, score_opponent)
             self._role.update_stats(outcome)
 
-        self.get_orchestrator()._process_game_result(main_agent_id=main_agent_id,
-                                                     opponent_agent_id=opponent_agent_id, score_agent_a=score_main, score_agent_b=score_opponent)
+        self.get_orchestrator()._process_game_result(main_agent_id=main_agent_id, opponent_agent_id=opponent_agent_id, score_agent_a=score_main, score_agent_b=score_opponent)
 
         # Check if snapshot should be taken based on role
         snapshot_taken = False
