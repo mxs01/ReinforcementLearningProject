@@ -5,8 +5,7 @@
 
 from .base import Evaluator, EvaluationResult
 from .league_evaluator import (
-    BaselineEvaluator,
-    LeagueEvaluator,
+    LeagueEvaluator
 )
 
 __all__ = [
