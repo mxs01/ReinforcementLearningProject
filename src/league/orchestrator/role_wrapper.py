@@ -175,6 +175,7 @@ class MainExploiterRole(RoleWrapper):
         self.games_played = 0
         self.wins = 0
         self.losses = 0
+        self.draws = 0
 
 
 class LeagueExploiterRole(RoleWrapper):
