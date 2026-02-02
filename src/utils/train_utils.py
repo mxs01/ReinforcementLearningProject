@@ -22,21 +22,24 @@ def train(
     logging.info("Collecting initial warmup steps.")
     for step in range(config.warmup_steps):
         action = train_env.action_space.sample()
+        logging.info(f"Step {step}: Selected action {action} with shape {action.shape}")
         next_state, reward, terminated, truncated, info = train_env.step(action=action)
-        replay_buffer.add_experience(state=state, action=action, reward=reward, next_state=next_state, done=terminated or truncated, log_prob=0.0)
+        replay_buffer.add_experience(state=state, action=action.flatten(), reward=reward, next_state=next_state, done=terminated or truncated, log_prob=0.0)
         state = next_state if not (terminated or truncated) else train_env.reset()[0]
         
         
-    logging.info("Starting BC Pre-training.")
-    for step in range(config.bc_pretrain_steps):
+    # logging.info("Starting BC Pre-training.")
+    # for step in range(config.bc_pretrain_steps):
           
-        batch = replay_buffer.sample_batch(batch_size=config.batch_size)
-        agent.bc_only_update(batch)
-            # train the policy network
+    #     batch = replay_buffer.sample_batch(batch_size=config.batch_size)
+    #     agent.bc_only_update(batch)
 
     logging.info("Starting PPO Training.")
-    for step in range(config.timesteps):
+    for step in range(config.timesteps + config.bc_pretrain_steps):
         action, log_prob = agent.select_action(state=state)
+        action = action.flatten()
+        log_prob = log_prob.flatten()[0]
+        logging.info(f"Step {step}: Selected action {action} with shape {action.shape} and {log_prob.shape}")
         total_reward_for_action = 0.0
         for _ in range(config.action_repeats):
             next_state, reward, terminated, truncated, info = train_env.step(action=action)

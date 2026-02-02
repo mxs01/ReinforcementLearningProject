@@ -139,13 +139,8 @@ class TD3Agent(AbstractActorCriticAgent):
 
         return {"loss_bc_pretrain": loss_bc.item()}
     
-    def training_step(self, batch: Dict[str, torch.Tensor], step: int, weights: torch.Tensor = None) -> tuple[dict, np.ndarray]:
-        states = batch["states"]
-        actions = batch["actions"]
-        rewards = batch["rewards"]
-        next_states = batch["next_states"]
-        dones = batch["dones"]
-        old_log_probs = batch["log_probs"] # Crucial: Stored during interaction
+    def training_step(self, batch, step: int, weights: torch.Tensor = None) -> tuple[dict, np.ndarray]:
+        states, actions, rewards, next_states, dones, old_log_probs = batch
 
         # --- 1. UPDATE CRITICS (Twin TD3 Logic) ---
         with torch.no_grad():
