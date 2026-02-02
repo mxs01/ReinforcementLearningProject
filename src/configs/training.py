@@ -50,6 +50,7 @@ class TrainingConfig(BaseConfig):
     update_frequency: int
     checkpoint_frequency: int
     action_repeats: int
+    bc_pretrain_steps: int
 
 
 @dataclass

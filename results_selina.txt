@@ -1,0 +1,72 @@
+python3 src/eval_checkpoint_2.py --run_path reinforcement_learningws25/HockeyRLAgent/8wme5el5 --tag v62725 --agent_filename TD3 -> gegen strong agent auf small eval set 
+Performance over Evaluation Episodes:
+2026-01-26 16:26:20 | eval:337 | INFO | Average Reward      :     9.43
+2026-01-26 16:26:20 | eval:338 | INFO | Median Reward       :     9.46
+2026-01-26 16:26:20 | eval:339 | INFO | Win Ratio           :     1.00
+2026-01-26 16:26:20 | eval:340 | INFO | Draw Ratio          :     0.00
+2026-01-26 16:26:20 | eval:341 | INFO | Losses Ratio        :     0.00
+
+
+
+reinforcement_learningws25/HockeyRLAgent/TD3:v102959
+best tag from graceful-wind-258
+
+
+
+
+python3 src/eval_checkpoint_2.py --run_path reinforcement_learningws25/HockeyRLAgent/8wme5el5 --tag v62725 --agent_filename TD3 --apply_custom_opponent --opponent_model_filename TD3.pth
+
+ 
+Performance over Evaluation Episodes:
+2026-01-26 16:59:27 | eval:337 | INFO | Average Reward      :     3.85
+2026-01-26 16:59:27 | eval:338 | INFO | Median Reward       :     9.12
+2026-01-26 16:59:27 | eval:339 | INFO | Win Ratio           :     0.75
+2026-01-26 16:59:27 | eval:340 | INFO | Draw Ratio          :     0.01
+2026-01-26 16:59:27 | eval:341 | INFO | Losses Ratio        :     0.24
+
+
+
+python3 src/eval_checkpoint_2.py --run_path reinforcement_learningws25/HockeyRLAgent/8wme5el5 --tag v62725 --agent_filename TD3 --apply_custom_opponent --opponent_model_filename SAC.pth 
+
+Performance over Evaluation Episodes:
+2026-01-26 17:03:49 | eval:337 | INFO | Average Reward      :    -7.18
+2026-01-26 17:03:49 | eval:338 | INFO | Median Reward       :   -11.27
+2026-01-26 17:03:49 | eval:339 | INFO | Win Ratio           :     0.17
+2026-01-26 17:03:49 | eval:340 | INFO | Draw Ratio          :     0.09
+2026-01-26 17:03:49 | eval:341 | INFO | Losses Ratio        :     0.74
+
+
+
+
+proud trained TD3 versus SAC.
+python3 src/eval_checkpoint_2.py --run_path reinforcement_learningws25/HockeyRLAgent/2zdibh1b --tag v92866 --agent_filename TD3 --apply_custom_opponent --opponent_model_filename SAC.pth
+
+Performance over Evaluation Episodes:
+2026-01-26 17:11:35 | eval:339 | INFO | Average Reward      :     9.58
+2026-01-26 17:11:35 | eval:340 | INFO | Median Reward       :     9.60
+2026-01-26 17:11:35 | eval:341 | INFO | Win Ratio           :     1.00
+2026-01-26 17:11:35 | eval:342 | INFO | Draw Ratio          :     0.00
+2026-01-26 17:11:35 | eval:343 | INFO | Losses Ratio        :     0.00
+
+python3 src/eval_checkpoint_2.py --run_path reinforcement_learningws25/HockeyRLAgent/2zdibh1b --tag v92866 --agent_filename TD3 --apply_custom_opponent --opponent_model_filename TD3.pth
+
+Performance over Evaluation Episodes:
+2026-01-26 17:26:38 | eval:339 | INFO | Average Reward      :    -2.23
+2026-01-26 17:26:38 | eval:340 | INFO | Median Reward       :     1.90
+2026-01-26 17:26:38 | eval:341 | INFO | Win Ratio           :     0.52
+2026-01-26 17:26:38 | eval:342 | INFO | Draw Ratio          :     0.05
+2026-01-26 17:26:38 | eval:343 | INFO | Losses Ratio        :     0.43
+
+python3 src/eval_checkpoint_2.py --run_path reinforcement_learningws25/HockeyRLAgent/2zdibh1b --tag v92866 --agent_filename TD3
+
+Performance over Evaluation Episodes:
+2026-01-26 17:32:58 | eval:339 | INFO | Average Reward      :    -8.22
+2026-01-26 17:32:58 | eval:340 | INFO | Median Reward       :   -11.78
+2026-01-26 17:32:58 | eval:341 | INFO | Win Ratio           :     0.15
+2026-01-26 17:32:58 | eval:342 | INFO | Draw Ratio          :     0.20
+2026-01-26 17:32:58 | eval:343 | INFO | Losses Ratio        :     0.65
+
+
+
+Ab hier mit td3-bc-ppo:
+python3 src/eval_checkpoint_2.py --run_path reinforcement_learningws25/HockeyRLAgent/vt2zno8b --tag v371 --agent_filename TD3

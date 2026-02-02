@@ -27,7 +27,7 @@ def main(prefix: Literal["eval", "test"] = "eval") -> None:
         run_path=config.run_path,
         tag=config.tag,
     )
-    checkpoint_dict = torch.load(os.path.join(artifact_dir, f"{config.agent_filename}.pth"), weights_only=False)
+    checkpoint_dict = torch.load(os.path.join(artifact_dir, f"{config.agent_filename}.pth"), weights_only=False, map_location=torch.device('cpu')) # map location for evaluation on cpu)
 
     # TODO: Tidy this hacky part up
     # remove step from checkpoint dict to avoid conflicts

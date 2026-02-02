@@ -18,9 +18,25 @@ def train(
     state, _ = train_env.reset()
 
     rewards = [0.0]
+    
+    logging.info("Collecting initial warmup steps.")
+    for step in range(config.warmup_steps):
+        action = train_env.action_space.sample()
+        next_state, reward, terminated, truncated, info = train_env.step(action=action)
+        replay_buffer.add_experience(state=state, action=action, reward=reward, next_state=next_state, done=terminated or truncated, log_prob=0.0)
+        state = next_state if not (terminated or truncated) else train_env.reset()[0]
+        
+        
+    logging.info("Starting BC Pre-training.")
+    for step in range(config.bc_pretrain_steps):
+          
+        batch = replay_buffer.sample_batch(batch_size=config.batch_size)
+        agent.bc_only_update(batch)
+            # train the policy network
 
+    logging.info("Starting PPO Training.")
     for step in range(config.timesteps):
-        action, _ = agent.select_action(state=state)
+        action, log_prob = agent.select_action(state=state)
         total_reward_for_action = 0.0
         for _ in range(config.action_repeats):
             next_state, reward, terminated, truncated, info = train_env.step(action=action)
@@ -29,8 +45,7 @@ def train(
             if done:
                 break
 
-        replay_buffer.add_experience(state=state, action=action, reward=total_reward_for_action, next_state=next_state, done=done)
-
+        replay_buffer.add_experience(state=state, action=action, reward=total_reward_for_action, next_state=next_state, done=done, log_prob=log_prob)
         rewards[-1] += total_reward_for_action
         if done:
             state, _ = train_env.reset()

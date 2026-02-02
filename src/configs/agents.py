@@ -86,6 +86,7 @@ class TD3AgentConfig(AgentCriticConfig):
     policy_update_freq: int = 2
     alpha_bc: float = 2.5
     eps_ppo: float = 0.2
+    alpha_entropy: float = 0.01
 
 
 @dataclass

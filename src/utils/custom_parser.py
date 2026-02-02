@@ -102,6 +102,9 @@ class TrainingCLIParser(BaseCLIParser):
 
         self.add_argument("--buffer_size", type=int,
                           default=1000000, help="Replay buffer size.")
+        
+        self.add_argument("--bc_pretrain_steps", type=int,
+                          default=1000000, help="Training steps for Behavior Cloning pre-training.")
 
         # optimizer arguments
         # TODO: integrate optuna optimization
