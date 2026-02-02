@@ -3,7 +3,7 @@ from hockey.hockey_env import HockeyEnv
 import numpy as np
 from dataclasses import dataclass
 from league.orchestrator.base import Orchestrator
-from league.orchestrator.role_wrapper import RoleWrapper, MainExploiterRole
+from league.orchestrator.role_wrapper import RoleWrapper, MainExploiterRole, AgentRole
 
 
 @dataclass(frozen=True)
