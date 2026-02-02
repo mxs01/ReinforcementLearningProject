@@ -148,6 +148,13 @@ class PayOffMatrix:
         # If no games have been played, return 0.0 (unknown performance)
         return np.divide(win_score, total_games, out=np.full_like(win_score, 0.0), where=total_games != 0)
 
+    def get_win_ratio(self, main_agent_id: int, opponent_id: int) -> float:
+        """Convenience accessor that returns the win ratio between two agent ids."""
+        idx_main = self.assign_agent_id(main_agent_id)
+        idx_opp = self.assign_agent_id(opponent_id)
+        self.main_agent_matrix_idx = idx_main
+        return float(self.win_ratio[idx_main, idx_opp])
+
     @final
     def sample_match(self) -> tuple[int, int]:
         """Sample a match from the opponent pool based on payoff matrix
@@ -157,6 +164,9 @@ class PayOffMatrix:
         """
         if self.main_agent_matrix_idx is None:
             raise RuntimeError("Main agent is not set in the payoff matrix. You need to run update_payoff at least once before sampling.")
+
+        if len(self.matrix_idx_to_agent_id) <= 1:
+            raise RuntimeError("No opponents available for sampling. At least 2 agents must be registered.")
 
         sampled = random.random()
         if sampled < self.weak_opp_weighting_in_pct:
