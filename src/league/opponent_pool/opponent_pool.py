@@ -15,7 +15,7 @@ class OpponentPool:
         self.agents = {}
         self.agents_ids: list[int] = []
 
-        self.available_ids = set()
+        self.available_ids = set(range(max_pool_size))
 
         self.milestones = set()
 
@@ -24,7 +24,8 @@ class OpponentPool:
     @final
     def get_opponent(self, agent_id: int) -> AbstractAgent:
         if agent_id not in self.agents_ids:
-            raise RuntimeError(f"Agent id {agent_id} not found in opponent pool.")
+            raise RuntimeError(
+                f"Agent id {agent_id} not found in opponent pool.")
         return self.agents[agent_id]
 
     @final
@@ -57,10 +58,12 @@ class OpponentPool:
         Returns:
             int: The id of the removed agent.
         """
-        non_milestone_candidates = [agent_id for agent_id in self.agents_ids if agent_id not in self.milestones]
+        non_milestone_candidates = [
+            agent_id for agent_id in self.agents_ids if agent_id not in self.milestones]
         # If all agents are milestones, we delete the oldest one
         if not non_milestone_candidates:
             deleted_agent_id = self.agents_ids[0]
+            self.milestones.remove(deleted_agent_id)
         else:
             deleted_agent_id = non_milestone_candidates[0]
         self.agents.pop(deleted_agent_id)
