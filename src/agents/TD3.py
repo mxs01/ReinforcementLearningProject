@@ -113,8 +113,8 @@ class TD3Agent(AbstractActorCriticAgent):
             np.ndarray: selected action
         """
         state = torch.tensor(state, dtype=torch.float32, device=self.device)
-        action = self.networks["policy"](state)
-        action = action.clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
+        mu, std = self.networks["policy"](state)
+        action = mu.clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
 
         return action
     
@@ -140,7 +140,11 @@ class TD3Agent(AbstractActorCriticAgent):
         return {"loss_bc_pretrain": loss_bc.item()}
     
     def training_step(self, batch, step: int, weights: torch.Tensor = None) -> tuple[dict, np.ndarray]:
-        states, actions, rewards, next_states, dones, old_log_probs = batch
+        batch_tensors = [
+            torch.as_tensor(x, dtype=torch.float32, device=self.device) 
+            for x in batch
+        ]
+        states, actions, rewards, next_states, dones, old_log_probs = batch_tensors
 
         # --- 1. UPDATE CRITICS (Twin TD3 Logic) ---
         with torch.no_grad():

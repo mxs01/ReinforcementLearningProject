@@ -13,10 +13,17 @@ from utils.wb import download_model_artifact
 from configs.agents import Checkpoint
 import wandb
 from typing import Literal
+import sys
 
 
 def main(prefix: Literal["eval", "test"] = "eval") -> None:
     """Main logic for the model evaluation"""
+    
+    run_path_provided = "--run_path" in sys.argv
+    
+    if agent is None and not run_path_provided:
+        raise ValueError("You must provide an agent or a run path.")
+    
     config = EvalCLIParser().parse_to_dataclass()
     setup_logger(config.log_level, config.file_logging)
 
