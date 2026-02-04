@@ -21,7 +21,7 @@ from league.evaluation import LeagueEvaluator
 from opponents.basic_opponent_wrapper import BasicOpponentWrapper
 from replay_buffer import init_replay_buffer
 from utils import LeagueCLIParser, setup_logger
-from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, PROJECT_NAME, TRAINING_SEEDS
+from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, PROJECT_NAME
 from configs import LeagueTrainingConfig
 from replay_buffer import AbstractReplayBuffer
 
@@ -144,26 +144,27 @@ def train_league(
                     evaluator.update_exploiter(agent)
 
         # === EVALUATION & CHECKPOINTING (outside worker loop, only for main agent) ===
-        
+
         # Periodic evaluation of main agent against baselines
         if evaluator is not None and total_steps % config.eval_frequency == 0 and total_steps > config.warmup_steps:
-            logging.info(f"Running baseline evaluation at step {total_steps}...")
+            logging.info(
+                f"Running baseline evaluation at step {total_steps}...")
             main_agent = orchestrator.get_opponent_pool().get_opponent(main_agent_id)
             eval_metrics = evaluator.evaluate_all(main_agent, step=total_steps)
             wandb.log(eval_metrics)
-            
+
             # Track best model based on strong opponent win rate
             strong_win_rate = eval_metrics.get("eval/strong/win_rate", 0.0)
             logging.info(
-                f"Eval: weak={eval_metrics.get('eval/weak/win_rate', 0):.2%}, "
-                f"strong={strong_win_rate:.2%}")
-            
+                f"Eval: weak={eval_metrics.get('eval/weak/win_rate', 0):.2%}, " f"strong={strong_win_rate:.2%}")
+
             # Save checkpoint with eval metrics
             if total_steps % config.checkpoint_frequency == 0:
                 main_agent.save_checkpoint_without_eval(
                     artifact_name=f"{config.agent.agent_mode}_main_agent",
                     step=total_steps,
-                    avg_eval_reward=eval_metrics.get("eval/strong/avg_score_diff", 0.0),
+                    avg_eval_reward=eval_metrics.get(
+                        "eval/strong/avg_score_diff", 0.0),
                     avg_eval_win_ratio=strong_win_rate,
                 )
 
@@ -202,11 +203,11 @@ def main() -> None:
         logging.info(f"{key:<15}: {value!s:>10}")
 
     if config.baseline_only:
-        logging.info("Baseline-only mode enabled: exploiters and snapshots are disabled.")
+        logging.info(
+            "Baseline-only mode enabled: exploiters and snapshots are disabled.")
         if config.opponent_pool_size < 3:
             raise ValueError(
-                "baseline_only requires opponent_pool_size >= 3 (main + weak + strong)."
-            )
+                "baseline_only requires opponent_pool_size >= 3 (main + weak + strong).")
 
     # Initialize league components
     opponent_pool = OpponentPool(max_pool_size=config.opponent_pool_size)
@@ -278,8 +279,8 @@ def main() -> None:
     snapshot_interval = config.main_agent_snapshot_frequency
     if config.disable_snapshots:
         snapshot_interval = 10**12
-    main_role = MainAgentRole(
-        agent_id=main_agent_id, snapshot_interval=config.main_agent_snapshot_frequency)
+    main_role = MainAgentRole(agent_id=main_agent_id,
+                              snapshot_interval=snapshot_interval)
     main_worker = LeagueWorker(
         env=train_env, orchestrator=orchestrator, role=main_role)
 

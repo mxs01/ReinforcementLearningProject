@@ -69,7 +69,7 @@ class BasicOpponentWrapper(AbstractAgent):
         """
         return {}
 
-    def _train(self, states, actions, rewards, next_states, dones) -> dict:
+    def _train(self, states:np.ndarray, actions:np.ndarray, rewards:np.ndarray, next_states:np.ndarray, dones:np.ndarray) -> dict:
         """No-op for BasicOpponent (doesn't support training).
 
         Returns:
