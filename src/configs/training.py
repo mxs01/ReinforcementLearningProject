@@ -33,9 +33,6 @@ class TrainingConfig(BaseConfig):
             agent (AgentConfig): Configuration for the agent.
             replay_buffer (ReplayBufferConfig): Configuration for the replay buffer.
             batch_size (int): Batch size for training.
-            policy_lr (float): Learning rate for the policy optimizer.
-            critic_lr (float): Learning rate for the critic optimizer.
-            gamma (float): Discount factor for future rewards.
             optimize (bool): Flag to enable/disable optimization.
     """
 

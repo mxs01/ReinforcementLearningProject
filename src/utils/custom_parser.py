@@ -109,7 +109,7 @@ class TrainingCLIParser(BaseCLIParser):
 
         agent_mode = args.pop("agent_mode")
 
-        agent_config = create_agent_config(agent_mode, **args)
+        agent_config = create_agent_config(agent_mode, args)
 
         replay_buffer_config = ReplayBufferConfig(
             buffer_name=args.pop("replay_buffer"),
@@ -223,7 +223,7 @@ class LeagueCLIParser(TrainingCLIParser):
             raise ValueError(
                 f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
 
-        agent_config = create_agent_config(agent_mode, **args)
+        agent_config = create_agent_config(agent_mode, args)
 
         replay_buffer_config = ReplayBufferConfig(
             buffer_name=args.pop("replay_buffer"),
