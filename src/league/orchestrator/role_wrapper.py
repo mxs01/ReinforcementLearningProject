@@ -143,7 +143,6 @@ class MainExploiterRole(RoleWrapper):
         super().__init__(agent_id, AgentRole.MAIN_EXPLOITER)
         self.reset_win_rate_threshold = reset_win_rate_threshold
         self.min_games_before_reset = min_games_before_reset
-        self._should_reset = False
 
     def should_snapshot(self) -> bool:
         return False

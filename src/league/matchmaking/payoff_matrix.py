@@ -23,7 +23,7 @@ class PayOffMatrix:
         self.agent_id_to_matrix_idx = {}
         self.matrix_idx_to_agent_id = {}
 
-        # opponent pool size + 1 to account for the main policy
+        #         # opponent_pool_size already includes the main policy; allocate a square payoff matrix
         self.counts = np.zeros((opponent_pool_size, opponent_pool_size, 3), dtype=int)
 
         # list of free slots in the payoff matrix
@@ -66,10 +66,6 @@ class PayOffMatrix:
             self.main_agent_matrix_idx = matrix_idx
 
         return matrix_idx
-
-    @final
-    def _reset_matrix(self) -> None:
-        self.counts = np.zeros((self.opponent_pool_size, self.opponent_pool_size, 3), dtype=int)
 
     @final
     def _remove_pruned_agent(self, pruned_agent_id: int) -> None:

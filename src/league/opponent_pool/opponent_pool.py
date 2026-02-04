@@ -21,12 +21,12 @@ class OpponentPool:
         # Agents that should never be removed
         self.never_delete: set[int] = set()
 
-        self.idx = 0
 
     @final
     def get_opponent(self, agent_id: int) -> AbstractAgent:
         if agent_id not in self.agents_ids:
-            raise RuntimeError(f"Agent id {agent_id} not found in opponent pool.")
+            raise RuntimeError(
+                f"Agent id {agent_id} not found in opponent pool.")
         return self.agents[agent_id]
 
     @final
@@ -51,7 +51,8 @@ class OpponentPool:
             self._prune_opponents()
             clean_payoff_matrix_and_elo = True
 
-        new_agent_id = self.available_ids.pop()
+        new_agent_id = min(self.available_ids)
+        self.available_ids.remove(new_agent_id)
         self.agents[new_agent_id] = opponent
         self.agents_ids.append(new_agent_id)
         if is_milestone:
@@ -77,19 +78,22 @@ class OpponentPool:
             RuntimeError: If all agents are marked as never_delete.
         """
         # First try: remove non-milestone, non-never_delete agents
-        candidates = [agent_id for agent_id in self.agents_ids if agent_id not in self.milestones and agent_id not in self.never_delete]
+        candidates = [
+            agent_id for agent_id in self.agents_ids if agent_id not in self.milestones and agent_id not in self.never_delete]
 
         if candidates:
             deleted_agent_id = candidates[0]
         else:
             # Second try: remove milestone agents (but not never_delete)
-            milestone_candidates = [agent_id for agent_id in self.agents_ids if agent_id in self.milestones and agent_id not in self.never_delete]
+            milestone_candidates = [
+                agent_id for agent_id in self.agents_ids if agent_id in self.milestones and agent_id not in self.never_delete]
             if milestone_candidates:
                 deleted_agent_id = milestone_candidates[0]
                 self.milestones.remove(deleted_agent_id)
             else:
                 # All remaining agents are never_delete - cannot prune
-                raise RuntimeError("Cannot prune opponent pool: all agents are marked as never_delete. " "Increase max_pool_size or reduce never_delete agents.")
+                raise RuntimeError(
+                    "Cannot prune opponent pool: all agents are marked as never_delete. " "Increase max_pool_size or reduce never_delete agents.")
 
         self.agents.pop(deleted_agent_id)
         self.agents_ids.remove(deleted_agent_id)

@@ -71,15 +71,3 @@ def test_consistency_metric() -> None:
 
     assert consistency < 1.0
 
-
-# def test_league_evaluator_all_baselines() -> None:
-#     evaluator = LeagueEvaluator(env=None,
-#                                 weak_opponent=HockeyEnv_BasicOpponent(
-#                                     weak_opponent=True),
-#                                 strong_opponent=HockeyEnv_BasicOpponent(
-#                                     weak_opponent=False),
-#                                 main_exploiter=None
-#                                 )
-#     baselines = evaluator.get_all_baseline_ids()
-#     assert isinstance(baselines, list)
-#     assert all(isinstance(baseline_id, int) for baseline_id in baselines)

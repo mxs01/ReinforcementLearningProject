@@ -26,36 +26,36 @@ class Orchestrator:
     def get_opponent_pool(self) -> OpponentPool:
         return self._opponent_pool
 
-    def _process_game_result(self, main_agent_id: int, opponent_agent_id: int, score_agent_a: int, score_agent_b: int) -> None:
+    def _process_game_result(self, main_agent_id: int, opponent_agent_id: int, score_agent_a: float, score_agent_b: float) -> None:
         """Process the result of a game and update the matchmaking system accordingly.
 
         Args:
                 main_agent_id (int): id of the main agent
                 opponent_agent_id (int): id of the opponent agent
-                score_agent_a (int): score of the main agent
-                score_agent_b (int): score of the opponent agent
+                score_agent_a (float): score of the main agent
+                score_agent_b (float): score of the opponent agent
         """
         if main_agent_id == opponent_agent_id:
             return
         if score_agent_a > score_agent_b:
-            maxtrix_score = 1
+            matrix_score = 1
             elo_result = 1
         elif score_agent_a == score_agent_b:
-            maxtrix_score = 0.0
+            matrix_score = 0.0
             elo_result = 0.5
         else:
-            maxtrix_score = -1
+            matrix_score = -1
             elo_result = 0
 
         self.get_matchmaker().set_main_agent_id(main_agent_id)
         self.get_matchmaker().update_matchmaking(
             opponent_id=opponent_agent_id,
-            matrix_result=maxtrix_score,
+            matrix_result=matrix_score,
             elo_result=elo_result,
         )
 
     @final
-    def snapshot(self, agent_id: int) -> dict[str, Any]:
+    def snapshot(self, agent_id: int) -> None:
         # copy the agent instead of only referencing it
         agent = copy.deepcopy(self.get_opponent_pool().get_opponent(agent_id))
 
