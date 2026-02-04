@@ -1,8 +1,7 @@
 from configs.agents import AgentConfig, SACAgentConfig, TD3AgentConfig
-from configs.training import TrainingConfig
 
 
-def create_agent_config(agent_type: str, **kwargs) -> AgentConfig:
+def create_agent_config(agent_type: str, **kwargs: dict) -> AgentConfig:
     """Utility factory method to create agent configs
 
     Args:

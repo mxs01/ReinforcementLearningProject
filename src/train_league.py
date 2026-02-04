@@ -26,6 +26,11 @@ from configs import LeagueTrainingConfig
 from replay_buffer import AbstractReplayBuffer
 
 
+def _is_loggable_role(role_name: str) -> bool:
+    """Return True if role should create W&B dashboard entries."""
+    return role_name in {"main_agent", "main_exploiter", "league_exploiter"}
+
+
 def train_league(
     orchestrator: Orchestrator,
     main_worker: LeagueWorker,
@@ -86,17 +91,20 @@ def train_league(
                 f"Opponent: {result['opponent_id']}"
             )
 
-            # WandB logging
-            wandb.log(
-                {
-                    f"agent_{agent_id}/episode_score": result["score_main"],
-                    f"agent_{agent_id}/opponent_score": result["score_opponent"],
-                    f"agent_{agent_id}/episode_steps": result["steps"],
-                    f"agent_{agent_id}/win_rate": worker.get_role().win_rate,
-                    "total_steps": total_steps,
-                    "total_episodes": total_episodes,
-                }
-            )
+            # WandB logging - only for main agent and exploiters (avoid extra dashboards)
+            # main_agent, main_exploiter, league_exploiter
+            role_name = worker.get_role().role.name.lower()
+            if _is_loggable_role(role_name):
+                wandb.log(
+                    {
+                        f"{role_name}/episode_score": result["score_main"],
+                        f"{role_name}/opponent_score": result["score_opponent"],
+                        f"{role_name}/episode_steps": result["steps"],
+                        f"{role_name}/win_rate": worker.get_role().win_rate,
+                        "total_steps": total_steps,
+                        "total_episodes": total_episodes,
+                    }
+                )
 
             if result["snapshot_taken"]:
                 logging.info(f"Snapshot taken for agent {agent_id}")
@@ -122,12 +130,13 @@ def train_league(
                         step=total_steps,
                     )
 
-                wandb.log(
-                    {
-                        f"agent_{agent_id}/loss": loss,
-                        "total_steps": total_steps,
-                    }
-                )
+                if _is_loggable_role(role_name):
+                    wandb.log(
+                        {
+                            f"{role_name}/loss": loss,
+                            "total_steps": total_steps,
+                        }
+                    )
 
             # Check for MainExploiter reset
             if worker.check_exploiter_reset():

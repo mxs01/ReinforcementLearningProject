@@ -71,3 +71,61 @@ def test_consistency_metric() -> None:
 
     assert consistency < 1.0
 
+
+class TestLeagueEvaluatorExploiterEnv:
+    """Tests for LeagueEvaluator's exploiter environment handling."""
+
+    def test_hockey_env_direct_instantiation_has_obs_agent_two(self) -> None:
+        """Test that directly instantiated HockeyEnv has obs_agent_two() method.
+
+        Direct instantiation is preferred over gym.make() when custom methods
+        like obs_agent_two() are needed, as gym.make() wraps the env in
+        OrderEnforcing which hides these methods.
+        """
+        from hockey.hockey_env import HockeyEnv
+
+        # Direct instantiation - the clean way
+        env = HockeyEnv()
+
+        # Reset to initialize the environment state
+        env.reset()
+
+        # obs_agent_two() should be directly accessible
+        assert hasattr(env, "obs_agent_two")
+
+        # Verify the method returns valid observation
+        obs_two = env.obs_agent_two()
+        assert obs_two is not None
+        assert hasattr(obs_two, "__len__")  # Should be array-like
+
+        env.close()
+
+    def test_league_evaluator_exploiter_evaluation_runs(self) -> None:
+        """Test that LeagueEvaluator can evaluate against an exploiter without AttributeError."""
+        from unittest.mock import MagicMock
+        from league.evaluation.league_evaluator import LeagueEvaluator
+
+        # Create mock agents
+        mock_agent = MagicMock()
+        mock_agent.select_action.return_value = [0.0, 0.0, 0.0, 0.0]
+        mock_agent._set_model_to_eval = MagicMock()
+
+        mock_exploiter = MagicMock()
+        mock_exploiter.select_action.return_value = [0.0, 0.0, 0.0, 0.0]
+        mock_exploiter._set_model_to_eval = MagicMock()
+
+        # Create evaluator with exploiter
+        evaluator = LeagueEvaluator(
+            num_episodes_per_opponent=1,  # Just 1 episode for speed
+            include_exploiter=True,
+            exploiter=mock_exploiter,
+        )
+
+        try:
+            # This should not raise AttributeError anymore
+            result = evaluator._evaluate_against_exploiter(mock_agent)
+            assert result is not None
+            assert result.opponent_name == "exploiter"
+            assert result.total_games == 1
+        finally:
+            evaluator.close()

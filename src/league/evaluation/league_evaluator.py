@@ -59,11 +59,12 @@ class LeagueEvaluator:
         if self._exploiter is None or not self._include_exploiter:
             return None
 
-        import gymnasium as gym
+        from hockey.hockey_env import HockeyEnv
 
-        # Für Exploiter brauchen wir Hockey-v0 (2-Spieler ohne eingebauten Gegner)
+        # Direkte Instanziierung statt gym.make() - gibt direkten Zugriff auf
+        # benutzerdefinierte Methoden wie obs_agent_two() ohne .unwrapped
         if self._exploiter_env is None:
-            self._exploiter_env = gym.make("Hockey-v0", disable_env_checker=True)
+            self._exploiter_env = HockeyEnv()
 
         outcomes = []
         rewards = []

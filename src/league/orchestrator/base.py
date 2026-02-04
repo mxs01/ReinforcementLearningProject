@@ -4,7 +4,7 @@
 @description: This module contains the abstract base class for the orchestrator used in league-based training.
 """
 
-from typing import Any, final
+from typing import final
 
 import copy
 import torch
