@@ -104,7 +104,7 @@ class PayOffMatrix:
         Args:
             main_policy (int): Index of the main policy
             opponent_id (int): Id of the opponent policy
-            result (Literal[1,0,-1]): Result of the game
+            result (Literal[1,0,-1]): Result of the game (1 = main win, 0 = draw, -1 = main loss)
         """
         idx_main = self.assign_agent_id(main_agent_id)
         idx_opp = self.assign_agent_id(opponent_id)

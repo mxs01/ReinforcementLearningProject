@@ -61,8 +61,6 @@ class LeagueEvaluator:
 
         from hockey.hockey_env import HockeyEnv
 
-        # Direkte Instanziierung statt gym.make() - gibt direkten Zugriff auf
-        # benutzerdefinierte Methoden wie obs_agent_two() ohne .unwrapped
         if self._exploiter_env is None:
             self._exploiter_env = HockeyEnv()
 

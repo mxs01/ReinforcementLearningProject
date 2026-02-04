@@ -39,7 +39,7 @@ def train_league(
     main_exploiter_id: Optional[int],
     league_exploiter_id: Optional[int],
     config: LeagueTrainingConfig,
-    replay_buffer: AbstractReplayBuffer,
+    replay_buffers: dict[int, AbstractReplayBuffer],
     evaluator: Optional[LeagueEvaluator] = None,
 ) -> None:
     """League based training loop with baseline evaluation.
@@ -52,7 +52,7 @@ def train_league(
         main_exploiter_id: ID of main exploiter in the pool (if enabled)
         league_exploiter_id: ID of league exploiter in the pool (if enabled)
         config: Training configuration
-        replay_buffer: Replay buffer for experience storage
+        replay_buffers: Replay buffers for experience storage (separate per training agent)
         evaluator: LeagueEvaluator for baseline evaluation (Hockey-One-v0)
     """
 
@@ -61,13 +61,17 @@ def train_league(
     total_episodes = 0
     total_steps = 0
     all_workers = [main_worker, *exploiter_workers]
+    agent_steps = {worker.get_role().agent_id: 0 for worker in all_workers}
+    last_train_step = {worker.get_role().agent_id: 0 for worker in all_workers}
 
     while total_steps < config.timesteps:
-        trained_this_iteration = False
         # Run episodes for all workers
         for worker in all_workers:
             agent_id = worker.get_role().agent_id
             agent = orchestrator.get_opponent_pool().get_opponent(agent_id)
+            replay_buffer = replay_buffers.get(agent_id)
+            if replay_buffer is None:
+                raise ValueError(f"Missing replay buffer for agent_id={agent_id}. Expected one buffer per training agent.")
 
             # Run an episode
             result = worker.run_episode(agent_id=agent_id)
@@ -83,6 +87,7 @@ def train_league(
                 )
 
             total_steps += result["steps"]
+            agent_steps[agent_id] += result["steps"]
             total_episodes += 1
 
             # Log episode results
@@ -111,13 +116,13 @@ def train_league(
                 logging.info(f"Snapshot taken for agent {agent_id}")
                 wandb.log({"snapshots/count": len(orchestrator.get_opponent_pool().get_agent_ids())})
 
-            # Training step if enough samples (only once per iteration)
-            if not trained_this_iteration and total_steps > config.warmup_steps and total_steps % config.train_frequency == 0:
+            # Training step per agent (separate replay buffer per role)
+            if agent_steps[agent_id] > config.warmup_steps and agent_steps[agent_id] - last_train_step[agent_id] >= config.train_frequency:
                 if config.replay_buffer.buffer_name == "PRIORITIZED":
                     batch, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
                     loss, td_errors = agent.training_step(
                         batch=batch,
-                        step=total_steps,
+                        step=agent_steps[agent_id],
                         weights=weights,
                     )
                     replay_buffer.update_priorities(
@@ -128,7 +133,7 @@ def train_league(
                     batch = replay_buffer.sample_batch(batch_size=config.batch_size)
                     loss, _ = agent.training_step(
                         batch=batch,
-                        step=total_steps,
+                        step=agent_steps[agent_id],
                     )
 
                 if _is_loggable_role(role_name):
@@ -138,7 +143,7 @@ def train_league(
                             "total_steps": total_steps,
                         }
                     )
-                trained_this_iteration = True
+                last_train_step[agent_id] = agent_steps[agent_id]
 
             # Check for MainExploiter reset
             if worker.check_exploiter_reset():
@@ -239,8 +244,7 @@ def main() -> None:
     logging.info(f"  Strong opponent added with ID {strong_id} (never_delete=True)")
 
     # Setup the Hockey environment for two-player league play
-    # HockeyEnv direkt instanziiert (nicht über gym.make) für direkten Zugriff
-    # auf obs_agent_two(), get_reward_agent_two() etc.
+    # Direct interaction to ignore OrderEnforcing wrapper
     train_env = HockeyEnv()
     state_shape = train_env.observation_space.shape
 
@@ -342,9 +346,6 @@ def main() -> None:
     logging.info(f"League initialized with {len(opponent_pool.get_agent_ids())} agents")
 
     # Initialize League Evaluator with built-in baselines (Hockey-One-v0)
-    # - weak: BasicOpponent mit weak=True (leicht zu schlagen)
-    # - strong: BasicOpponent mit weak=False (Ziel zum Schlagen)
-    # - exploiter: Optional der aktuelle MainExploiter
     logging.info("Initializing League Evaluator with weak/strong baselines...")
     evaluator = LeagueEvaluator(
         num_episodes_per_opponent=config.eval_episodes,
@@ -353,9 +354,15 @@ def main() -> None:
     )
     logging.info("League Evaluator initialized.")
 
-    # Initialize replay buffer
-    logging.info(f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
-    replay_buffer = init_replay_buffer(config.replay_buffer)
+    # Initialize replay buffers (one per training agent)
+    logging.info(f"Initializing replay buffers: {config.replay_buffer.buffer_name}")
+    replay_buffers: dict[int, AbstractReplayBuffer] = {
+        main_agent_id: init_replay_buffer(config.replay_buffer),
+    }
+    if main_exploiter_id is not None:
+        replay_buffers[main_exploiter_id] = init_replay_buffer(config.replay_buffer)
+    if league_exploiter_id is not None:
+        replay_buffers[league_exploiter_id] = init_replay_buffer(config.replay_buffer)
 
     # Start training
     try:
@@ -367,7 +374,7 @@ def main() -> None:
             main_exploiter_id=main_exploiter_id,
             league_exploiter_id=league_exploiter_id,
             config=config,
-            replay_buffer=replay_buffer,
+            replay_buffers=replay_buffers,
             evaluator=evaluator,
         )
     finally:

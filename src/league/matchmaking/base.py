@@ -1,7 +1,7 @@
 """
-@fileoverview: This class is an abstract base class for the opponent pool used in league-based training.
-@module: league.opponent_pool.opponent_pool
-@description: This module implements an opponent pool to manage different opponent policies in a league setting
+@fileoverview: This module defines AbstractMatchmaker, an abstract base class for matchmakers used in league-based training.
+@module: league.matchmaking.base
+@description: This module provides core matchmaking abstractions for selecting opponents based on Elo scores and payoff matrices in a league setting.
 """
 
 from typing import Optional, final

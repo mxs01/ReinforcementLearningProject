@@ -1,9 +1,20 @@
-from typing import final, Optional, Literal
+from typing import final, Optional, Literal, TypedDict
 from hockey.hockey_env import HockeyEnv
 import numpy as np
 from dataclasses import dataclass
 from league.orchestrator.base import Orchestrator
 from league.orchestrator.role_wrapper import RoleWrapper, MainExploiterRole
+
+
+class EpisodeResult(TypedDict):
+    winner: Optional[int]
+    score_main: float
+    score_opponent: float
+    steps: int
+    transitions: list["TransitionState"]
+    snapshot_taken: bool
+    main_id: int
+    opponent_id: int
 
 
 @dataclass(frozen=True)
@@ -35,7 +46,7 @@ class LeagueWorker:
         self._transition = []
 
     @final
-    def run_episode(self, agent_id: int) -> list[TransitionState]:
+    def run_episode(self, agent_id: int) -> EpisodeResult:
         # Clear transitions from previous episode
         self._reset_transitions()
 

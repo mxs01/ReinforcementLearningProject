@@ -1,7 +1,7 @@
 """
-@fileoverview: Abstract base class for opponent pools in a league setting.
-@module: league.opponent_pool.base
-@description: This module defines the abstract base class for opponent pools used in league-based training
+@fileoverview: Concrete implementation of an opponent pool in a league setting.
+@module: league.opponent_pool.opponent_pool
+@description: This module defines the OpponentPool class, a concrete implementation for managing opponents used in league-based training.
 """
 
 from typing import final
