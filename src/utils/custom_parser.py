@@ -173,7 +173,11 @@ class EvalCLIParser(BaseCLIParser):
                           help="Tag of the artifact to download.")
 
     def parse_to_dataclass(self) -> EvalConfig:
-        args = vars(self.parse_args())
+        known_args, unknown_args = self.parse_known_args()
+
+        if unknown_args:
+            logging.warning(f"Unknown arguments are ignored in the eval parser: {unknown_args}")
+        args = vars(known_args)
         return EvalConfig(**args)
 
 
