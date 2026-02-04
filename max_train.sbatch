@@ -96,8 +96,8 @@ singularity exec --nv --env-file .env \
                                     --warmup_steps 25000 \
                                     --update_frequency 300 \
                                     --eval_frequency 5000 \
-                                    --action_repeats 100 \
-                                    --opponent_pool_size 20 \
+                                    --action_repeats 2 \
+                                    --opponent_pool_size 100 \
                                     --agent_mode SAC
 
 echo DONE!
