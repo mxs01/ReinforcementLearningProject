@@ -14,9 +14,11 @@ from configs.agents import Checkpoint
 import wandb
 from typing import Literal
 import sys
+from agents import AbstractAgent
+from typing import Optional
 
 
-def main(prefix: Literal["eval", "test"] = "eval") -> None:
+def main(prefix: Literal["eval", "test"] = "eval", agent: Optional[AbstractAgent] = None) -> None:
     """Main logic for the model evaluation"""
     
     run_path_provided = "--run_path" in sys.argv
