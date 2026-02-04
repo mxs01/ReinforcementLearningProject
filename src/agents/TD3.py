@@ -275,6 +275,7 @@ class TD3Agent(AbstractActorCriticAgent):
             loss_q1 = F.mse_loss(q_1_pred, bellmann_target)
             loss_q2 = F.mse_loss(q_2_pred, bellmann_target)
         else:
+            weights = torch.as_tensor(weights, dtype=torch.float32, device=self.device)
             loss_q1 = (weights * F.mse_loss(q_1_pred, bellmann_target, reduction="none")).mean()
             loss_q2 = (weights * F.mse_loss(q_2_pred, bellmann_target, reduction="none")).mean()
 
