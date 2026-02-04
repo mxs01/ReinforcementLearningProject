@@ -14,8 +14,7 @@ class PayOffMatrix:
     def __init__(self, opponent_pool_size: int, pfsp_weighting_in_pct: float = 0.8, weak_opp_weighting_in_pct: float = 0.2) -> None:
         self.opponent_pool_size = opponent_pool_size
 
-        assert pfsp_weighting_in_pct + \
-            weak_opp_weighting_in_pct == 1.0, "The sum of all weighting percentages must be 1.0"
+        assert pfsp_weighting_in_pct + weak_opp_weighting_in_pct == 1.0, "The sum of all weighting percentages must be 1.0"
         self.main_agent_matrix_idx = None
 
         self.pfsp_weighting_in_pct = pfsp_weighting_in_pct
@@ -25,8 +24,7 @@ class PayOffMatrix:
         self.matrix_idx_to_agent_id = {}
 
         #         # opponent_pool_size already includes the main policy; allocate a square payoff matrix
-        self.counts = np.zeros(
-            (opponent_pool_size, opponent_pool_size, 3), dtype=int)
+        self.counts = np.zeros((opponent_pool_size, opponent_pool_size, 3), dtype=int)
 
         # list of free slots in the payoff matrix
         self.free_slots = list(range(0, opponent_pool_size))
@@ -123,8 +121,7 @@ class PayOffMatrix:
             self.counts[self.main_agent_matrix_idx, idx_opp, 2] += 1
             self.counts[idx_opp, self.main_agent_matrix_idx, 0] += 1
         else:
-            raise ValueError(
-                "Invalid result value. Must be 1 (win), 0 (draw), or -1 (loss).")
+            raise ValueError("Invalid result value. Must be 1 (win), 0 (draw), or -1 (loss).")
 
     @property
     def win_ratio_matrix(self) -> np.ndarray:
@@ -158,12 +155,10 @@ class PayOffMatrix:
             tuple[int, int]: id of main agent, id of sampled opponent
         """
         if self.main_agent_matrix_idx is None:
-            raise RuntimeError(
-                "Main agent is not set in the payoff matrix. You need to run update_payoff at least once before sampling.")
+            raise RuntimeError("Main agent is not set in the payoff matrix. You need to run update_payoff at least once before sampling.")
 
         if len(self.matrix_idx_to_agent_id) <= 1:
-            raise RuntimeError(
-                "No opponents available for sampling. At least 2 agents must be registered.")
+            raise RuntimeError("No opponents available for sampling. At least 2 agents must be registered.")
 
         sampled = random.random()
         if sampled < self.weak_opp_weighting_in_pct:
@@ -213,8 +208,7 @@ class PayOffMatrix:
 
         indices_of_weak_opponents = np.where(win_ratios >= 0.6)[0]
 
-        indices_of_weak_opponents = indices_of_weak_opponents[
-            indices_of_weak_opponents != self.main_agent_matrix_idx]
+        indices_of_weak_opponents = indices_of_weak_opponents[indices_of_weak_opponents != self.main_agent_matrix_idx]
 
         if len(indices_of_weak_opponents) == 0:
             # otherwise sample any opponent except the main agent and free slots

@@ -29,8 +29,7 @@ def main() -> None:
         run_path=config.run_path,
         tag=config.tag,
     )
-    checkpoint_dict = torch.load(os.path.join(
-        artifact_dir, f"{config.agent_filename}.pth"), weights_only=False)
+    checkpoint_dict = torch.load(os.path.join(artifact_dir, f"{config.agent_filename}.pth"), weights_only=False)
 
     # TODO: Tidy this hacky part up
     # remove step from checkpoint dict to avoid conflicts
@@ -51,19 +50,14 @@ def main() -> None:
     state_shape = checkpoint_dict.pop("state_dim", None)
 
     if state_shape != eval_env.observation_space.shape:
-        logging.error(
-            f"State shape from checkpoint {state_shape} does not match eval env {eval_env.observation_space.shape}. Using eval env shape.")
-        raise ValueError(
-            "State shape mismatch between checkpoint and eval environment.")
+        logging.error(f"State shape from checkpoint {state_shape} does not match eval env {eval_env.observation_space.shape}. Using eval env shape.")
+        raise ValueError("State shape mismatch between checkpoint and eval environment.")
 
     if action_dim != eval_env.action_space.shape and action_dim != eval_env.action_space.n:
-        logging.error(
-            f"Action dim from checkpoint {action_dim} does not match eval env {eval_env.action_space.shape} or {eval_env.action_space.n}. Using eval env action dim.")
-        raise ValueError(
-            "Action dim mismatch between checkpoint and eval environment.")
+        logging.error(f"Action dim from checkpoint {action_dim} does not match eval env {eval_env.action_space.shape} or {eval_env.action_space.n}. Using eval env action dim.")
+        raise ValueError("Action dim mismatch between checkpoint and eval environment.")
 
-    logging.info(
-        f"State space shape: {state_shape} | Action space dimension: {action_dim}")
+    logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")
 
     if action_dim is None:
         raise ValueError("No action_dim found in the checkpoint.")
