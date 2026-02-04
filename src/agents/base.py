@@ -453,7 +453,8 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
         if self.networks["policy"].training:
             actions, log_probs = self._select_action_train(state)
             # Ensure tensors are on CPU before converting to numpy to avoid CUDA conversion errors
-            log_probs_numpy = log_probs.detach().cpu().numpy() if log_probs is not None else None  # in case for deterministic actor critic agent
+            # in case for deterministic actor critic agent
+            log_probs_numpy = log_probs.detach().cpu().numpy() if log_probs is not None else None
             return actions.detach().cpu().numpy(), log_probs_numpy
         else:
             actions = self._select_action_eval(state)

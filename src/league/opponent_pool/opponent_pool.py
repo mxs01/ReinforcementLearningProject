@@ -13,7 +13,7 @@ class OpponentPool:
         self.max_pool_size = max_pool_size
 
         self.agents: dict[int, AbstractAgent] = {}
-        self.agents_ids: list[int] = []
+        self._agents_ids: list[int] = []
 
         self.available_ids = set(range(max_pool_size))
 
@@ -23,9 +23,15 @@ class OpponentPool:
 
     @final
     def get_opponent(self, agent_id: int) -> AbstractAgent:
-        if agent_id not in self.agents_ids:
-            raise RuntimeError(f"Agent id {agent_id} not found in opponent pool.")
+        if agent_id not in self._agents_ids:
+            raise RuntimeError(
+                f"Agent id {agent_id} not found in opponent pool.")
         return self.agents[agent_id]
+
+    @final
+    def get_agent_ids(self) -> list[int]:
+        """Return a copy of current agent ids to prevent external mutation."""
+        return list(self._agents_ids)
 
     @final
     def add_agent(
@@ -52,7 +58,7 @@ class OpponentPool:
         new_agent_id = min(self.available_ids)
         self.available_ids.remove(new_agent_id)
         self.agents[new_agent_id] = opponent
-        self.agents_ids.append(new_agent_id)
+        self._agents_ids.append(new_agent_id)
         if is_milestone:
             self.milestones.add(new_agent_id)
         if never_delete:
@@ -76,21 +82,24 @@ class OpponentPool:
             RuntimeError: If all agents are marked as never_delete.
         """
         # First try: remove non-milestone, non-never_delete agents
-        candidates = [agent_id for agent_id in self.agents_ids if agent_id not in self.milestones and agent_id not in self.never_delete]
+        candidates = [
+            agent_id for agent_id in self._agents_ids if agent_id not in self.milestones and agent_id not in self.never_delete]
 
         if candidates:
             deleted_agent_id = candidates[0]
         else:
             # Second try: remove milestone agents (but not never_delete)
-            milestone_candidates = [agent_id for agent_id in self.agents_ids if agent_id in self.milestones and agent_id not in self.never_delete]
+            milestone_candidates = [
+                agent_id for agent_id in self._agents_ids if agent_id in self.milestones and agent_id not in self.never_delete]
             if milestone_candidates:
                 deleted_agent_id = milestone_candidates[0]
                 self.milestones.remove(deleted_agent_id)
             else:
                 # All remaining agents are never_delete - cannot prune
-                raise RuntimeError("Cannot prune opponent pool: all agents are marked as never_delete. " "Increase max_pool_size or reduce never_delete agents.")
+                raise RuntimeError(
+                    "Cannot prune opponent pool: all agents are marked as never_delete. " "Increase max_pool_size or reduce never_delete agents.")
 
         self.agents.pop(deleted_agent_id)
-        self.agents_ids.remove(deleted_agent_id)
+        self._agents_ids.remove(deleted_agent_id)
         self.available_ids.add(deleted_agent_id)
         return deleted_agent_id

@@ -57,7 +57,7 @@ def test_win_ratio(payoff_matrix: PayOffMatrix) -> None:
     payoff_matrix.update_payoff(agent_id_a, agent_id_b, result=1)
     payoff_matrix.update_payoff(agent_id_a, agent_id_b, result=0)
     payoff_matrix.update_payoff(agent_id_a, agent_id_b, result=-1)
-    win_ratio = payoff_matrix.win_ratio[matrix_idx_a, matrix_idx_b]
+    win_ratio = payoff_matrix.win_ratio_matrix[matrix_idx_a, matrix_idx_b]
     expected_win_ratio = (2 + 0.5 * 1) / 4
     assert abs(win_ratio - expected_win_ratio) < 1e-6
 
@@ -67,7 +67,7 @@ def test_win_ratio_no_games(payoff_matrix: PayOffMatrix) -> None:
     agent_id_b = 2
     matrix_idx_a = payoff_matrix.assign_agent_id(agent_id_a)
     matrix_idx_b = payoff_matrix.assign_agent_id(agent_id_b)
-    win_ratio = payoff_matrix.win_ratio[matrix_idx_a, matrix_idx_b]
+    win_ratio = payoff_matrix.win_ratio_matrix[matrix_idx_a, matrix_idx_b]
     assert win_ratio == 0.0
 
 

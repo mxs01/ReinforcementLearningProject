@@ -19,7 +19,7 @@ def test_add_agent_over_capacity(opponent_pool: OpponentPool, sac_agent: SACAgen
     # Add one more agent to trigger pruning
     new_agent_id, clean_flag = opponent_pool.add_agent(sac_agent)
     assert clean_flag is True
-    # TODO: RECHECK THIS
+    # Pruning frees a slot, so the new id must still be within pool bounds.
     assert new_agent_id in range(opponent_pool.max_pool_size)
     assert len(opponent_pool.agents) == opponent_pool.max_pool_size
 
@@ -52,7 +52,8 @@ def test_prune_prefers_non_milestones(opponent_pool: OpponentPool, sac_agent: SA
         opponent_pool.add_agent(sac_agent, is_milestone=True)
 
     # check if non-milesone agents are overwritten and not milestones
-    assert (opponent_pool.max_pool_size - len(opponent_pool.milestones)) < len(non_milestone_ids)
+    assert (opponent_pool.max_pool_size -
+            len(opponent_pool.milestones)) < len(non_milestone_ids)
     assert 3 < len(non_milestone_ids)
 
     for _ in range(5):
@@ -60,7 +61,8 @@ def test_prune_prefers_non_milestones(opponent_pool: OpponentPool, sac_agent: SA
         non_milestone_ids.append(agent_id)
 
         # check if non-milesone agents are overwritten and not milestones
-    assert (opponent_pool.max_pool_size - len(opponent_pool.milestones)) < len(non_milestone_ids)
+    assert (opponent_pool.max_pool_size -
+            len(opponent_pool.milestones)) < len(non_milestone_ids)
     assert 3 < len(non_milestone_ids)
 
     for _ in range(5):
@@ -68,7 +70,8 @@ def test_prune_prefers_non_milestones(opponent_pool: OpponentPool, sac_agent: SA
         non_milestone_ids.append(agent_id)
 
         # check if all non-milestone agents have been pruned
-    assert (opponent_pool.max_pool_size - len(opponent_pool.milestones)) < len(non_milestone_ids)
+    assert (opponent_pool.max_pool_size -
+            len(opponent_pool.milestones)) < len(non_milestone_ids)
     assert opponent_pool.max_pool_size == len(opponent_pool.milestones)
 
 
@@ -87,7 +90,8 @@ def test_milestone_protection(opponent_pool: OpponentPool, sac_agent: SACAgent) 
     assert len(opponent_pool.milestones) == opponent_pool.max_pool_size - 1
 
     # Exactly one non-milestone is now present
-    non_milestones_count = opponent_pool.max_pool_size - len(opponent_pool.milestones)
+    non_milestones_count = opponent_pool.max_pool_size - \
+        len(opponent_pool.milestones)
     assert non_milestones_count == 1
 
 
@@ -97,9 +101,9 @@ def test_get_all_agent_ids(opponent_pool: OpponentPool, sac_agent: SACAgent) -> 
         agent_id, _ = opponent_pool.add_agent(sac_agent)
         added_ids.append(agent_id)
 
-    assert len(opponent_pool.agents_ids) == 5
+    assert len(opponent_pool.get_agent_ids()) == 5
     for aid in added_ids:
-        assert aid in opponent_pool.agents_ids
+        assert aid in opponent_pool.get_agent_ids()
 
 
 def test_available_ids_decreases_on_add(opponent_pool: OpponentPool, sac_agent: SACAgent) -> None:
@@ -166,7 +170,7 @@ def test_never_delete_agent_not_removed_on_prune(opponent_pool: OpponentPool, sa
         opponent_pool.add_agent(sac_agent)
 
     # never_delete agent should still be in pool
-    assert never_delete_id in opponent_pool.agents_ids
+    assert never_delete_id in opponent_pool.get_agent_ids()
     assert never_delete_id in opponent_pool.never_delete
 
 
@@ -187,7 +191,7 @@ def test_never_delete_protected_over_milestones(opponent_pool: OpponentPool, sac
     opponent_pool.add_agent(sac_agent)
 
     # never_delete agent should still be present
-    assert never_delete_id in opponent_pool.agents_ids
+    assert never_delete_id in opponent_pool.get_agent_ids()
     assert len(opponent_pool.never_delete) == initial_never_delete_count
 
     # A milestone should have been removed instead
@@ -196,7 +200,8 @@ def test_never_delete_protected_over_milestones(opponent_pool: OpponentPool, sac
 
 def test_never_delete_combined_with_milestone(opponent_pool: OpponentPool, sac_agent: SACAgent) -> None:
     """An agent can be both milestone and never_delete."""
-    agent_id, _ = opponent_pool.add_agent(sac_agent, is_milestone=True, never_delete=True)
+    agent_id, _ = opponent_pool.add_agent(
+        sac_agent, is_milestone=True, never_delete=True)
 
     assert agent_id in opponent_pool.milestones
     assert agent_id in opponent_pool.never_delete
@@ -217,7 +222,8 @@ def test_weak_strong_baseline_never_removed(opponent_pool: OpponentPool, sac_age
     """Simulates the weak/strong baseline scenario - these should never be removed."""
     # Add weak and strong as never_delete (simulating train_league.py behavior)
     weak_id, _ = opponent_pool.add_agent(sac_agent, never_delete=True)  # weak
-    strong_id, _ = opponent_pool.add_agent(sac_agent, never_delete=True)  # strong
+    strong_id, _ = opponent_pool.add_agent(
+        sac_agent, never_delete=True)  # strong
 
     # Fill rest of pool with regular agents
     for _ in range(opponent_pool.max_pool_size - 2):
@@ -228,8 +234,8 @@ def test_weak_strong_baseline_never_removed(opponent_pool: OpponentPool, sac_age
         opponent_pool.add_agent(sac_agent)
 
     # Weak and strong should still be in pool
-    assert weak_id in opponent_pool.agents_ids
-    assert strong_id in opponent_pool.agents_ids
+    assert weak_id in opponent_pool.get_agent_ids()
+    assert strong_id in opponent_pool.get_agent_ids()
     assert weak_id in opponent_pool.never_delete
     assert strong_id in opponent_pool.never_delete
 
@@ -258,5 +264,5 @@ def test_prune_priority_order(opponent_pool: OpponentPool, sac_agent: SACAgent) 
     assert len(opponent_pool.milestones) == initial_milestones
 
     # Both special agents should still be present
-    assert never_delete_id in opponent_pool.agents_ids
-    assert milestone_id in opponent_pool.agents_ids
+    assert never_delete_id in opponent_pool.get_agent_ids()
+    assert milestone_id in opponent_pool.get_agent_ids()

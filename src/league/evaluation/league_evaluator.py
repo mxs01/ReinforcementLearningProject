@@ -34,7 +34,7 @@ class LeagueEvaluator:
         """
         self._num_episodes = num_episodes_per_opponent
 
-        # Erstelle Evaluatoren für die eingebauten Baselines
+        # Create evaluators for the built-in baselines
         self._weak_evaluator = BaselineEvaluator(
             weak_opponent=True,
             opponent_name="weak",

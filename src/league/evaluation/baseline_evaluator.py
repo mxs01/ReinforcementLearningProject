@@ -36,9 +36,6 @@ class BaselineEvaluator:
             num_episodes: Number of evaluation episodes
             deterministic: Whether to use deterministic actions
         """
-        # Direkte Verwendung von HockeyEnv_BasicOpponent
-        # Nur die Aktion des trainierten Agents wird vorhergesagt,
-        # die Gegner-Aktion wird vom Environment intern berechnet
         self._env = HockeyEnv_BasicOpponent(weak_opponent=weak_opponent)
         self._opponent_name = opponent_name
         self._num_episodes = num_episodes
@@ -119,7 +116,6 @@ class BaselineEvaluator:
             win_rate=wins / self._num_episodes,
             draw_rate=draws / self._num_episodes,
             loss_rate=losses / self._num_episodes,
-            # reward ist bereits score_diff
             avg_score_diff=float(np.mean(rewards)),
             avg_episode_length=float(np.mean(episode_lengths)),
             total_games=self._num_episodes,

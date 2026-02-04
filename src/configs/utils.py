@@ -16,7 +16,7 @@ def create_agent_config(agent_type: str, **kwargs: dict) -> AgentConfig:
     if agent_type == "SAC":
         return SACAgentConfig(
             agent_mode="SAC",
-            agent_filename="default_sac_agent",
+            agent_filename=kwargs.get("agent_filename", "default_sac_agent"),
             policy_lr=kwargs.get("policy_lr"),
             critic_lr=kwargs.get("critic_lr"),
             tau=kwargs.get("tau"),
@@ -25,7 +25,7 @@ def create_agent_config(agent_type: str, **kwargs: dict) -> AgentConfig:
     elif agent_type == "TD3":
         return TD3AgentConfig(
             agent_mode="TD3",
-            agent_filename="default_td3_agent",
+            agent_filename=kwargs.get("agent_filename", "default_td3_agent"),
             policy_lr=kwargs.get("policy_lr"),
             critic_lr=kwargs.get("critic_lr"),
             tau=kwargs.get("tau"),

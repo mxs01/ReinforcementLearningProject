@@ -6,28 +6,36 @@ from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 import logging
 from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS, OPPONENTS_MODEL_DIR
-from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig, LeagueTrainingConfig, create_agent_config
+from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, LeagueTrainingConfig, create_agent_config
 from utils.constants import DOWNLOADED_MODELS_DIR
 
 
 class BaseCLIParser(ArgumentParser, ABC):
     def __init__(self, description: str):
         super().__init__(description=description)
-        self.add_argument("--no_display", action="store_true", default=False, help="Flag to disable environment rendering during evaluation.")
+        self.add_argument("--no_display", action="store_true", default=False,
+                          help="Flag to disable environment rendering during evaluation.")
         # logging arguments
-        self.add_argument("--log_level", type=str, choices=AVAILABLE_LOG_LEVELS, default="INFO", help="Logging level as string.")
+        self.add_argument("--log_level", type=str, choices=AVAILABLE_LOG_LEVELS,
+                          default="INFO", help="Logging level as string.")
         # the file logging configuration can be found in constants.py
-        self.add_argument("--file_logging", action="store_true", default=False, help="Enable logging to a file. Defaults to False")
+        self.add_argument("--file_logging", action="store_true", default=False,
+                          help="Enable logging to a file. Defaults to False")
 
-        self.add_argument("--agent_filename", type=str, default="agent", help="Name of the file for logging purposes.")
+        self.add_argument("--agent_filename", type=str, default="agent",
+                          help="Name of the file for logging purposes.")
 
-        self.add_argument("--opponent_model_dir", type=str, default=OPPONENTS_MODEL_DIR, help="Path to the directory containing opponent models.")
-        self.add_argument("--opponent_model_filename", type=str, default="SAC.pth", help="Filename of the opponent model to use.")
-        self.add_argument("--apply_custom_opponent", action="store_true", default=False, help="Flag to apply a custom trained opponent in the environment.")
+        self.add_argument("--opponent_model_dir", type=str, default=OPPONENTS_MODEL_DIR,
+                          help="Path to the directory containing opponent models.")
+        self.add_argument("--opponent_model_filename", type=str,
+                          default="SAC.pth", help="Filename of the opponent model to use.")
+        self.add_argument("--apply_custom_opponent", action="store_true", default=False,
+                          help="Flag to apply a custom trained opponent in the environment.")
 
     @abstractmethod
     def parse_to_dataclass(self) -> Namespace:
-        raise NotImplementedError("This method should be implemented in subclasses.")
+        raise NotImplementedError(
+            "This method should be implemented in subclasses.")
 
 
 class TrainingCLIParser(BaseCLIParser):
@@ -39,26 +47,38 @@ class TrainingCLIParser(BaseCLIParser):
         # model specific arguments
 
         # hyperparameters
-        self.add_argument("--batch_size", type=int, default=128, help="Batch size for training.")
-        self.add_argument("--policy_lr", type=float, default=0.001, help="Learning rate for the policy optimizer.")
-        self.add_argument("--critic_lr", type=float, default=0.001, help="Learning rate for the critic optimizer.")
-        self.add_argument("--tau", type=float, default=0.005, help="Polyak averaging factor for target network updates.")
-        self.add_argument("--gamma", type=float, default=0.975, help="Discount factor for future rewards.")
+        self.add_argument("--batch_size", type=int, default=128,
+                          help="Batch size for training.")
+        self.add_argument("--policy_lr", type=float, default=0.001,
+                          help="Learning rate for the policy optimizer.")
+        self.add_argument("--critic_lr", type=float, default=0.001,
+                          help="Learning rate for the critic optimizer.")
+        self.add_argument("--tau", type=float, default=0.005,
+                          help="Polyak averaging factor for target network updates.")
+        self.add_argument("--gamma", type=float, default=0.975,
+                          help="Discount factor for future rewards.")
 
-        self.add_argument("--warmup_steps", type=int, default=5000, help="Number of warmup steps before training starts.")
+        self.add_argument("--warmup_steps", type=int, default=5000,
+                          help="Number of warmup steps before training starts.")
 
-        self.add_argument("--timesteps", type=int, default=int(1e6), help="Total number of training timesteps.")
+        self.add_argument("--timesteps", type=int, default=int(1e6),
+                          help="Total number of training timesteps.")
 
-        self.add_argument("--train_frequency", type=int, default=1, help="Frequency of training steps.")
+        self.add_argument("--train_frequency", type=int,
+                          default=1, help="Frequency of training steps.")
 
-        self.add_argument("--update_frequency", type=int, default=300, help="Frequency of target network updates.")
+        self.add_argument("--update_frequency", type=int, default=300,
+                          help="Frequency of target network updates.")
 
-        self.add_argument("--checkpoint_frequency", type=int, default=500, help="Frequency (in steps) to save model checkpoints.")
+        self.add_argument("--checkpoint_frequency", type=int, default=500,
+                          help="Frequency (in steps) to save model checkpoints.")
 
-        self.add_argument("--action_repeats", type=int, default=2, help="Number of times to repeat each action in the environment.")
+        self.add_argument("--action_repeats", type=int, default=2,
+                          help="Number of times to repeat each action in the environment.")
 
         # agent training arguments
-        self.add_argument("--agent_mode", type=str, default="TD3", required=False, help="Mode of the agent. (filename without .py)")
+        self.add_argument("--agent_mode", type=str, default="TD3",
+                          required=False, help="Mode of the agent. (filename without .py)")
 
         # replay buffer arguments
         self.add_argument(
@@ -70,18 +90,22 @@ class TrainingCLIParser(BaseCLIParser):
             help="Type of replay buffer to use.",
         )
 
-        self.add_argument("--buffer_size", type=int, default=1000000, help="Replay buffer size.")
+        self.add_argument("--buffer_size", type=int,
+                          default=1000000, help="Replay buffer size.")
 
         # optimizer arguments
         # TODO: integrate optuna optimization
-        self.add_argument("--optimize", action="store_true", default=False, help="Flag to enable Optuna optimization during training.")
-        self.add_argument("--n_trials", type=int, default=50, help="Number of trials for Optuna optimization.")
+        self.add_argument("--optimize", action="store_true", default=False,
+                          help="Flag to enable Optuna optimization during training.")
+        self.add_argument("--n_trials", type=int, default=50,
+                          help="Number of trials for Optuna optimization.")
 
     def parse_to_dataclass(self) -> TrainingConfig:
         args = vars(self.parse_args())
 
         if "agent_mode" not in args or args["agent_mode"] is None:
-            raise ValueError("The 'agent_mode' argument is required for training.")
+            raise ValueError(
+                "The 'agent_mode' argument is required for training.")
 
         agent_mode = args.pop("agent_mode")
 
@@ -99,17 +123,21 @@ class EvalCLIParser(BaseCLIParser):
     def __init__(self):
         super().__init__(description="Argument Parser for the evaluation script.")
         # Add evaluation specific arguments here
-        self.add_argument("--run_path", type=str, default="53h32nuu", required=False, help="Run path (copied from W&B) to load the trained agent.")
+        self.add_argument("--run_path", type=str, default="53h32nuu", required=False,
+                          help="Run path (copied from W&B) to load the trained agent.")
 
-        self.add_argument("--download_dir", type=str, default="./downloaded_models", help="Directory to download the model artifacts.")
+        self.add_argument("--download_dir", type=str, default="./downloaded_models",
+                          help="Directory to download the model artifacts.")
 
-        self.add_argument("--tag", type=str, default="best", help="Tag of the artifact to download.")
+        self.add_argument("--tag", type=str, default="best",
+                          help="Tag of the artifact to download.")
 
     def parse_to_dataclass(self) -> EvalConfig:
         known_args, unknown_args = self.parse_known_args()
 
         if unknown_args:
-            logging.warning(f"Unknown arguments are ignored in the eval parser: {unknown_args}")
+            logging.warning(
+                f"Unknown arguments are ignored in the eval parser: {unknown_args}")
         args = vars(known_args)
         return EvalConfig(**args)
 
@@ -117,8 +145,10 @@ class EvalCLIParser(BaseCLIParser):
 class CompetitionCLIParser(ArgumentParser):
     def __init__(self):
         super().__init__(description="Argument Parser for the competition script.")
-        self.add_argument("--path_downloaded_models_dir", type=str, default=DOWNLOADED_MODELS_DIR, help="Path to the directory containing downloaded models.")
-        self.add_argument("--model_filename", type=str, default="TD3", help="Model file name to use for the competition.")
+        self.add_argument("--path_downloaded_models_dir", type=str, default=DOWNLOADED_MODELS_DIR,
+                          help="Path to the directory containing downloaded models.")
+        self.add_argument("--model_filename", type=str, default="TD3",
+                          help="Model file name to use for the competition.")
 
 
 class LeagueCLIParser(TrainingCLIParser):
@@ -129,29 +159,44 @@ class LeagueCLIParser(TrainingCLIParser):
         self.description = "Argument Parser for the league-based training script."
 
         # League-specific arguments
-        self.add_argument("--opponent_pool_size", type=int, default=50, help="Size of the opponent pool in the league.")
-        self.add_argument("--initial_elo", type=float, default=1000.0, help="Initial Elo rating for agents in the league.")
-        self.add_argument("--k_factor", type=float, default=32.0, help="K-factor for Elo rating updates in the league.")
-        self.add_argument("--pfsp_epsilon", type=float, default=0.8, help="Epsilon value for PFSP matchmaking in the league.")
-        self.add_argument("--main_agent_id", type=int, default=0, help="Agent ID of the main agent in the league.")
-        self.add_argument("--main_agent_snapshot_frequency", type=int, default=500, help="Frequency (in episodes) to take snapshots of the main agent.")
+        self.add_argument("--opponent_pool_size", type=int, default=50,
+                          help="Size of the opponent pool in the league.")
+        self.add_argument("--initial_elo", type=float, default=1000.0,
+                          help="Initial Elo rating for agents in the league.")
+        self.add_argument("--k_factor", type=float, default=32.0,
+                          help="K-factor for Elo rating updates in the league.")
+        self.add_argument("--pfsp_epsilon", type=float, default=0.8,
+                          help="Epsilon value for PFSP matchmaking in the league.")
+        self.add_argument("--main_agent_id", type=int, default=0,
+                          help="Agent ID of the main agent in the league.")
+        self.add_argument("--main_agent_snapshot_frequency", type=int, default=500,
+                          help="Frequency (in episodes) to take snapshots of the main agent.")
 
         # Main Exploiter settings
-        self.add_argument("--main_exploiter_reset_win_rate_threshold", type=float, default=0.7, help="Win rate threshold to reset main exploiter.")
-        self.add_argument("--main_exploiter_min_games_before_reset", type=int, default=100, help="Minimum games before resetting main exploiter.")
+        self.add_argument("--main_exploiter_reset_win_rate_threshold", type=float,
+                          default=0.7, help="Win rate threshold to reset main exploiter.")
+        self.add_argument("--main_exploiter_min_games_before_reset", type=int,
+                          default=100, help="Minimum games before resetting main exploiter.")
 
         # League Exploiter settings
-        self.add_argument("--league_exploiter_snapshot_win_rate_threshold", type=float, default=0.7, help="Win rate threshold for league exploiter snapshot.")
-        self.add_argument("--league_exploiter_min_games_before_snapshot", type=int, default=200, help="Minimum games before league exploiter snapshot.")
+        self.add_argument("--league_exploiter_snapshot_win_rate_threshold", type=float,
+                          default=0.7, help="Win rate threshold for league exploiter snapshot.")
+        self.add_argument("--league_exploiter_min_games_before_snapshot", type=int,
+                          default=200, help="Minimum games before league exploiter snapshot.")
 
         # Baseline evaluation settings (Hockey-One-v0)
-        self.add_argument("--eval_episodes", type=int, default=50, help="Number of episodes per baseline for evaluation.")
-        self.add_argument("--eval_frequency", type=int, default=500, help="Frequency (in episodes) to run baseline evaluation.")
+        self.add_argument("--eval_episodes", type=int, default=50,
+                          help="Number of episodes per baseline for evaluation.")
+        self.add_argument("--eval_frequency", type=int, default=500,
+                          help="Frequency (in episodes) to run baseline evaluation.")
 
         # League toggles
-        self.add_argument("--disable_main_exploiter", action="store_true", default=False, help="Disable the main exploiter.")
-        self.add_argument("--disable_league_exploiter", action="store_true", default=False, help="Disable the league exploiter.")
-        self.add_argument("--disable_snapshots", action="store_true", default=False, help="Disable main agent snapshots.")
+        self.add_argument("--disable_main_exploiter", action="store_true",
+                          default=False, help="Disable the main exploiter.")
+        self.add_argument("--disable_league_exploiter", action="store_true",
+                          default=False, help="Disable the league exploiter.")
+        self.add_argument("--disable_snapshots", action="store_true",
+                          default=False, help="Disable main agent snapshots.")
         self.add_argument(
             "--baseline_only",
             action="store_true",
@@ -162,7 +207,8 @@ class LeagueCLIParser(TrainingCLIParser):
     def parse_to_dataclass(self) -> LeagueTrainingConfig:
         args = vars(self.parse_args())
         if "agent_mode" not in args or args["agent_mode"] is None:
-            raise ValueError("The 'agent_mode' argument is required for training.")
+            raise ValueError(
+                "The 'agent_mode' argument is required for training.")
 
         if args.get("baseline_only"):
             args["disable_main_exploiter"] = True
@@ -172,29 +218,12 @@ class LeagueCLIParser(TrainingCLIParser):
         agent_mode = args.pop("agent_mode")
 
         if agent_mode not in AVAILABLE_AGENTS:
-            logging.error(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
-            raise ValueError(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
+            logging.error(
+                f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
+            raise ValueError(
+                f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
 
-        if agent_mode == "SAC":
-            agent_config = SACAgentConfig(
-                agent_mode=agent_mode,
-                agent_filename=args["agent_filename"],
-                policy_lr=args.pop("policy_lr"),
-                critic_lr=args.pop("critic_lr"),
-                gamma=args.pop("gamma"),
-                tau=args.pop("tau"),
-            )
-        elif agent_mode == "TD3":
-            agent_config = TD3AgentConfig(
-                agent_mode=agent_mode,
-                agent_filename=args["agent_filename"],
-                policy_lr=args.pop("policy_lr"),
-                critic_lr=args.pop("critic_lr"),
-                gamma=args.pop("gamma"),
-                tau=args.pop("tau"),
-            )
-        else:
-            agent_config = AgentConfig(agent_mode=agent_mode, agent_filename=args["agent_filename"])
+        agent_config = create_agent_config(agent_mode, **args)
 
         replay_buffer_config = ReplayBufferConfig(
             buffer_name=args.pop("replay_buffer"),
