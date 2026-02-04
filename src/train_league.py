@@ -181,6 +181,13 @@ def main() -> None:
     for key, value in vars(config).items():
         logging.info(f"{key:<15}: {value!s:>10}")
 
+    if config.baseline_only:
+        logging.info("Baseline-only mode enabled: exploiters and snapshots are disabled.")
+        if config.opponent_pool_size < 3:
+            raise ValueError(
+                "baseline_only requires opponent_pool_size >= 3 (main + weak + strong)."
+            )
+
     # Initialize league components
     opponent_pool = OpponentPool(max_pool_size=config.opponent_pool_size)
     payoff_matrix = PayOffMatrix(opponent_pool_size=config.opponent_pool_size)
@@ -248,6 +255,9 @@ def main() -> None:
     matchmaker.set_main_agent_id(main_agent_id)
 
     # Create role for main agent
+    snapshot_interval = config.main_agent_snapshot_frequency
+    if config.disable_snapshots:
+        snapshot_interval = 10**12
     main_role = MainAgentRole(
         agent_id=main_agent_id, snapshot_interval=config.main_agent_snapshot_frequency)
     main_worker = LeagueWorker(
@@ -255,56 +265,65 @@ def main() -> None:
 
     # Initialize exploiter agents
     exploiter_workers = []
+    main_exploiter = None
 
     # Main Exploiter - focuses on finding weaknesses in the main agent
-    logging.info("Initializing Main Exploiter...")
-    exploiter_env = HockeyEnv()
-    main_exploiter = init_agent(
-        agent_config=config.agent,
-        state_dim=state_shape,
-        action_dim=(action_dim,),
-        train_env=exploiter_env,
-        eval_env=None,
-    )
-    # Start with main agent's weights
-    main_exploiter.copy_weights_from(main_agent)
+    if config.disable_main_exploiter:
+        logging.info("Main Exploiter disabled via CLI.")
+    else:
+        logging.info("Initializing Main Exploiter...")
+        exploiter_env = HockeyEnv()
+        main_exploiter = init_agent(
+            agent_config=config.agent,
+            state_dim=state_shape,
+            action_dim=(action_dim,),
+            train_env=exploiter_env,
+            eval_env=None,
+        )
+        # Start with main agent's weights
+        main_exploiter.copy_weights_from(main_agent)
 
-    me_id, _ = opponent_pool.add_agent(main_exploiter)
-    payoff_matrix.add_agent(me_id)
-    elo_scorer.add_agent(me_id)
+        me_id, _ = opponent_pool.add_agent(main_exploiter)
+        payoff_matrix.add_agent(me_id)
+        elo_scorer.add_agent(me_id)
 
-    me_role = MainExploiterRole(
-        agent_id=me_id, reset_win_rate_threshold=config.main_exploiter_reset_win_rate_threshold, min_games_before_reset=config.main_exploiter_min_games_before_reset
-    )
-    me_worker = LeagueWorker(
-        env=exploiter_env, orchestrator=orchestrator, role=me_role)
-    exploiter_workers.append(me_worker)
+        me_role = MainExploiterRole(
+            agent_id=me_id,
+            reset_win_rate_threshold=config.main_exploiter_reset_win_rate_threshold,
+            min_games_before_reset=config.main_exploiter_min_games_before_reset,
+        )
+        me_worker = LeagueWorker(
+            env=exploiter_env, orchestrator=orchestrator, role=me_role)
+        exploiter_workers.append(me_worker)
 
     # League Exploiter - targets the entire historical league
-    logging.info("Initializing League Exploiter...")
-    le_env = HockeyEnv()
-    league_exploiter = init_agent(
-        agent_config=config.agent,
-        state_dim=state_shape,
-        action_dim=(action_dim,),
-        train_env=le_env,
-        eval_env=None,
-    )
-    # Start with main agent's weights
-    league_exploiter.copy_weights_from(main_agent)
+    if config.disable_league_exploiter:
+        logging.info("League Exploiter disabled via CLI.")
+    else:
+        logging.info("Initializing League Exploiter...")
+        le_env = HockeyEnv()
+        league_exploiter = init_agent(
+            agent_config=config.agent,
+            state_dim=state_shape,
+            action_dim=(action_dim,),
+            train_env=le_env,
+            eval_env=None,
+        )
+        # Start with main agent's weights
+        league_exploiter.copy_weights_from(main_agent)
 
-    le_id, _ = opponent_pool.add_agent(league_exploiter)
-    payoff_matrix.add_agent(le_id)
-    elo_scorer.add_agent(le_id)
+        le_id, _ = opponent_pool.add_agent(league_exploiter)
+        payoff_matrix.add_agent(le_id)
+        elo_scorer.add_agent(le_id)
 
-    le_role = LeagueExploiterRole(
-        agent_id=le_id,
-        snapshot_win_rate_threshold=config.league_exploiter_snapshot_win_rate_threshold,
-        min_games_before_snapshot=config.league_exploiter_min_games_before_snapshot,
-    )
-    le_worker = LeagueWorker(
-        env=le_env, orchestrator=orchestrator, role=le_role)
-    exploiter_workers.append(le_worker)
+        le_role = LeagueExploiterRole(
+            agent_id=le_id,
+            snapshot_win_rate_threshold=config.league_exploiter_snapshot_win_rate_threshold,
+            min_games_before_snapshot=config.league_exploiter_min_games_before_snapshot,
+        )
+        le_worker = LeagueWorker(
+            env=le_env, orchestrator=orchestrator, role=le_role)
+        exploiter_workers.append(le_worker)
 
     logging.info(
         f"League initialized with {len(opponent_pool.agents_ids)} agents")
@@ -316,7 +335,7 @@ def main() -> None:
     logging.info("Initializing League Evaluator with weak/strong baselines...")
     evaluator = LeagueEvaluator(
         num_episodes_per_opponent=config.eval_episodes,
-        include_exploiter=True,
+        include_exploiter=main_exploiter is not None,
         exploiter=main_exploiter,
     )
     logging.info("League Evaluator initialized.")

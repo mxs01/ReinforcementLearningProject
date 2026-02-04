@@ -148,10 +148,26 @@ class LeagueCLIParser(TrainingCLIParser):
         self.add_argument("--eval_episodes", type=int, default=50, help="Number of episodes per baseline for evaluation.")
         self.add_argument("--eval_frequency", type=int, default=500, help="Frequency (in episodes) to run baseline evaluation.")
 
+        # League toggles
+        self.add_argument("--disable_main_exploiter", action="store_true", default=False, help="Disable the main exploiter.")
+        self.add_argument("--disable_league_exploiter", action="store_true", default=False, help="Disable the league exploiter.")
+        self.add_argument("--disable_snapshots", action="store_true", default=False, help="Disable main agent snapshots.")
+        self.add_argument(
+            "--baseline_only",
+            action="store_true",
+            default=False,
+            help="Run with only weak/strong baselines (disables exploiters and snapshots).",
+        )
+
     def parse_to_dataclass(self) -> LeagueTrainingConfig:
         args = vars(self.parse_args())
         if "agent_mode" not in args or args["agent_mode"] is None:
             raise ValueError("The 'agent_mode' argument is required for training.")
+
+        if args.get("baseline_only"):
+            args["disable_main_exploiter"] = True
+            args["disable_league_exploiter"] = True
+            args["disable_snapshots"] = True
 
         agent_mode = args.pop("agent_mode")
 
