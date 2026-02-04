@@ -145,3 +145,118 @@ def test_prune_removes_non_milestone_before_milestone(opponent_pool: OpponentPoo
     assert len(opponent_pool.milestones) == initial_milestone_count
     # Pool size stays at max
     assert len(opponent_pool.agents) == opponent_pool.max_pool_size
+
+
+# ============================================================================
+# Tests for never_delete flag
+# ============================================================================
+
+
+def test_never_delete_agent_not_removed_on_prune(opponent_pool: OpponentPool, sac_agent: SACAgent) -> None:
+    """Agents marked as never_delete should never be removed during pruning."""
+    # Add a never_delete agent
+    never_delete_id, _ = opponent_pool.add_agent(sac_agent, never_delete=True)
+
+    # Fill remaining pool with regular agents
+    for _ in range(opponent_pool.max_pool_size - 1):
+        opponent_pool.add_agent(sac_agent)
+
+    # Trigger multiple prunes
+    for _ in range(5):
+        opponent_pool.add_agent(sac_agent)
+
+    # never_delete agent should still be in pool
+    assert never_delete_id in opponent_pool.agents_ids
+    assert never_delete_id in opponent_pool.never_delete
+
+
+def test_never_delete_protected_over_milestones(opponent_pool: OpponentPool, sac_agent: SACAgent) -> None:
+    """never_delete agents should be protected even when all others are milestones."""
+    # Add never_delete agent
+    never_delete_id, _ = opponent_pool.add_agent(sac_agent, never_delete=True)
+
+    # Fill pool with milestone agents
+    milestone_ids = []
+    for _ in range(opponent_pool.max_pool_size - 1):
+        mid, _ = opponent_pool.add_agent(sac_agent, is_milestone=True)
+        milestone_ids.append(mid)
+
+    initial_never_delete_count = len(opponent_pool.never_delete)
+
+    # Trigger prune by adding another agent
+    opponent_pool.add_agent(sac_agent)
+
+    # never_delete agent should still be present
+    assert never_delete_id in opponent_pool.agents_ids
+    assert len(opponent_pool.never_delete) == initial_never_delete_count
+
+    # A milestone should have been removed instead
+    assert len(opponent_pool.milestones) < len(milestone_ids)
+
+
+def test_never_delete_combined_with_milestone(opponent_pool: OpponentPool, sac_agent: SACAgent) -> None:
+    """An agent can be both milestone and never_delete."""
+    agent_id, _ = opponent_pool.add_agent(sac_agent, is_milestone=True, never_delete=True)
+
+    assert agent_id in opponent_pool.milestones
+    assert agent_id in opponent_pool.never_delete
+
+
+def test_prune_raises_when_all_never_delete(opponent_pool: OpponentPool, sac_agent: SACAgent) -> None:
+    """Pruning should raise RuntimeError when all agents are never_delete."""
+    # Fill pool with never_delete agents
+    for _ in range(opponent_pool.max_pool_size):
+        opponent_pool.add_agent(sac_agent, never_delete=True)
+
+    # Trying to add another should raise RuntimeError during prune
+    with pytest.raises(RuntimeError, match="all agents are marked as never_delete"):
+        opponent_pool.add_agent(sac_agent)
+
+
+def test_weak_strong_baseline_never_removed(opponent_pool: OpponentPool, sac_agent: SACAgent) -> None:
+    """Simulates the weak/strong baseline scenario - these should never be removed."""
+    # Add weak and strong as never_delete (simulating train_league.py behavior)
+    weak_id, _ = opponent_pool.add_agent(sac_agent, never_delete=True)  # weak
+    strong_id, _ = opponent_pool.add_agent(sac_agent, never_delete=True)  # strong
+
+    # Fill rest of pool with regular agents
+    for _ in range(opponent_pool.max_pool_size - 2):
+        opponent_pool.add_agent(sac_agent)
+
+    # Simulate heavy pruning pressure (many new agents added)
+    for _ in range(20):
+        opponent_pool.add_agent(sac_agent)
+
+    # Weak and strong should still be in pool
+    assert weak_id in opponent_pool.agents_ids
+    assert strong_id in opponent_pool.agents_ids
+    assert weak_id in opponent_pool.never_delete
+    assert strong_id in opponent_pool.never_delete
+
+
+def test_prune_priority_order(opponent_pool: OpponentPool, sac_agent: SACAgent) -> None:
+    """Test that prune follows correct priority: regular < milestone < never_delete."""
+    # Add one of each type
+    never_delete_id, _ = opponent_pool.add_agent(sac_agent, never_delete=True)
+    milestone_id, _ = opponent_pool.add_agent(sac_agent, is_milestone=True)
+
+    # Fill remaining with regular agents to reach capacity
+    for _ in range(opponent_pool.max_pool_size - 2):
+        opponent_pool.add_agent(sac_agent)
+
+    # Pool is now at capacity
+    assert len(opponent_pool.agents) == opponent_pool.max_pool_size
+    initial_milestones = len(opponent_pool.milestones)
+    initial_never_delete = len(opponent_pool.never_delete)
+
+    # Prune once - should remove a regular agent (not milestone or never_delete)
+    _, clean_flag = opponent_pool.add_agent(sac_agent)
+    assert clean_flag is True  # Prune happened
+
+    # never_delete and milestone counts should be unchanged
+    assert len(opponent_pool.never_delete) == initial_never_delete
+    assert len(opponent_pool.milestones) == initial_milestones
+
+    # Both special agents should still be present
+    assert never_delete_id in opponent_pool.agents_ids
+    assert milestone_id in opponent_pool.agents_ids
