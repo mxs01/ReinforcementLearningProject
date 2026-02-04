@@ -163,7 +163,7 @@ class EvalCLIParser(BaseCLIParser):
     def __init__(self):
         super().__init__(description="Argument Parser for the evaluation script.")
         # Add evaluation specific arguments here
-        self.add_argument("--run_path", type=str, default="53h32nuu", required=True,
+        self.add_argument("--run_path", type=str, default="53h32nuu", required=False,
                           help="Run path (copied from W&B) to load the trained agent.")
 
         self.add_argument("--download_dir", type=str, default="./downloaded_models",

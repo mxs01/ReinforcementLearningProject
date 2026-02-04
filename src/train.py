@@ -84,8 +84,8 @@ def main() -> None:
         logging.info(f"{key:<15}: {value!s:>10}")
 
     # Setup the Hockey environment
-    train_env = gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=True)
-    eval_env = gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=True)
+    train_env = gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
+    eval_env = gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
     state_shape = train_env.observation_space.shape
 
     # continous action space
