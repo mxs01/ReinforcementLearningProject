@@ -11,7 +11,7 @@ def train(
     replay_buffer: AbstractReplayBuffer,
     agent: AbstractAgent,
     config: TrainingConfig,
-) -> None:
+) -> AbstractAgent:
     logging.info("Starting training loop...")
 
     # reset the environment to get the initial state
@@ -55,3 +55,5 @@ def train(
 
         if step % config.checkpoint_frequency == 0 and step > 0:
             agent.save_checkpoint(artifact_name=config.agent.agent_mode, step=step, seeds=TRAINING_SEEDS)
+            
+    return agent

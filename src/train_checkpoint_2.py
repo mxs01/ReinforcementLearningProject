@@ -56,7 +56,7 @@ def main() -> None:
     # # Start the training loop with the provided configurations
     # raise NotImplementedError("Training loop is not implemented yet.")
 
-    train(
+    trained_agent = train(
         train_env=train_env,
         replay_buffer=replay_buffer,
         agent=agent,
@@ -67,7 +67,7 @@ def main() -> None:
 
     logging.info(f"Amount of evaluation seeds {len(EVALUATION_SEEDS)}")
 
-    eval_main(prefix="test")
+    eval_main(prefix="test", agent=trained_agent)
 
 
 if __name__ == "__main__":
