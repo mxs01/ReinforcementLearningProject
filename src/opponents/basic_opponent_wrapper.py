@@ -69,6 +69,14 @@ class BasicOpponentWrapper(AbstractAgent):
         """
         return {}
 
+    def _train(self, states, actions, rewards, next_states, dones) -> dict:
+        """No-op for BasicOpponent (doesn't support training).
+
+        Returns:
+            Empty dict (no training metrics)
+        """
+        return {}
+
     def save_checkpoint(self, *args: object, **kwargs: object) -> None:
         """No-op for BasicOpponent (nothing to save)."""
         pass

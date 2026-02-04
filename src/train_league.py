@@ -31,6 +31,8 @@ def train_league(
     main_worker: LeagueWorker,
     exploiter_workers: list[LeagueWorker],
     main_agent_id: int,
+    main_exploiter_id: Optional[int],
+    league_exploiter_id: Optional[int],
     config: LeagueTrainingConfig,
     replay_buffer: AbstractReplayBuffer,
     evaluator: Optional[LeagueEvaluator] = None,
@@ -42,6 +44,8 @@ def train_league(
         main_worker: LeagueWorker for main agent
         exploiter_workers: List of LeagueWorkers for exploiters
         main_agent_id: ID of main agent in the pool
+        main_exploiter_id: ID of main exploiter in the pool (if enabled)
+        league_exploiter_id: ID of league exploiter in the pool (if enabled)
         config: Training configuration
         replay_buffer: Replay buffer for experience storage
         evaluator: LeagueEvaluator for baseline evaluation (Hockey-One-v0)
@@ -139,32 +143,48 @@ def train_league(
                 if evaluator is not None:
                     evaluator.update_exploiter(agent)
 
-            # Checkpoint saving
-            if total_steps % config.checkpoint_frequency == 0 and total_steps > 0:
-                agent.save_checkpoint(
-                    artifact_name=f"{config.agent.agent_mode}_agent_{agent_id}",
+        # === EVALUATION & CHECKPOINTING (outside worker loop, only for main agent) ===
+        
+        # Periodic evaluation of main agent against baselines
+        if evaluator is not None and total_steps % config.eval_frequency == 0 and total_steps > config.warmup_steps:
+            logging.info(f"Running baseline evaluation at step {total_steps}...")
+            main_agent = orchestrator.get_opponent_pool().get_opponent(main_agent_id)
+            eval_metrics = evaluator.evaluate_all(main_agent, step=total_steps)
+            wandb.log(eval_metrics)
+            
+            # Track best model based on strong opponent win rate
+            strong_win_rate = eval_metrics.get("eval/strong/win_rate", 0.0)
+            logging.info(
+                f"Eval: weak={eval_metrics.get('eval/weak/win_rate', 0):.2%}, "
+                f"strong={strong_win_rate:.2%}")
+            
+            # Save checkpoint with eval metrics
+            if total_steps % config.checkpoint_frequency == 0:
+                main_agent.save_checkpoint_without_eval(
+                    artifact_name=f"{config.agent.agent_mode}_main_agent",
                     step=total_steps,
-                    seeds=TRAINING_SEEDS,
+                    avg_eval_reward=eval_metrics.get("eval/strong/avg_score_diff", 0.0),
+                    avg_eval_win_ratio=strong_win_rate,
                 )
 
         # Log league statistics periodically
         if total_episodes % 100 == 0:
             elo_scores = {}
-            for aid in orchestrator.get_opponent_pool().get_all_agent_ids():
-                elo_scores[f"elo/agent_{aid}"] = orchestrator.get_matchmaker(
-                ).get_elo_scorer().get_elo_score(aid)
+            for aid in orchestrator.get_opponent_pool().agents_ids:
+                if aid == main_agent_id:
+                    elo_scores["elo/main_agent"] = orchestrator.get_matchmaker(
+                    ).get_elo_scorer().get_elo_score(aid)
+                elif main_exploiter_id is not None and aid == main_exploiter_id:
+                    elo_scores["elo/main_exploiter"] = orchestrator.get_matchmaker(
+                    ).get_elo_scorer().get_elo_score(aid)
+                elif league_exploiter_id is not None and aid == league_exploiter_id:
+                    elo_scores["elo/league_exploiter"] = orchestrator.get_matchmaker(
+                    ).get_elo_scorer().get_elo_score(aid)
+                else:
+                    elo_scores[f"elo/agent_{aid}"] = orchestrator.get_matchmaker(
+                    ).get_elo_scorer().get_elo_score(aid)
 
             wandb.log(elo_scores)
-
-        # Baseline evaluation against Hockey-One-v0 (weak/strong BasicOpponent)
-        if evaluator is not None and total_episodes % config.eval_frequency == 0 and total_episodes > 0:
-            logging.info(
-                f"Running baseline evaluation at episode {total_episodes}...")
-            main_agent = orchestrator.get_opponent_pool().get_opponent(main_agent_id)
-            eval_metrics = evaluator.evaluate_all(main_agent, step=total_steps)
-            wandb.log(eval_metrics)
-            logging.info(
-                f"Baseline eval: weak={eval_metrics.get('eval/weak/win_rate', 0):.2%}, " f"strong={eval_metrics.get('eval/strong/win_rate', 0):.2%}")
 
     logging.info(
         f"Training completed after {total_steps} steps and {total_episodes} episodes")
@@ -266,6 +286,8 @@ def main() -> None:
     # Initialize exploiter agents
     exploiter_workers = []
     main_exploiter = None
+    main_exploiter_id: Optional[int] = None
+    league_exploiter_id: Optional[int] = None
 
     # Main Exploiter - focuses on finding weaknesses in the main agent
     if config.disable_main_exploiter:
@@ -286,6 +308,7 @@ def main() -> None:
         me_id, _ = opponent_pool.add_agent(main_exploiter)
         payoff_matrix.add_agent(me_id)
         elo_scorer.add_agent(me_id)
+        main_exploiter_id = me_id
 
         me_role = MainExploiterRole(
             agent_id=me_id,
@@ -315,6 +338,7 @@ def main() -> None:
         le_id, _ = opponent_pool.add_agent(league_exploiter)
         payoff_matrix.add_agent(le_id)
         elo_scorer.add_agent(le_id)
+        league_exploiter_id = le_id
 
         le_role = LeagueExploiterRole(
             agent_id=le_id,
@@ -352,6 +376,8 @@ def main() -> None:
             main_worker=main_worker,
             exploiter_workers=exploiter_workers,
             main_agent_id=main_agent_id,
+            main_exploiter_id=main_exploiter_id,
+            league_exploiter_id=league_exploiter_id,
             config=config,
             replay_buffer=replay_buffer,
             evaluator=evaluator,

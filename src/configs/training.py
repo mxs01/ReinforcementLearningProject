@@ -90,3 +90,9 @@ class LeagueTrainingConfig(TrainingConfig):
     # Baseline evaluation settings (Hockey-One-v0)
     eval_episodes: int
     eval_frequency: int
+
+    # League toggles
+    disable_main_exploiter: bool
+    disable_league_exploiter: bool
+    disable_snapshots: bool
+    baseline_only: bool

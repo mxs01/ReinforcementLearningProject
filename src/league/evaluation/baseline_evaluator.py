@@ -73,10 +73,7 @@ class BaselineEvaluator:
         while not done:
             # Agent wählt nur EINE Aktion (4D: x, y, angle, shoot)
             # HockeyEnv_BasicOpponent berechnet die Gegner-Aktion automatisch
-            if self._deterministic:
-                action = agent.select_action(state, deterministic=True)
-            else:
-                action = agent.select_action(state)
+            action = agent.select_action(state)
 
             # Die step()-Methode von HockeyEnv_BasicOpponent fügt automatisch
             # die Gegner-Aktion hinzu: action2 = np.hstack([action, a2])

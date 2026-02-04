@@ -91,12 +91,8 @@ class Evaluator:
             obs_agent = state
             obs_opponent = self._env.obs_agent_two()
 
-            if self._deterministic:
-                action_agent = agent.select_action(obs_agent, deterministic=True)
-                action_opponent = self._opponent.select_action(obs_opponent, deterministic=True)
-            else:
-                action_agent = agent.select_action(obs_agent)
-                action_opponent = self._opponent.select_action(obs_opponent)
+            action_agent = agent.select_action(obs_agent)
+            action_opponent = self._opponent.select_action(obs_opponent)
 
             combined_action = np.hstack([action_agent, action_opponent])
             next_state, reward, terminated, truncated, info = self._env.step(combined_action)

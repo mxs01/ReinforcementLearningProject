@@ -185,6 +185,59 @@ class AbstractAgent(ABC):
         finally:
             self._set_model_to_train()
 
+    @final
+    def save_checkpoint_without_eval(
+        self,
+        artifact_name: str,
+        step: int,
+        avg_eval_reward: float = 0.0,
+        avg_eval_win_ratio: float = 0.0,
+    ) -> None:
+        """Save model and optimizer states as a W&B artifact without internal evaluation.
+
+        Use this when evaluation is handled externally (e.g., via LeagueEvaluator).
+
+        Args:
+            artifact_name (str): Name of the model artifact.
+            step (int): Training step number associated with checkpoint.
+            avg_eval_reward (float): Pre-computed average evaluation reward.
+            avg_eval_win_ratio (float): Pre-computed average win ratio.
+        """
+        try:
+            aliases = [f"step_{step}", "latest"]
+
+            is_best_model = avg_eval_win_ratio > self._eval_win_ratio
+
+            if is_best_model:
+                self._eval_win_ratio = avg_eval_win_ratio
+                aliases.append("best")
+
+            logging.info(f"Saving checkpoint at step {step}...")
+            with tempfile.TemporaryDirectory() as tmpdir:
+                model_name = f"{artifact_name}.pth"
+                unique_artifact_name = f"{artifact_name}-{wandb.run.id}.pth"
+
+                out_file = os.path.join(tmpdir, model_name)
+
+                checkpoint = {"step": step, **asdict(self._get_checkpoint_data())}
+
+                torch.save(checkpoint, out_file)
+
+                checkpoint_artifact = wandb.Artifact(
+                    name=unique_artifact_name,
+                    type="model",
+                    description="Trained RL Agent Model",
+                    metadata={"step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
+                )
+
+                checkpoint_artifact.add_file(out_file, name=model_name)
+
+                wandb.log_artifact(checkpoint_artifact, aliases=aliases)
+
+        except Exception as e:
+            logging.error(f"Failed to save checkpoint for step {step}: {e}")
+            raise RuntimeError(f"Failed to save checkpoint for step {step}: {e}")
+
     def _get_checkpoint_data(self) -> Checkpoint:
         """Create training checkpoint config
 

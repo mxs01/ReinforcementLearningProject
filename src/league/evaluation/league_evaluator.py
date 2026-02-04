@@ -82,8 +82,8 @@ class LeagueEvaluator:
                 obs_agent = state
                 obs_exploiter = self._exploiter_env.obs_agent_two()
 
-                action_agent = agent.select_action(obs_agent, deterministic=True)
-                action_exploiter = self._exploiter.select_action(obs_exploiter, deterministic=True)
+                action_agent = agent.select_action(obs_agent)
+                action_exploiter = self._exploiter.select_action(obs_exploiter)
 
                 combined_action = np.hstack([action_agent, action_exploiter])
                 next_state, reward, terminated, truncated, info = self._exploiter_env.step(combined_action)
