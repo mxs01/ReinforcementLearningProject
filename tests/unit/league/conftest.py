@@ -1,8 +1,12 @@
 """
 Shared fixtures for league unit tests.
 """
-import pytest
+
+from unittest.mock import MagicMock
+
 import numpy as np
+import pytest
+from pytest_mock import MockerFixture
 
 from agents.SAC import SACAgent
 from configs.agents import SACAgentConfig
@@ -11,7 +15,6 @@ from league.opponent_pool.opponent_pool import OpponentPool
 from league.matchmaking.payoff_matrix import PayOffMatrix
 from league.matchmaking.elo_scorer import EloScorer
 from league.matchmaking.matchmaker import ClassicMatchmaker
-from league.orchestrator.base import Orchestrator
 from league.orchestrator.role_wrapper import MainAgentRole, MainExploiterRole, LeagueExploiterRole
 
 
@@ -125,7 +128,7 @@ def league_exploiter_role() -> LeagueExploiterRole:
 
 
 @pytest.fixture(scope="function")
-def mock_hockey_env(mocker):
+def mock_hockey_env(mocker: MockerFixture) -> MagicMock:
     """Mock HockeyEnv that simulates a 2-step episode with main agent winning."""
     mock_env = mocker.MagicMock()
     mock_env.reset.return_value = (np.zeros((10,)), {})
@@ -145,7 +148,7 @@ def mock_hockey_env(mocker):
 
 
 @pytest.fixture(scope="function")
-def mock_orchestrator(mocker):
+def mock_orchestrator(mocker: MockerFixture) -> MagicMock:
     """Fully mocked orchestrator with agent mocks."""
     agent_main = mocker.MagicMock()
     agent_main.select_action.return_value = np.zeros(4)

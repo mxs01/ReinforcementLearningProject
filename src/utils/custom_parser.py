@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 import logging
 from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS, OPPONENTS_MODEL_DIR
-from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig
+from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig, LeagueTrainingConfig, create_agent_config
 from utils.constants import DOWNLOADED_MODELS_DIR
 
 
@@ -85,30 +85,7 @@ class TrainingCLIParser(BaseCLIParser):
 
         agent_mode = args.pop("agent_mode")
 
-        if agent_mode not in AVAILABLE_AGENTS:
-            logging.error(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
-            raise ValueError(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
-
-        if agent_mode == "SAC":
-            agent_config = SACAgentConfig(
-                agent_mode=agent_mode,
-                agent_filename=args["agent_filename"],
-                policy_lr=args.pop("policy_lr"),
-                critic_lr=args.pop("critic_lr"),
-                gamma=args.pop("gamma"),
-                tau=args.pop("tau"),
-            )
-        elif agent_mode == "TD3":
-            agent_config = TD3AgentConfig(
-                agent_mode=agent_mode,
-                agent_filename=args["agent_filename"],
-                policy_lr=args.pop("policy_lr"),
-                critic_lr=args.pop("critic_lr"),
-                gamma=args.pop("gamma"),
-                tau=args.pop("tau"),
-            )
-        else:
-            agent_config = AgentConfig(agent_mode=args.pop("agent_mode"), agent_filename=args["agent_filename"])
+        agent_config = create_agent_config(agent_mode, **args)
 
         replay_buffer_config = ReplayBufferConfig(
             buffer_name=args.pop("replay_buffer"),
@@ -142,3 +119,70 @@ class CompetitionCLIParser(ArgumentParser):
         super().__init__(description="Argument Parser for the competition script.")
         self.add_argument("--path_downloaded_models_dir", type=str, default=DOWNLOADED_MODELS_DIR, help="Path to the directory containing downloaded models.")
         self.add_argument("--model_filename", type=str, default="TD3", help="Model file name to use for the competition.")
+
+
+class LeagueCLIParser(TrainingCLIParser):
+    """CLI Parser for league-based training, inherits training arguments."""
+
+    def __init__(self):
+        super().__init__()
+        self.description = "Argument Parser for the league-based training script."
+
+        # League-specific arguments
+        self.add_argument("--opponent_pool_size", type=int, default=50, help="Size of the opponent pool in the league.")
+        self.add_argument("--initial_elo", type=float, default=1000.0, help="Initial Elo rating for agents in the league.")
+        self.add_argument("--k_factor", type=float, default=32.0, help="K-factor for Elo rating updates in the league.")
+        self.add_argument("--pfsp_epsilon", type=float, default=0.8, help="Epsilon value for PFSP matchmaking in the league.")
+        self.add_argument("--main_agent_id", type=int, default=0, help="Agent ID of the main agent in the league.")
+        self.add_argument("--main_agent_snapshot_frequency", type=int, default=500, help="Frequency (in episodes) to take snapshots of the main agent.")
+
+        # Main Exploiter settings
+        self.add_argument("--main_exploiter_reset_win_rate_threshold", type=float, default=0.7, help="Win rate threshold to reset main exploiter.")
+        self.add_argument("--main_exploiter_min_games_before_reset", type=int, default=100, help="Minimum games before resetting main exploiter.")
+
+        # League Exploiter settings
+        self.add_argument("--league_exploiter_snapshot_win_rate_threshold", type=float, default=0.7, help="Win rate threshold for league exploiter snapshot.")
+        self.add_argument("--league_exploiter_min_games_before_snapshot", type=int, default=200, help="Minimum games before league exploiter snapshot.")
+
+        # Baseline evaluation settings (Hockey-One-v0)
+        self.add_argument("--eval_episodes", type=int, default=50, help="Number of episodes per baseline for evaluation.")
+        self.add_argument("--eval_frequency", type=int, default=500, help="Frequency (in episodes) to run baseline evaluation.")
+
+    def parse_to_dataclass(self) -> LeagueTrainingConfig:
+        args = vars(self.parse_args())
+        if "agent_mode" not in args or args["agent_mode"] is None:
+            raise ValueError("The 'agent_mode' argument is required for training.")
+
+        agent_mode = args.pop("agent_mode")
+
+        if agent_mode not in AVAILABLE_AGENTS:
+            logging.error(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
+            raise ValueError(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
+
+        if agent_mode == "SAC":
+            agent_config = SACAgentConfig(
+                agent_mode=agent_mode,
+                agent_filename=args["agent_filename"],
+                policy_lr=args.pop("policy_lr"),
+                critic_lr=args.pop("critic_lr"),
+                gamma=args.pop("gamma"),
+                tau=args.pop("tau"),
+            )
+        elif agent_mode == "TD3":
+            agent_config = TD3AgentConfig(
+                agent_mode=agent_mode,
+                agent_filename=args["agent_filename"],
+                policy_lr=args.pop("policy_lr"),
+                critic_lr=args.pop("critic_lr"),
+                gamma=args.pop("gamma"),
+                tau=args.pop("tau"),
+            )
+        else:
+            agent_config = AgentConfig(agent_mode=agent_mode, agent_filename=args["agent_filename"])
+
+        replay_buffer_config = ReplayBufferConfig(
+            buffer_name=args.pop("replay_buffer"),
+            buffer_size=args.pop("buffer_size"),
+        )
+
+        return LeagueTrainingConfig(agent=agent_config, replay_buffer=replay_buffer_config, **args)

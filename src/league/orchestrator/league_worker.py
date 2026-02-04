@@ -3,7 +3,7 @@ from hockey.hockey_env import HockeyEnv
 import numpy as np
 from dataclasses import dataclass
 from league.orchestrator.base import Orchestrator
-from league.orchestrator.role_wrapper import RoleWrapper, MainExploiterRole, AgentRole
+from league.orchestrator.role_wrapper import RoleWrapper, MainExploiterRole
 
 
 @dataclass(frozen=True)
@@ -79,7 +79,7 @@ class LeagueWorker:
             # Update done before writing the transition
             done = terminated or truncated
 
-            rewards_opp = self.get_env().get_reward_agent_two(self.get_env().get_info_agent_two())
+            rewards_opp = self._env.get_reward_agent_two(self._env.get_info_agent_two())
 
             # Accumulate scores
             score_main += rewards

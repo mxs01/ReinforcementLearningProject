@@ -4,9 +4,8 @@
 """
 
 from .base import Evaluator, EvaluationResult
-from .league_evaluator import (
-    LeagueEvaluator
-)
+from .baseline_evaluator import BaselineEvaluator
+from .league_evaluator import LeagueEvaluator
 
 __all__ = [
     "Evaluator",

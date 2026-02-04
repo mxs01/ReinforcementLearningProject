@@ -1,8 +1,13 @@
 """
 Shared fixtures for league integration tests.
 """
-import pytest
+
+from typing import Callable
+from unittest.mock import MagicMock
+
 import numpy as np
+import pytest
+from pytest_mock import MockerFixture
 
 from agents.SAC import SACAgent
 from configs.agents import SACAgentConfig
@@ -10,7 +15,6 @@ from configs.agents import SACAgentConfig
 from league.opponent_pool import OpponentPool
 from league.matchmaking import PayOffMatrix, EloScorer, ClassicMatchmaker
 from league.orchestrator.base import Orchestrator
-from league.orchestrator.role_wrapper import MainAgentRole, MainExploiterRole, LeagueExploiterRole
 
 
 @pytest.fixture(scope="function")
@@ -27,9 +31,10 @@ def sac_config() -> SACAgentConfig:
 
 
 @pytest.fixture(scope="function")
-def create_sac_agent(sac_config):
+def create_sac_agent(sac_config: SACAgentConfig) -> Callable[[], SACAgent]:
     """Factory fixture to create multiple SAC agents."""
-    def _create():
+
+    def _create() -> SACAgent:
         return SACAgent(
             agent_config=sac_config,
             state_dim=(18,),
@@ -37,6 +42,7 @@ def create_sac_agent(sac_config):
             train_env=None,
             eval_env=None,
         )
+
     return _create
 
 
@@ -59,7 +65,7 @@ def elo_scorer() -> EloScorer:
 
 
 @pytest.fixture(scope="function")
-def matchmaker(elo_scorer, payoff_matrix) -> ClassicMatchmaker:
+def matchmaker(elo_scorer: EloScorer, payoff_matrix: PayOffMatrix) -> ClassicMatchmaker:
     """ClassicMatchmaker with main_agent_id=0."""
     return ClassicMatchmaker(
         main_agent_id=0,
@@ -70,13 +76,13 @@ def matchmaker(elo_scorer, payoff_matrix) -> ClassicMatchmaker:
 
 
 @pytest.fixture(scope="function")
-def orchestrator(opponent_pool, matchmaker) -> Orchestrator:
+def orchestrator(opponent_pool: OpponentPool, matchmaker: ClassicMatchmaker) -> Orchestrator:
     """Full orchestrator with connected components."""
     return Orchestrator(opponent_pool=opponent_pool, matchmaker=matchmaker)
 
 
 @pytest.fixture(scope="function")
-def mock_hockey_env(mocker):
+def mock_hockey_env(mocker: MockerFixture) -> MagicMock:
     """Mock HockeyEnv that simulates a 2-step episode."""
     mock_env = mocker.MagicMock()
     mock_env.reset.return_value = (np.zeros((18,)), {})
@@ -91,7 +97,7 @@ def mock_hockey_env(mocker):
 
 
 @pytest.fixture(scope="function")
-def mock_hockey_env_long(mocker):
+def mock_hockey_env_long(mocker: MockerFixture) -> MagicMock:
     """Mock HockeyEnv that simulates a longer episode (10 steps)."""
     mock_env = mocker.MagicMock()
     mock_env.reset.return_value = (np.zeros((18,)), {})

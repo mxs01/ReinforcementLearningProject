@@ -1,0 +1,316 @@
+"""
+@fileoverview Main entry point for training a league of agents.
+@description This script sets up the league orchestrator, opponent pool,
+matchmaker, and agents, and starts the training process using AlphaStar-inspired
+population-based training with PFSP (Prioritized Fictitious Self-Play).
+"""
+
+import logging
+from typing import Optional
+
+from hockey.hockey_env import HockeyEnv
+import gymnasium as gym
+import wandb
+
+from agents import init_agent
+from league import MainAgentRole, MainExploiterRole, LeagueExploiterRole
+from league.orchestrator import Orchestrator, LeagueWorker
+from league.opponent_pool import OpponentPool
+from league.matchmaking import ClassicMatchmaker, PayOffMatrix, EloScorer
+from league.evaluation import LeagueEvaluator
+from replay_buffer import init_replay_buffer
+from utils import LeagueCLIParser, setup_logger
+from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, PROJECT_NAME, TRAINING_SEEDS
+from configs import LeagueTrainingConfig
+from replay_buffer import AbstractReplayBuffer
+
+
+def train_league(
+    orchestrator: Orchestrator,
+    main_worker: LeagueWorker,
+    exploiter_workers: list[LeagueWorker],
+    main_agent_id: int,
+    config: LeagueTrainingConfig,
+    replay_buffer: AbstractReplayBuffer,
+    evaluator: Optional[LeagueEvaluator] = None,
+) -> None:
+    """League based training loop with baseline evaluation.
+
+    Args:
+        orchestrator: League orchestrator managing pool and matchmaking
+        main_worker: LeagueWorker for main agent
+        exploiter_workers: List of LeagueWorkers for exploiters
+        main_agent_id: ID of main agent in the pool
+        config: Training configuration
+        replay_buffer: Replay buffer for experience storage
+        evaluator: LeagueEvaluator for baseline evaluation (Hockey-One-v0)
+    """
+
+    logging.info("Starting league training loop...")
+
+    total_episodes = 0
+    total_steps = 0
+    all_workers = [main_worker, *exploiter_workers]
+
+    while total_steps < config.timesteps:
+        # Run episodes for all workers
+        for worker in all_workers:
+            agent_id = worker.get_role().agent_id
+            agent = orchestrator.get_opponent_pool().get_opponent(agent_id)
+
+            # Run an episode
+            result = worker.run_episode(agent_id=agent_id)
+
+            # Add transitions to replay buffer
+            for transition in result["transitions"]:
+                replay_buffer.add_experience(
+                    state=transition.state,
+                    action=transition.action,
+                    reward=transition.reward,
+                    next_state=transition.next_state,
+                    done=transition.done,
+                )
+
+            total_steps += result["steps"]
+            total_episodes += 1
+
+            # Log episode results
+            logging.info(
+                f"Episode {total_episodes} | Agent {agent_id} ({worker.get_role().role.name}) | "
+                f"Steps: {result['steps']} | Score: {result['score_main']:.2f} vs {result['score_opponent']:.2f} | "
+                f"Opponent: {result['opponent_id']}"
+            )
+
+            # WandB logging
+            wandb.log(
+                {
+                    f"agent_{agent_id}/episode_score": result["score_main"],
+                    f"agent_{agent_id}/opponent_score": result["score_opponent"],
+                    f"agent_{agent_id}/episode_steps": result["steps"],
+                    f"agent_{agent_id}/win_rate": worker.get_role().win_rate,
+                    "total_steps": total_steps,
+                    "total_episodes": total_episodes,
+                }
+            )
+
+            if result["snapshot_taken"]:
+                logging.info(f"Snapshot taken for agent {agent_id}")
+                wandb.log({"snapshots/count": len(orchestrator.get_opponent_pool().get_all_agent_ids())})
+
+            # Training step if enough samples
+            if total_steps > config.warmup_steps and total_steps % config.train_frequency == 0:
+                if config.replay_buffer.buffer_name == "PRIORITIZED":
+                    batch, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
+                    loss, td_errors = agent.training_step(
+                        batch=batch,
+                        step=total_steps,
+                        weights=weights,
+                    )
+                    replay_buffer.update_priorities(
+                        idxs=idxs,
+                        td_errors=td_errors,
+                    )
+                else:
+                    batch = replay_buffer.sample_batch(batch_size=config.batch_size)
+                    loss, _ = agent.training_step(
+                        batch=batch,
+                        step=total_steps,
+                    )
+
+                wandb.log(
+                    {
+                        f"agent_{agent_id}/loss": loss,
+                        "total_steps": total_steps,
+                    }
+                )
+
+            # Check for MainExploiter reset
+            if worker.check_exploiter_reset():
+                logging.info(f"Resetting MainExploiter {agent_id} to main agent weights")
+                main_agent = orchestrator.get_opponent_pool().get_opponent(main_agent_id)
+                agent.copy_weights_from(main_agent)
+                worker.reset_exploiter_stats()
+                # Update evaluator with new exploiter weights
+                if evaluator is not None:
+                    evaluator.update_exploiter(agent)
+
+            # Checkpoint saving
+            if total_steps % config.checkpoint_frequency == 0 and total_steps > 0:
+                agent.save_checkpoint(
+                    artifact_name=f"{config.agent.agent_mode}_agent_{agent_id}",
+                    step=total_steps,
+                    seeds=TRAINING_SEEDS,
+                )
+
+        # Log league statistics periodically
+        if total_episodes % 100 == 0:
+            elo_scores = {}
+            for aid in orchestrator.get_opponent_pool().get_all_agent_ids():
+                elo_scores[f"elo/agent_{aid}"] = orchestrator.get_matchmaker().get_elo_scorer().get_elo_score(aid)
+
+            wandb.log(elo_scores)
+
+        # Baseline evaluation against Hockey-One-v0 (weak/strong BasicOpponent)
+        if evaluator is not None and total_episodes % config.eval_frequency == 0 and total_episodes > 0:
+            logging.info(f"Running baseline evaluation at episode {total_episodes}...")
+            main_agent = orchestrator.get_opponent_pool().get_opponent(main_agent_id)
+            eval_metrics = evaluator.evaluate_all(main_agent, step=total_steps)
+            wandb.log(eval_metrics)
+            logging.info(f"Baseline eval: weak={eval_metrics.get('eval/weak/win_rate', 0):.2%}, " f"strong={eval_metrics.get('eval/strong/win_rate', 0):.2%}")
+
+    logging.info(f"Training completed after {total_steps} steps and {total_episodes} episodes")
+
+
+def main() -> None:
+    """Entry point for league-based training."""
+    config = LeagueCLIParser().parse_to_dataclass()
+    setup_logger(config.log_level, config.file_logging)
+
+    # Store CLI config as run config
+    wandb.config.update(vars(config))
+
+    for key, value in vars(config).items():
+        logging.info(f"{key:<15}: {value!s:>10}")
+
+    # Initialize league components
+    opponent_pool = OpponentPool(max_pool_size=config.opponent_pool_size)
+    payoff_matrix = PayOffMatrix(opponent_pool_size=config.opponent_pool_size)
+
+    elo_scorer = EloScorer(initial_elo=config.initial_elo, k_factor=config.k_factor)
+    matchmaker = ClassicMatchmaker(
+        main_agent_id=config.main_agent_id,
+        payoff_matrix=payoff_matrix,
+        scorer=elo_scorer,
+        epsilon_pfsp=config.pfsp_epsilon,
+    )
+
+    orchestrator = Orchestrator(
+        opponent_pool=opponent_pool,
+        matchmaker=matchmaker,
+    )
+
+    # Setup the Hockey environment for two-player league play
+    # HockeyEnv direkt instanziiert (nicht über gym.make) für direkten Zugriff
+    # auf obs_agent_two(), get_reward_agent_two() etc.
+    train_env = HockeyEnv()
+    state_shape = train_env.observation_space.shape
+
+    # Continuous action space
+    if isinstance(train_env.action_space, gym.spaces.Box):
+        action_dim = train_env.action_space.shape[0]
+    else:
+        action_dim = train_env.action_space.n
+
+    logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")
+
+    # Initialize Main Agent
+    logging.info("Initializing Main Agent...")
+    main_agent = init_agent(
+        agent_config=config.agent,
+        state_dim=state_shape,
+        action_dim=(action_dim,),
+        train_env=train_env,
+        eval_env=None,
+    )
+
+    # Add main agent to pool and matchmaking systems
+    main_agent_id, _ = opponent_pool.add_agent(main_agent)
+    payoff_matrix.add_agent(main_agent_id)
+    elo_scorer.add_agent(main_agent_id)
+    matchmaker.set_main_agent_id(main_agent_id)
+
+    # Create role for main agent
+    main_role = MainAgentRole(agent_id=main_agent_id, snapshot_interval=config.main_agent_snapshot_frequency)
+    main_worker = LeagueWorker(env=train_env, orchestrator=orchestrator, role=main_role)
+
+    # Initialize exploiter agents
+    exploiter_workers = []
+
+    # Main Exploiter - focuses on finding weaknesses in the main agent
+    logging.info("Initializing Main Exploiter...")
+    exploiter_env = HockeyEnv()
+    main_exploiter = init_agent(
+        agent_config=config.agent,
+        state_dim=state_shape,
+        action_dim=(action_dim,),
+        train_env=exploiter_env,
+        eval_env=None,
+    )
+    # Start with main agent's weights
+    main_exploiter.copy_weights_from(main_agent)
+
+    me_id, _ = opponent_pool.add_agent(main_exploiter)
+    payoff_matrix.add_agent(me_id)
+    elo_scorer.add_agent(me_id)
+
+    me_role = MainExploiterRole(
+        agent_id=me_id, reset_win_rate_threshold=config.main_exploiter_reset_win_rate_threshold, min_games_before_reset=config.main_exploiter_min_games_before_reset
+    )
+    me_worker = LeagueWorker(env=exploiter_env, orchestrator=orchestrator, role=me_role)
+    exploiter_workers.append(me_worker)
+
+    # League Exploiter - targets the entire historical league
+    logging.info("Initializing League Exploiter...")
+    le_env = HockeyEnv()
+    league_exploiter = init_agent(
+        agent_config=config.agent,
+        state_dim=state_shape,
+        action_dim=(action_dim,),
+        train_env=le_env,
+        eval_env=None,
+    )
+    # Start with main agent's weights
+    league_exploiter.copy_weights_from(main_agent)
+
+    le_id, _ = opponent_pool.add_agent(league_exploiter)
+    payoff_matrix.add_agent(le_id)
+    elo_scorer.add_agent(le_id)
+
+    le_role = LeagueExploiterRole(
+        agent_id=le_id,
+        snapshot_win_rate_threshold=config.league_exploiter_snapshot_win_rate_threshold,
+        min_games_before_snapshot=config.league_exploiter_min_games_before_snapshot,
+    )
+    le_worker = LeagueWorker(env=le_env, orchestrator=orchestrator, role=le_role)
+    exploiter_workers.append(le_worker)
+
+    logging.info(f"League initialized with {len(opponent_pool.agents_ids)} agents")
+
+    # Initialize League Evaluator with built-in baselines (Hockey-One-v0)
+    # - weak: BasicOpponent mit weak=True (leicht zu schlagen)
+    # - strong: BasicOpponent mit weak=False (Ziel zum Schlagen)
+    # - exploiter: Optional der aktuelle MainExploiter
+    logging.info("Initializing League Evaluator with weak/strong baselines...")
+    evaluator = LeagueEvaluator(
+        num_episodes_per_opponent=config.eval_episodes,
+        include_exploiter=True,
+        exploiter=main_exploiter,
+    )
+    logging.info("League Evaluator initialized.")
+
+    # Initialize replay buffer
+    logging.info(f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
+    replay_buffer = init_replay_buffer(config.replay_buffer)
+
+    # Start training
+    try:
+        train_league(
+            orchestrator=orchestrator,
+            main_worker=main_worker,
+            exploiter_workers=exploiter_workers,
+            main_agent_id=main_agent_id,
+            config=config,
+            replay_buffer=replay_buffer,
+            evaluator=evaluator,
+        )
+    finally:
+        # Cleanup
+        main_worker.close()
+        for worker in exploiter_workers:
+            worker.close()
+        evaluator.close()
+
+
+if __name__ == "__main__":
+    with wandb.init(project=PROJECT_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING):
+        main()

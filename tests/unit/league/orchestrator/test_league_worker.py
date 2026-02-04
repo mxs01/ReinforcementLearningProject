@@ -1,4 +1,6 @@
+from unittest.mock import MagicMock
 import pytest
+from pytest_mock import MockerFixture
 import numpy as np
 
 from league.orchestrator.league_worker import LeagueWorker
@@ -10,7 +12,7 @@ from league.matchmaking import PayOffMatrix, EloScorer, ClassicMatchmaker
 
 
 @pytest.fixture(scope="function")
-def league_worker_main(mock_hockey_env) -> LeagueWorker:
+def league_worker_main(mock_hockey_env: MagicMock) -> LeagueWorker:
     opponent_pool = OpponentPool(max_pool_size=5)
     main_agent_id = 1
     classic_matchmaker = ClassicMatchmaker(
@@ -21,15 +23,12 @@ def league_worker_main(mock_hockey_env) -> LeagueWorker:
     )
 
     return LeagueWorker(
-        orchestrator=Orchestrator(
-            opponent_pool=opponent_pool, matchmaker=classic_matchmaker),
-        env=mock_hockey_env,
-        role=MainAgentRole(agent_id=main_agent_id, snapshot_interval=1)
+        orchestrator=Orchestrator(opponent_pool=opponent_pool, matchmaker=classic_matchmaker), env=mock_hockey_env, role=MainAgentRole(agent_id=main_agent_id, snapshot_interval=1)
     )
 
 
 @pytest.fixture(scope="function")
-def league_worker_exploiter(mock_hockey_env) -> LeagueWorker:
+def league_worker_exploiter(mock_hockey_env: MagicMock) -> LeagueWorker:
     opponent_pool = OpponentPool(max_pool_size=5)
     main_agent_id = 1
     classic_matchmaker = ClassicMatchmaker(
@@ -39,16 +38,11 @@ def league_worker_exploiter(mock_hockey_env) -> LeagueWorker:
         epsilon_pfsp=0,
     )
 
-    return LeagueWorker(
-        orchestrator=Orchestrator(
-            opponent_pool=opponent_pool, matchmaker=classic_matchmaker),
-        env=mock_hockey_env,
-        role=LeagueExploiterRole(agent_id=0)
-    )
+    return LeagueWorker(orchestrator=Orchestrator(opponent_pool=opponent_pool, matchmaker=classic_matchmaker), env=mock_hockey_env, role=LeagueExploiterRole(agent_id=0))
 
 
 @pytest.fixture(scope="function")
-def league_worker_main_exploiter(mock_hockey_env) -> LeagueWorker:
+def league_worker_main_exploiter(mock_hockey_env: MagicMock) -> LeagueWorker:
     opponent_pool = OpponentPool(max_pool_size=5)
     main_agent_id = 1
     classic_matchmaker = ClassicMatchmaker(
@@ -58,15 +52,10 @@ def league_worker_main_exploiter(mock_hockey_env) -> LeagueWorker:
         epsilon_pfsp=0,
     )
 
-    return LeagueWorker(
-        orchestrator=Orchestrator(
-            opponent_pool=opponent_pool, matchmaker=classic_matchmaker),
-        env=mock_hockey_env,
-        role=MainExploiterRole(agent_id=0)
-    )
+    return LeagueWorker(orchestrator=Orchestrator(opponent_pool=opponent_pool, matchmaker=classic_matchmaker), env=mock_hockey_env, role=MainExploiterRole(agent_id=0))
 
 
-def test_run_episode_returns_transitions(league_worker_main: LeagueWorker, mock_orchestrator) -> None:
+def test_run_episode_returns_transitions(league_worker_main: LeagueWorker, mock_orchestrator: MagicMock) -> None:
     league_worker_main._orchestrator = mock_orchestrator
 
     result = league_worker_main.run_episode(agent_id=1)
@@ -74,12 +63,11 @@ def test_run_episode_returns_transitions(league_worker_main: LeagueWorker, mock_
     assert isinstance(result, dict)
     transitions = result["transitions"]
     assert isinstance(transitions, list)
-    assert all(hasattr(t, 'state') and hasattr(t, 'action') and hasattr(
-        t, 'reward') and hasattr(t, 'next_state') and hasattr(t, 'done') for t in transitions)
+    assert all(hasattr(t, "state") and hasattr(t, "action") and hasattr(t, "reward") and hasattr(t, "next_state") and hasattr(t, "done") for t in transitions)
     assert len(transitions) == 2
 
 
-def test_run_episode_returns_transitions_exploiter(league_worker_exploiter: LeagueWorker, mock_orchestrator) -> None:
+def test_run_episode_returns_transitions_exploiter(league_worker_exploiter: LeagueWorker, mock_orchestrator: MagicMock) -> None:
     league_worker_exploiter._orchestrator = mock_orchestrator
 
     result = league_worker_exploiter.run_episode(agent_id=1)
@@ -87,12 +75,11 @@ def test_run_episode_returns_transitions_exploiter(league_worker_exploiter: Leag
     assert isinstance(result, dict)
     transitions = result["transitions"]
     assert isinstance(transitions, list)
-    assert all(hasattr(t, 'state') and hasattr(t, 'action') and hasattr(
-        t, 'reward') and hasattr(t, 'next_state') and hasattr(t, 'done') for t in transitions)
+    assert all(hasattr(t, "state") and hasattr(t, "action") and hasattr(t, "reward") and hasattr(t, "next_state") and hasattr(t, "done") for t in transitions)
     assert len(transitions) == 2
 
 
-def test_run_episode_returns_transitions_league_exploiter(league_worker_exploiter: LeagueWorker, mock_orchestrator) -> None:
+def test_run_episode_returns_transitions_league_exploiter(league_worker_exploiter: LeagueWorker, mock_orchestrator: MagicMock) -> None:
     league_worker_exploiter._orchestrator = mock_orchestrator
 
     result = league_worker_exploiter.run_episode(agent_id=1)
@@ -100,23 +87,21 @@ def test_run_episode_returns_transitions_league_exploiter(league_worker_exploite
     assert isinstance(result, dict)
     transitions = result["transitions"]
     assert isinstance(transitions, list)
-    assert all(hasattr(t, 'state') and hasattr(t, 'action') and hasattr(
-        t, 'reward') and hasattr(t, 'next_state') and hasattr(t, 'done') for t in transitions)
+    assert all(hasattr(t, "state") and hasattr(t, "action") and hasattr(t, "reward") and hasattr(t, "next_state") and hasattr(t, "done") for t in transitions)
     assert len(transitions) == 2
 
 
-def test_run_episode_triggers_snapshot_main(league_worker_main: LeagueWorker, mock_orchestrator, mocker) -> None:
+def test_run_episode_triggers_snapshot_main(league_worker_main: LeagueWorker, mock_orchestrator: MagicMock, mocker: MockerFixture) -> None:
     league_worker_main._orchestrator = mock_orchestrator
     # Force snapshot condition for the main role
     league_worker_main.get_role().should_snapshot = mocker.MagicMock(return_value=True)
 
     league_worker_main.run_episode(agent_id=1)
 
-    mock_orchestrator.snapshot.assert_called_once_with(
-        league_worker_main.get_role().agent_id)
+    mock_orchestrator.snapshot.assert_called_once_with(league_worker_main.get_role().agent_id)
 
 
-def test_score_accumulation(league_worker_main: LeagueWorker, mock_orchestrator) -> None:
+def test_score_accumulation(league_worker_main: LeagueWorker, mock_orchestrator: MagicMock) -> None:
     league_worker_main._orchestrator = mock_orchestrator
 
     result = league_worker_main.run_episode(agent_id=1)
@@ -126,7 +111,7 @@ def test_score_accumulation(league_worker_main: LeagueWorker, mock_orchestrator)
     assert result["score_opponent"] == 0.0  # Opponent reward is mocked to 0.0
 
 
-def test_score_accumulation_exploiter(league_worker_exploiter: LeagueWorker, mock_orchestrator) -> None:
+def test_score_accumulation_exploiter(league_worker_exploiter: LeagueWorker, mock_orchestrator: MagicMock) -> None:
     league_worker_exploiter._orchestrator = mock_orchestrator
 
     result = league_worker_exploiter.run_episode(agent_id=1)
@@ -136,7 +121,7 @@ def test_score_accumulation_exploiter(league_worker_exploiter: LeagueWorker, moc
     assert result["score_opponent"] == 0.0  # Opponent reward is mocked to 0.0
 
 
-def test_score_accumulation_league_exploiter(league_worker_exploiter: LeagueWorker, mock_orchestrator) -> None:
+def test_score_accumulation_league_exploiter(league_worker_exploiter: LeagueWorker, mock_orchestrator: MagicMock) -> None:
     league_worker_exploiter._orchestrator = mock_orchestrator
 
     result = league_worker_exploiter.run_episode(agent_id=1)
@@ -146,7 +131,7 @@ def test_score_accumulation_league_exploiter(league_worker_exploiter: LeagueWork
     assert result["score_opponent"] == 0.0  # Opponent reward is mocked to 0.0
 
 
-def test_run_episode_updates_role_stats(league_worker_main: LeagueWorker, mock_orchestrator) -> None:
+def test_run_episode_updates_role_stats(league_worker_main: LeagueWorker, mock_orchestrator: MagicMock) -> None:
     league_worker_main._orchestrator = mock_orchestrator
 
     role = league_worker_main.get_role()
@@ -158,7 +143,7 @@ def test_run_episode_updates_role_stats(league_worker_main: LeagueWorker, mock_o
     assert role.games_played == initial_games_played + 1
 
 
-def test_run_episode_updates_role_stats_exploiter(league_worker_exploiter: LeagueWorker, mock_orchestrator) -> None:
+def test_run_episode_updates_role_stats_exploiter(league_worker_exploiter: LeagueWorker, mock_orchestrator: MagicMock) -> None:
     league_worker_exploiter._orchestrator = mock_orchestrator
 
     role = league_worker_exploiter.get_role()
@@ -170,7 +155,7 @@ def test_run_episode_updates_role_stats_exploiter(league_worker_exploiter: Leagu
     assert role.games_played == initial_games_played + 1
 
 
-def test_run_episode_updates_role_stats_league_exploiter(league_worker_exploiter: LeagueWorker, mock_orchestrator) -> None:
+def test_run_episode_updates_role_stats_league_exploiter(league_worker_exploiter: LeagueWorker, mock_orchestrator: MagicMock) -> None:
     league_worker_exploiter._orchestrator = mock_orchestrator
 
     role = league_worker_exploiter.get_role()
@@ -182,7 +167,7 @@ def test_run_episode_updates_role_stats_league_exploiter(league_worker_exploiter
     assert role.games_played == initial_games_played + 1
 
 
-def test_run_episode_contract_main(league_worker_main: LeagueWorker, mock_orchestrator) -> None:
+def test_run_episode_contract_main(league_worker_main: LeagueWorker, mock_orchestrator: MagicMock) -> None:
     league_worker_main._orchestrator = mock_orchestrator
     role = league_worker_main.get_role()
     assert role is not None
@@ -210,8 +195,7 @@ def test_run_episode_contract_main(league_worker_main: LeagueWorker, mock_orches
     assert len(transitions) == 2
     assert transitions[-1].done is True
 
-    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(
-        role.role)
+    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(role.role)
     assert mock_orchestrator.get_opponent_pool.return_value.get_opponent.call_count == 2
     mock_orchestrator._process_game_result.assert_called_once_with(
         main_agent_id=1,
@@ -221,7 +205,7 @@ def test_run_episode_contract_main(league_worker_main: LeagueWorker, mock_orches
     )
 
 
-def test_run_episode_contract_main_exploiter(league_worker_main_exploiter: LeagueWorker, mock_orchestrator) -> None:
+def test_run_episode_contract_main_exploiter(league_worker_main_exploiter: LeagueWorker, mock_orchestrator: MagicMock) -> None:
     league_worker_main_exploiter._orchestrator = mock_orchestrator
     role = league_worker_main_exploiter.get_role()
     assert role is not None
@@ -249,8 +233,7 @@ def test_run_episode_contract_main_exploiter(league_worker_main_exploiter: Leagu
     assert len(transitions) == 2
     assert transitions[-1].done is True
 
-    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(
-        role.role)
+    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(role.role)
     assert mock_orchestrator.get_opponent_pool.return_value.get_opponent.call_count == 2
     mock_orchestrator._process_game_result.assert_called_once_with(
         main_agent_id=1,
@@ -260,7 +243,7 @@ def test_run_episode_contract_main_exploiter(league_worker_main_exploiter: Leagu
     )
 
 
-def test_run_episode_contract_league_exploiter(league_worker_exploiter: LeagueWorker, mock_orchestrator) -> None:
+def test_run_episode_contract_league_exploiter(league_worker_exploiter: LeagueWorker, mock_orchestrator: MagicMock) -> None:
     league_worker_exploiter._orchestrator = mock_orchestrator
     role = league_worker_exploiter.get_role()
     assert role is not None
@@ -288,8 +271,7 @@ def test_run_episode_contract_league_exploiter(league_worker_exploiter: LeagueWo
     assert len(transitions) == 2
     assert transitions[-1].done is True
 
-    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(
-        role.role)
+    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(role.role)
     assert mock_orchestrator.get_opponent_pool.return_value.get_opponent.call_count == 2
     mock_orchestrator._process_game_result.assert_called_once_with(
         main_agent_id=1,
@@ -299,15 +281,11 @@ def test_run_episode_contract_league_exploiter(league_worker_exploiter: LeagueWo
     )
 
 
-def test_run_episode_with_truncated(mocker) -> None:
+def test_run_episode_with_truncated(mocker: MockerFixture) -> None:
     """Test that episode ends correctly when truncated=True instead of done=True"""
     opponent_pool = OpponentPool(max_pool_size=5)
     main_agent_id = 1
-    classic_matchmaker = ClassicMatchmaker(main_agent_id=main_agent_id,
-                                           scorer=EloScorer(),
-                                           payoff_matrix=PayOffMatrix(
-                                               opponent_pool_size=5),
-                                           epsilon_pfsp=0)
+    classic_matchmaker = ClassicMatchmaker(main_agent_id=main_agent_id, scorer=EloScorer(), payoff_matrix=PayOffMatrix(opponent_pool_size=5), epsilon_pfsp=0)
 
     mock_env = mocker.MagicMock()
     mock_env.reset.return_value = (np.zeros((10,)), {})
@@ -321,10 +299,7 @@ def test_run_episode_with_truncated(mocker) -> None:
     ]
 
     league_worker = LeagueWorker(
-        orchestrator=Orchestrator(
-            opponent_pool=opponent_pool, matchmaker=classic_matchmaker),
-        env=mock_env,
-        role=MainAgentRole(agent_id=main_agent_id, snapshot_interval=1000)
+        orchestrator=Orchestrator(opponent_pool=opponent_pool, matchmaker=classic_matchmaker), env=mock_env, role=MainAgentRole(agent_id=main_agent_id, snapshot_interval=1000)
     )
 
     agent_main = mocker.MagicMock()
@@ -335,10 +310,8 @@ def test_run_episode_with_truncated(mocker) -> None:
     agent_opp._set_model_to_eval.return_value = None
 
     mock_orchestrator = mocker.MagicMock()
-    mock_orchestrator.get_matchmaker.return_value.sample_opponent.return_value = (
-        1, 2)
-    mock_orchestrator.get_opponent_pool.return_value.get_opponent.side_effect = [
-        agent_main, agent_opp]
+    mock_orchestrator.get_matchmaker.return_value.sample_opponent.return_value = (1, 2)
+    mock_orchestrator.get_opponent_pool.return_value.get_opponent.side_effect = [agent_main, agent_opp]
     mock_orchestrator._process_game_result = mocker.MagicMock()
     league_worker._orchestrator = mock_orchestrator
 
@@ -349,15 +322,11 @@ def test_run_episode_with_truncated(mocker) -> None:
     assert result["transitions"][-1].done is True
 
 
-def test_run_episode_with_negative_rewards(mocker) -> None:
+def test_run_episode_with_negative_rewards(mocker: MockerFixture) -> None:
     """Test score accumulation with negative rewards"""
     opponent_pool = OpponentPool(max_pool_size=5)
     main_agent_id = 1
-    classic_matchmaker = ClassicMatchmaker(main_agent_id=main_agent_id,
-                                           scorer=EloScorer(),
-                                           payoff_matrix=PayOffMatrix(
-                                               opponent_pool_size=5),
-                                           epsilon_pfsp=0)
+    classic_matchmaker = ClassicMatchmaker(main_agent_id=main_agent_id, scorer=EloScorer(), payoff_matrix=PayOffMatrix(opponent_pool_size=5), epsilon_pfsp=0)
 
     mock_env = mocker.MagicMock()
     mock_env.reset.return_value = (np.zeros((10,)), {})
@@ -366,14 +335,11 @@ def test_run_episode_with_negative_rewards(mocker) -> None:
     mock_env.get_info_agent_two.return_value = None
     mock_env.step.side_effect = [
         (np.zeros((10,)), -1.0, False, False, {}),  # Main agent loses
-        (np.zeros((10,)), -1.0, True, False, {}),   # Main agent loses
+        (np.zeros((10,)), -1.0, True, False, {}),  # Main agent loses
     ]
 
     league_worker = LeagueWorker(
-        orchestrator=Orchestrator(
-            opponent_pool=opponent_pool, matchmaker=classic_matchmaker),
-        env=mock_env,
-        role=MainAgentRole(agent_id=main_agent_id, snapshot_interval=1000)
+        orchestrator=Orchestrator(opponent_pool=opponent_pool, matchmaker=classic_matchmaker), env=mock_env, role=MainAgentRole(agent_id=main_agent_id, snapshot_interval=1000)
     )
 
     agent_main = mocker.MagicMock()
@@ -384,10 +350,8 @@ def test_run_episode_with_negative_rewards(mocker) -> None:
     agent_opp._set_model_to_eval.return_value = None
 
     mock_orchestrator = mocker.MagicMock()
-    mock_orchestrator.get_matchmaker.return_value.sample_opponent.return_value = (
-        1, 2)
-    mock_orchestrator.get_opponent_pool.return_value.get_opponent.side_effect = [
-        agent_main, agent_opp]
+    mock_orchestrator.get_matchmaker.return_value.sample_opponent.return_value = (1, 2)
+    mock_orchestrator.get_opponent_pool.return_value.get_opponent.side_effect = [agent_main, agent_opp]
     mock_orchestrator._process_game_result = mocker.MagicMock()
     league_worker._orchestrator = mock_orchestrator
 

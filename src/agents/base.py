@@ -199,6 +199,18 @@ class AbstractAgent(ABC):
             optimizers_state_dict={name: optim.state_dict() for name, optim in self.optimizers.items()},
         )
 
+    @final
+    def copy_weights_from(self, other: "AbstractAgent") -> None:
+        """Copy network weights from another agent.
+
+        This is used in league training to reset exploiters to the main agent's weights.
+
+        Args:
+            other (AbstractAgent): The agent to copy weights from.
+        """
+        self.networks.load_state_dict(other.networks.state_dict())
+        logging.info("Copied network weights from agent to current agent")
+
     def training_step(self, batch: np.ndarray, step: int, weights: torch.Tensor = None) -> tuple[float, np.ndarray]:
         """Wrapper to ensure consistent W&B logging
 

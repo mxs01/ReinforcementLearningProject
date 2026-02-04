@@ -1,28 +1,35 @@
 """
 Integration tests for LeagueEvaluator: tests evaluation against multiple baselines.
 """
-import pytest
+
+from typing import Callable
+from unittest.mock import MagicMock
+
 import numpy as np
+import pytest
+from pytest_mock import MockerFixture
 
 from league.evaluation.base import Evaluator, EvaluationResult
 from league.evaluation.league_evaluator import LeagueEvaluator
 
 
 @pytest.fixture
-def mock_agent(mocker):
+def mock_agent(mocker: MockerFixture) -> Callable[[], MagicMock]:
     """Create a mock agent that supports deterministic argument."""
-    def _create():
+
+    def _create() -> MagicMock:
         agent = mocker.MagicMock()
         agent.select_action.return_value = np.zeros(4)
         agent._set_model_to_eval.return_value = None
         return agent
+
     return _create
 
 
 class TestEvaluatorIntegration:
     """Integration tests for single Evaluator."""
 
-    def test_evaluator_runs_multiple_episodes(self, mocker, mock_agent):
+    def test_evaluator_runs_multiple_episodes(self, mocker: MockerFixture, mock_agent: Callable[[], MagicMock]) -> None:
         """Evaluator should run the specified number of episodes."""
         agent = mock_agent()
         opponent = mock_agent()
@@ -37,7 +44,7 @@ class TestEvaluatorIntegration:
         # Each episode is 2 steps
         step_count = [0]
 
-        def step_side_effect(action):
+        def step_side_effect(action: np.ndarray) -> tuple[np.ndarray, float, bool, bool, dict[str, object]]:
             step_count[0] += 1
             if step_count[0] % 2 == 0:
                 return (np.zeros((18,)), 1.0, True, False, {})
@@ -58,7 +65,7 @@ class TestEvaluatorIntegration:
         assert result.total_games == 5
         assert result.opponent_name == "test_opponent"
 
-    def test_evaluator_calculates_win_rate(self, mocker, mock_agent):
+    def test_evaluator_calculates_win_rate(self, mocker: MockerFixture, mock_agent: Callable[[], MagicMock]) -> None:
         """Evaluator should correctly calculate win rates."""
         agent = mock_agent()
         opponent = mock_agent()
@@ -83,7 +90,7 @@ class TestEvaluatorIntegration:
         assert result.win_rate == 1.0
         assert result.loss_rate == 0.0
 
-    def test_evaluation_result_to_dict(self):
+    def test_evaluation_result_to_dict(self) -> None:
         """EvaluationResult should convert to dictionary properly."""
         result = EvaluationResult(
             opponent_name="strong",
@@ -110,11 +117,9 @@ class TestEvaluatorIntegration:
 class TestLeagueEvaluatorIntegration:
     """Integration tests for LeagueEvaluator with multiple baselines."""
 
-    def test_league_evaluator_evaluates_all_baselines(self, mocker, mock_agent):
+    def test_league_evaluator_evaluates_all_baselines(self, mocker: MockerFixture, mock_agent: Callable[[], MagicMock]) -> None:
         """LeagueEvaluator should evaluate against all configured baselines."""
         agent = mock_agent()
-        weak_opponent = mock_agent()
-        strong_opponent = mock_agent()
 
         mock_env = mocker.MagicMock()
         mock_env.reset.return_value = (np.zeros((18,)), {})
@@ -123,12 +128,12 @@ class TestLeagueEvaluatorIntegration:
         mock_env.get_info_agent_two.return_value = None
         mock_env.step.return_value = (np.zeros((18,)), 1.0, True, False, {})
 
+        # Mock gym.make to return our mock_env
+        mocker.patch("gymnasium.make", return_value=mock_env)
+
         evaluator = LeagueEvaluator(
-            env=mock_env,
-            weak_opponent=weak_opponent,
-            strong_opponent=strong_opponent,
-            main_exploiter=None,
             num_episodes_per_opponent=3,
+            include_exploiter=False,
         )
 
         metrics = evaluator.evaluate_all(agent, step=100)
@@ -140,11 +145,11 @@ class TestLeagueEvaluatorIntegration:
         assert "eval/geometric_mean_win_rate" in metrics
         assert "eval/min_win_rate" in metrics
 
-    def test_league_evaluator_with_exploiter(self, mocker, mock_agent):
+        evaluator.close()
+
+    def test_league_evaluator_with_exploiter(self, mocker: MockerFixture, mock_agent: Callable[[], MagicMock]) -> None:
         """LeagueEvaluator should include exploiter when provided."""
         agent = mock_agent()
-        weak_opponent = mock_agent()
-        strong_opponent = mock_agent()
         exploiter = mock_agent()
 
         mock_env = mocker.MagicMock()
@@ -152,14 +157,15 @@ class TestLeagueEvaluatorIntegration:
         mock_env.obs_agent_two.return_value = np.zeros((18,))
         mock_env.get_reward_agent_two.return_value = 0.0
         mock_env.get_info_agent_two.return_value = None
-        mock_env.step.return_value = (np.zeros((18,)), 1.0, True, False, {})
+        mock_env.step.return_value = (np.zeros((18,)), 1.0, True, False, {"winner": 1})
+
+        # Mock gym.make to return our mock_env
+        mocker.patch("gymnasium.make", return_value=mock_env)
 
         evaluator = LeagueEvaluator(
-            env=mock_env,
-            weak_opponent=weak_opponent,
-            strong_opponent=strong_opponent,
-            main_exploiter=exploiter,
             num_episodes_per_opponent=2,
+            include_exploiter=True,
+            exploiter=exploiter,
         )
 
         metrics = evaluator.evaluate_all(agent)
@@ -167,11 +173,11 @@ class TestLeagueEvaluatorIntegration:
         # Should have exploiter metrics
         assert "eval/exploiter/win_rate" in metrics
 
-    def test_league_evaluator_update_exploiter(self, mocker, mock_agent):
+        evaluator.close()
+
+    def test_league_evaluator_update_exploiter(self, mocker: MockerFixture, mock_agent: Callable[[], MagicMock]) -> None:
         """LeagueEvaluator should allow updating the exploiter reference."""
         agent = mock_agent()
-        weak_opponent = mock_agent()
-        strong_opponent = mock_agent()
         exploiter1 = mock_agent()
         exploiter2 = mock_agent()
 
@@ -180,29 +186,33 @@ class TestLeagueEvaluatorIntegration:
         mock_env.obs_agent_two.return_value = np.zeros((18,))
         mock_env.get_reward_agent_two.return_value = 0.0
         mock_env.get_info_agent_two.return_value = None
-        mock_env.step.return_value = (np.zeros((18,)), 1.0, True, False, {})
+        mock_env.step.return_value = (np.zeros((18,)), 1.0, True, False, {"winner": 1})
+
+        # Mock gym.make to return our mock_env
+        mocker.patch("gymnasium.make", return_value=mock_env)
 
         evaluator = LeagueEvaluator(
-            env=mock_env,
-            weak_opponent=weak_opponent,
-            strong_opponent=strong_opponent,
-            main_exploiter=exploiter1,
             num_episodes_per_opponent=1,
+            include_exploiter=True,
+            exploiter=exploiter1,
         )
 
         # Update exploiter
         evaluator.update_exploiter(exploiter2)
 
+        # Verify exploiter was updated
+        assert evaluator._exploiter is exploiter2
+
         # Should still work after update
         metrics = evaluator.evaluate_all(agent)
         assert "eval/exploiter/win_rate" in metrics
 
-    def test_geometric_mean_penalizes_weaknesses(self, mocker, create_sac_agent):
+        evaluator.close()
+
+    def test_geometric_mean_penalizes_weaknesses(self) -> None:
         """Geometric mean should penalize uneven performance."""
         # This is a mathematical property test
         # If one baseline has 0% win rate, geometric mean should be very low
-
-        agent = create_sac_agent()
 
         # Create evaluators with mocked results
         eval1 = EvaluationResult(
@@ -243,7 +253,7 @@ class TestLeagueEvaluatorIntegration:
 class TestEvaluatorEdgeCases:
     """Edge case tests for evaluation."""
 
-    def test_evaluator_handles_all_draws(self, mocker, mock_agent):
+    def test_evaluator_handles_all_draws(self, mocker: MockerFixture, mock_agent: Callable[[], MagicMock]) -> None:
         """Evaluator should handle episodes that all end in draws."""
         agent = mock_agent()
         opponent = mock_agent()
@@ -268,7 +278,7 @@ class TestEvaluatorEdgeCases:
         assert result.win_rate == 0.0
         assert result.loss_rate == 0.0
 
-    def test_evaluator_handles_all_losses(self, mocker, mock_agent):
+    def test_evaluator_handles_all_losses(self, mocker: MockerFixture, mock_agent: Callable[[], MagicMock]) -> None:
         """Evaluator should handle episodes that all end in losses."""
         agent = mock_agent()
         opponent = mock_agent()

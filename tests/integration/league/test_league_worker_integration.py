@@ -1,9 +1,14 @@
 """
 Integration tests for LeagueWorker: tests episode execution with real Orchestrator.
 """
-import pytest
-import numpy as np
 
+from typing import Callable
+from unittest.mock import MagicMock
+
+import numpy as np
+from pytest_mock import MockerFixture
+
+from agents.SAC import SACAgent
 from league.orchestrator.league_worker import LeagueWorker, TransitionState
 from league.orchestrator.base import Orchestrator
 from league.orchestrator.role_wrapper import MainAgentRole, MainExploiterRole, LeagueExploiterRole
@@ -14,7 +19,7 @@ from league.matchmaking import PayOffMatrix, EloScorer, ClassicMatchmaker
 class TestLeagueWorkerWithOrchestrator:
     """Integration tests for LeagueWorker with real Orchestrator (mocked env)."""
 
-    def test_run_episode_collects_transitions(self, mock_hockey_env, orchestrator, create_sac_agent):
+    def test_run_episode_collects_transitions(self, mock_hockey_env: MagicMock, orchestrator: Orchestrator, create_sac_agent: Callable[[], SACAgent]) -> None:
         """Running an episode should collect transitions and update matchmaking."""
         # Setup agents
         main_agent = create_sac_agent()
@@ -39,14 +44,13 @@ class TestLeagueWorkerWithOrchestrator:
 
         # Verify transitions collected
         assert len(result["transitions"]) == 2
-        assert all(isinstance(t, TransitionState)
-                   for t in result["transitions"])
+        assert all(isinstance(t, TransitionState) for t in result["transitions"])
 
         # Verify scores
         assert result["score_main"] == 2.0  # 1.0 + 1.0
         assert result["main_id"] == main_id
 
-    def test_run_episode_updates_role_stats(self, mock_hockey_env, orchestrator, create_sac_agent):
+    def test_run_episode_updates_role_stats(self, mock_hockey_env: MagicMock, orchestrator: Orchestrator, create_sac_agent: Callable[[], SACAgent]) -> None:
         """Running an episode should update the role's game statistics."""
         main_agent = create_sac_agent()
         opponent = create_sac_agent()
@@ -61,8 +65,7 @@ class TestLeagueWorkerWithOrchestrator:
         orchestrator.get_matchmaker().set_main_agent_id(main_id)
 
         role = MainAgentRole(agent_id=main_id, snapshot_interval=10000)
-        worker = LeagueWorker(env=mock_hockey_env,
-                              orchestrator=orchestrator, role=role)
+        worker = LeagueWorker(env=mock_hockey_env, orchestrator=orchestrator, role=role)
 
         assert role.games_played == 0
 
@@ -71,7 +74,7 @@ class TestLeagueWorkerWithOrchestrator:
         assert role.games_played == 1
         assert role.wins == 1  # Main agent won (score 2.0 vs 0.0)
 
-    def test_run_episode_processes_game_result(self, mock_hockey_env, orchestrator, create_sac_agent):
+    def test_run_episode_processes_game_result(self, mock_hockey_env: MagicMock, orchestrator: Orchestrator, create_sac_agent: Callable[[], SACAgent]) -> None:
         """Running an episode should update ELO and payoff matrix."""
         main_agent = create_sac_agent()
         opponent = create_sac_agent()
@@ -99,7 +102,7 @@ class TestLeagueWorkerWithOrchestrator:
         new_elo = orchestrator.get_matchmaker().get_elo_scorer().get_elo_score(main_id)
         assert new_elo > initial_elo
 
-    def test_snapshot_triggered_at_interval(self, mock_hockey_env, orchestrator, create_sac_agent):
+    def test_snapshot_triggered_at_interval(self, mock_hockey_env: MagicMock, orchestrator: Orchestrator, create_sac_agent: Callable[[], SACAgent]) -> None:
         """Snapshot should be triggered when interval is reached."""
         main_agent = create_sac_agent()
         opponent = create_sac_agent()
@@ -118,8 +121,7 @@ class TestLeagueWorkerWithOrchestrator:
         # Manually set games_since_snapshot to trigger on next check
         role._games_since_snapshot = 1
 
-        worker = LeagueWorker(env=mock_hockey_env,
-                              orchestrator=orchestrator, role=role)
+        worker = LeagueWorker(env=mock_hockey_env, orchestrator=orchestrator, role=role)
 
         initial_pool_size = len(orchestrator.get_opponent_pool().agents)
 
@@ -127,20 +129,18 @@ class TestLeagueWorkerWithOrchestrator:
 
         # Snapshot should have been taken
         assert result["snapshot_taken"] is True
-        assert len(orchestrator.get_opponent_pool(
-        ).agents) == initial_pool_size + 1
+        assert len(orchestrator.get_opponent_pool().agents) == initial_pool_size + 1
 
 
 class TestLeagueWorkerRoleIntegration:
     """Integration tests for different role types."""
 
-    def test_main_exploiter_always_plays_main_agent(self, mock_hockey_env, create_sac_agent):
+    def test_main_exploiter_always_plays_main_agent(self, mock_hockey_env: MagicMock, create_sac_agent: Callable[[], SACAgent]) -> None:
         """MainExploiter should always play against the main agent."""
         pool = OpponentPool(max_pool_size=5)
         payoff = PayOffMatrix(opponent_pool_size=5)
         elo = EloScorer()
-        matchmaker = ClassicMatchmaker(
-            main_agent_id=0, scorer=elo, payoff_matrix=payoff, epsilon_pfsp=0.8)
+        matchmaker = ClassicMatchmaker(main_agent_id=0, scorer=elo, payoff_matrix=payoff, epsilon_pfsp=0.8)
         orch = Orchestrator(opponent_pool=pool, matchmaker=matchmaker)
 
         # Add main agent and other agents
@@ -162,21 +162,19 @@ class TestLeagueWorkerRoleIntegration:
         elo.add_agent(exploiter_id)
 
         role = MainExploiterRole(agent_id=exploiter_id)
-        worker = LeagueWorker(env=mock_hockey_env,
-                              orchestrator=orch, role=role)
+        worker = LeagueWorker(env=mock_hockey_env, orchestrator=orch, role=role)
 
         result = worker.run_episode(agent_id=exploiter_id)
 
         # MainExploiter should have played against main_id
         assert result["opponent_id"] == main_id
 
-    def test_exploiter_reset_detection(self, mock_hockey_env_long, create_sac_agent, mocker):
+    def test_exploiter_reset_detection(self, mock_hockey_env_long: MagicMock, create_sac_agent: Callable[[], SACAgent], mocker: MockerFixture) -> None:
         """MainExploiter should trigger reset when win rate exceeds threshold."""
         pool = OpponentPool(max_pool_size=5)
         payoff = PayOffMatrix(opponent_pool_size=5)
         elo = EloScorer()
-        matchmaker = ClassicMatchmaker(
-            main_agent_id=0, scorer=elo, payoff_matrix=payoff, epsilon_pfsp=0.8)
+        matchmaker = ClassicMatchmaker(main_agent_id=0, scorer=elo, payoff_matrix=payoff, epsilon_pfsp=0.8)
         orch = Orchestrator(opponent_pool=pool, matchmaker=matchmaker)
 
         main_agent = create_sac_agent()
@@ -196,8 +194,7 @@ class TestLeagueWorkerRoleIntegration:
             reset_win_rate_threshold=0.5,
             min_games_before_reset=2,
         )
-        worker = LeagueWorker(env=mock_hockey_env_long,
-                              orchestrator=orch, role=role)
+        worker = LeagueWorker(env=mock_hockey_env_long, orchestrator=orch, role=role)
 
         # Simulate winning games
         role.update_stats("win")
@@ -209,13 +206,12 @@ class TestLeagueWorkerRoleIntegration:
         worker.reset_exploiter_stats()
         assert role.games_played == 0
 
-    def test_league_exploiter_uses_pfsp(self, mock_hockey_env, create_sac_agent):
+    def test_league_exploiter_uses_pfsp(self, mock_hockey_env: MagicMock, create_sac_agent: Callable[[], SACAgent]) -> None:
         """LeagueExploiter should use PFSP to sample opponents."""
         pool = OpponentPool(max_pool_size=5)
         payoff = PayOffMatrix(opponent_pool_size=5)
         elo = EloScorer()
-        matchmaker = ClassicMatchmaker(
-            main_agent_id=0, scorer=elo, payoff_matrix=payoff, epsilon_pfsp=0.8)
+        matchmaker = ClassicMatchmaker(main_agent_id=0, scorer=elo, payoff_matrix=payoff, epsilon_pfsp=0.8)
         orch = Orchestrator(opponent_pool=pool, matchmaker=matchmaker)
 
         main_agent = create_sac_agent()
@@ -239,26 +235,24 @@ class TestLeagueWorkerRoleIntegration:
         elo.add_agent(le_id)
 
         role = LeagueExploiterRole(agent_id=le_id)
-        worker = LeagueWorker(env=mock_hockey_env,
-                              orchestrator=orch, role=role)
+        worker = LeagueWorker(env=mock_hockey_env, orchestrator=orch, role=role)
 
         result = worker.run_episode(agent_id=le_id)
 
         # LeagueExploiter should have gotten an opponent from the pool (any valid opponent)
-        all_valid_opponents = opp_ids + [main_id, le_id]
+        all_valid_opponents = [*opp_ids, main_id, le_id]
         assert result["opponent_id"] in all_valid_opponents
 
 
 class TestMultiEpisodeIntegration:
     """Tests for running multiple episodes."""
 
-    def test_multiple_episodes_update_elo_progressively(self, mocker, create_sac_agent):
+    def test_multiple_episodes_update_elo_progressively(self, mocker: MockerFixture, create_sac_agent: Callable[[], SACAgent]) -> None:
         """Running multiple episodes should progressively update ELO."""
         pool = OpponentPool(max_pool_size=5)
         payoff = PayOffMatrix(opponent_pool_size=5)
         elo = EloScorer()
-        matchmaker = ClassicMatchmaker(
-            main_agent_id=0, scorer=elo, payoff_matrix=payoff, epsilon_pfsp=0.8)
+        matchmaker = ClassicMatchmaker(main_agent_id=0, scorer=elo, payoff_matrix=payoff, epsilon_pfsp=0.8)
         orch = Orchestrator(opponent_pool=pool, matchmaker=matchmaker)
 
         main_agent = create_sac_agent()
@@ -299,13 +293,12 @@ class TestMultiEpisodeIntegration:
         for i in range(1, len(elo_history)):
             assert elo_history[i] > elo_history[i - 1]
 
-    def test_payoff_matrix_accumulates_game_counts(self, mocker, create_sac_agent):
+    def test_payoff_matrix_accumulates_game_counts(self, mocker: MockerFixture, create_sac_agent: Callable[[], SACAgent]) -> None:
         """Multiple games should accumulate in payoff matrix."""
         pool = OpponentPool(max_pool_size=5)
         payoff = PayOffMatrix(opponent_pool_size=5)
         elo = EloScorer()
-        matchmaker = ClassicMatchmaker(
-            main_agent_id=0, scorer=elo, payoff_matrix=payoff, epsilon_pfsp=0.8)
+        matchmaker = ClassicMatchmaker(main_agent_id=0, scorer=elo, payoff_matrix=payoff, epsilon_pfsp=0.8)
         orch = Orchestrator(opponent_pool=pool, matchmaker=matchmaker)
 
         main_agent = create_sac_agent()

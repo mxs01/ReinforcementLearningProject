@@ -1,5 +1,5 @@
 import pytest
-from league.orchestrator.role_wrapper import AgentRole, RoleWrapper, MainAgentRole, MainExploiterRole, LeagueExploiterRole
+from league.orchestrator.role_wrapper import AgentRole, MainAgentRole, MainExploiterRole, LeagueExploiterRole
 from league.matchmaking.payoff_matrix import PayOffMatrix
 
 
@@ -107,16 +107,14 @@ def test_main_agent_sample_opponent_with_payoff(main_agent_role: MainAgentRole, 
     for opponent_id in available_opponent_ids:
         payoff_matrix.assign_agent_id(opponent_id)
 
-    opponent_id = main_agent_role.sample_opponent_ids(
-        available_opponent_ids, main_agent_id, payoff_matrix)
+    opponent_id = main_agent_role.sample_opponent_ids(available_opponent_ids, main_agent_id, payoff_matrix)
     assert opponent_id in available_opponent_ids
 
 
 def test_main_exploiter_sample_opponent_with_payoff(main_exploiter_role: MainExploiterRole, payoff_matrix: PayOffMatrix) -> None:
     available_opponent_ids = [2, 3, 4, 5]
     main_agent_id = main_exploiter_role.agent_id
-    opponent_id = main_exploiter_role.sample_opponent_ids(
-        available_opponent_ids, main_agent_id, payoff_matrix)
+    opponent_id = main_exploiter_role.sample_opponent_ids(available_opponent_ids, main_agent_id, payoff_matrix)
     assert opponent_id == main_agent_id
 
 
@@ -128,40 +126,35 @@ def test_league_exploiter_sample_opponent_with_payoff(league_exploiter_role: Lea
     for opponent_id in available_opponent_ids:
         payoff_matrix.assign_agent_id(opponent_id)
 
-    opponent_id = league_exploiter_role.sample_opponent_ids(
-        available_opponent_ids, main_agent_id, payoff_matrix)
+    opponent_id = league_exploiter_role.sample_opponent_ids(available_opponent_ids, main_agent_id, payoff_matrix)
     assert opponent_id in available_opponent_ids
 
 
 def test_main_agent_sample_opponent_fallback(main_agent_role: MainAgentRole) -> None:
     available_opponent_ids = [2, 3, 4, 5]
     main_agent_id = main_agent_role.agent_id
-    opponent_id = main_agent_role.sample_opponent_ids(
-        available_opponent_ids, main_agent_id)
+    opponent_id = main_agent_role.sample_opponent_ids(available_opponent_ids, main_agent_id)
     assert opponent_id in available_opponent_ids
 
 
 def test_main_exploiter_sample_opponent_fallback(main_exploiter_role: MainExploiterRole) -> None:
     available_opponent_ids = [2, 3, 4, 5]
     main_agent_id = main_exploiter_role.agent_id
-    opponent_id = main_exploiter_role.sample_opponent_ids(
-        available_opponent_ids, main_agent_id)
+    opponent_id = main_exploiter_role.sample_opponent_ids(available_opponent_ids, main_agent_id)
     assert opponent_id == main_agent_id
 
 
 def test_league_exploiter_sample_opponent_fallback(league_exploiter_role: LeagueExploiterRole) -> None:
     available_opponent_ids = [2, 3, 4, 5]
     main_agent_id = league_exploiter_role.agent_id
-    opponent_id = league_exploiter_role.sample_opponent_ids(
-        available_opponent_ids, main_agent_id)
+    opponent_id = league_exploiter_role.sample_opponent_ids(available_opponent_ids, main_agent_id)
     assert opponent_id in available_opponent_ids
 
 
 def test_main_exploiter_always_returns_main_id(main_exploiter_role: MainExploiterRole) -> None:
     available_opponent_ids = [2, 3, 4, 5]
     main_agent_id = main_exploiter_role.agent_id
-    opponent_id = main_exploiter_role.sample_opponent_ids(
-        available_opponent_ids, main_agent_id)
+    opponent_id = main_exploiter_role.sample_opponent_ids(available_opponent_ids, main_agent_id)
     assert opponent_id == main_agent_id
 
 
