@@ -54,6 +54,20 @@ def test_sample_opponent_uses_pfsp(matchmaker: ClassicMatchmaker, mocker) -> Non
     assert opponent_id == 5
 
 
+def test_sample_opponent_fallbacks_to_pfsp_on_elo_error(matchmaker: ClassicMatchmaker, mocker) -> None:
+    mocker.patch('random.random', return_value=0.9)
+    mocker.patch.object(
+        matchmaker.scorer, 'get_most_similar_elo_id', side_effect=RuntimeError("boom"))
+    mock_sample_match = mocker.patch.object(
+        matchmaker.payoff_matrix, 'sample_match', return_value=(4, 5))
+
+    agent_id, opponent_id = matchmaker.sample_opponent()
+
+    mock_sample_match.assert_called_once()
+    assert agent_id == 4
+    assert opponent_id == 5
+
+
 def test_update_matchmaking(matchmaker: ClassicMatchmaker) -> None:
     opponent_id = 2
     matrix_result = 1.0
@@ -76,3 +90,47 @@ def test_update_matchmaking(matchmaker: ClassicMatchmaker) -> None:
     assert updated_payoff != initial_payoff
     assert updated_elo_main != initial_elo_main
     assert updated_elo_opponent != initial_elo_opponent
+
+
+def test_update_matchmaking_draw() -> None:
+    payoff_matrix = PayOffMatrix(opponent_pool_size=5)
+    elo_scorer = EloScorer(initial_elo=1000.0)
+    matchmaker = ClassicMatchmaker(
+        main_agent_id=1, scorer=elo_scorer, payoff_matrix=payoff_matrix, epsilon_pfsp=0.8)
+    payoff_matrix.assign_agent_id(1)
+    payoff_matrix.assign_agent_id(2)
+    elo_scorer.add_agent(1)
+    elo_scorer.add_agent(2)
+
+    initial_elo_main = elo_scorer.get_elo_score(1)
+    initial_elo_opp = elo_scorer.get_elo_score(2)
+
+    # Draw result
+    matchmaker.update_matchmaking(
+        opponent_id=2, matrix_result=0.0, elo_result=0.5)
+
+    # ELO should stay approximately the same for equal-rated players
+    assert elo_scorer.get_elo_score(
+        1) == pytest.approx(initial_elo_main, abs=1.0)
+    assert elo_scorer.get_elo_score(
+        2) == pytest.approx(initial_elo_opp, abs=1.0)
+
+
+def test_get_payoff_matrix_returns_instance(matchmaker: ClassicMatchmaker) -> None:
+    pm = matchmaker.get_payoff_matrix()
+    assert pm is matchmaker.payoff_matrix
+    assert isinstance(pm, PayOffMatrix)
+
+
+def test_get_elo_scorer_returns_instance(matchmaker: ClassicMatchmaker) -> None:
+    scorer = matchmaker.get_elo_scorer()
+    assert scorer is matchmaker.scorer
+    assert isinstance(scorer, EloScorer)
+
+
+def test_set_main_agent_id(matchmaker: ClassicMatchmaker) -> None:
+    original_id = matchmaker.get_main_agent_id()
+    matchmaker.set_main_agent_id(99)
+    assert matchmaker.get_main_agent_id() == 99
+    # Restore for other tests
+    matchmaker.set_main_agent_id(original_id)

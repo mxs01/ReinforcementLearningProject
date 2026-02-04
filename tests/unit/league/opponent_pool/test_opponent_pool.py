@@ -110,5 +110,61 @@ def test_milestone_protection(opponent_pool: OpponentPool, sac_agent: SACAgent) 
     assert len(opponent_pool.milestones) == opponent_pool.max_pool_size - 1
 
     # Exactly one non-milestone is now present
-    non_milestones_count = opponent_pool.max_pool_size - len(opponent_pool.milestones)
+    non_milestones_count = opponent_pool.max_pool_size - \
+        len(opponent_pool.milestones)
     assert non_milestones_count == 1
+
+
+def test_get_all_agent_ids(opponent_pool: OpponentPool, sac_agent: SACAgent) -> None:
+    added_ids = []
+    for _ in range(5):
+        agent_id, _ = opponent_pool.add_agent(sac_agent)
+        added_ids.append(agent_id)
+
+    assert len(opponent_pool.agents_ids) == 5
+    for aid in added_ids:
+        assert aid in opponent_pool.agents_ids
+
+
+def test_available_ids_decreases_on_add(opponent_pool: OpponentPool, sac_agent: SACAgent) -> None:
+    initial_available = len(opponent_pool.available_ids)
+    opponent_pool.add_agent(sac_agent)
+    assert len(opponent_pool.available_ids) == initial_available - 1
+
+
+def test_available_ids_restored_after_prune(opponent_pool: OpponentPool, sac_agent: SACAgent) -> None:
+    # Fill pool to capacity
+    for _ in range(opponent_pool.max_pool_size):
+        opponent_pool.add_agent(sac_agent)
+
+    assert len(opponent_pool.available_ids) == 0
+
+    # Add one more to trigger prune
+    opponent_pool.add_agent(sac_agent)
+
+    # After prune and add, still no available ids
+    assert len(opponent_pool.available_ids) == 0
+
+
+def test_prune_removes_non_milestone_before_milestone(opponent_pool: OpponentPool, sac_agent: SACAgent) -> None:
+    # Add a mix of milestone and non-milestone agents to fill pool
+    milestone_count = 0
+    non_milestone_count = 0
+    for i in range(opponent_pool.max_pool_size):
+        if i % 2 == 0:
+            opponent_pool.add_agent(sac_agent, is_milestone=True)
+            milestone_count += 1
+        else:
+            opponent_pool.add_agent(sac_agent, is_milestone=False)
+            non_milestone_count += 1
+
+    initial_milestone_count = len(opponent_pool.milestones)
+    initial_non_milestone_count = opponent_pool.max_pool_size - initial_milestone_count
+
+    # Trigger prune by adding a new agent
+    opponent_pool.add_agent(sac_agent, is_milestone=False)
+
+    # A non-milestone should have been removed (milestone count unchanged)
+    assert len(opponent_pool.milestones) == initial_milestone_count
+    # Pool size stays at max
+    assert len(opponent_pool.agents) == opponent_pool.max_pool_size

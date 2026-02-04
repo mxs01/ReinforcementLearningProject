@@ -149,11 +149,11 @@ def test_main_exploiter_sample_opponent_with_payoff(main_exploiter_role: MainExp
 def test_league_exploiter_sample_opponent_with_payoff(league_exploiter_role: LeagueExploiterRole, payoff_matrix: PayOffMatrix) -> None:
     available_opponent_ids = [2, 3, 4, 5]
     main_agent_id = league_exploiter_role.agent_id
-    
+
     payoff_matrix.assign_agent_id(main_agent_id)
     for opponent_id in available_opponent_ids:
         payoff_matrix.assign_agent_id(opponent_id)
-    
+
     opponent_id = league_exploiter_role.sample_opponent_ids(
         available_opponent_ids, main_agent_id, payoff_matrix)
     assert opponent_id in available_opponent_ids
@@ -231,3 +231,42 @@ def test_main_exploiter_reset_stats(main_exploiter_role: MainExploiterRole) -> N
 def test_league_exploiter_snapshot_once(league_exploiter_role: LeagueExploiterRole) -> None:
     # League exploiter should never snapshot
     assert league_exploiter_role.should_snapshot() is False
+
+
+def test_win_rate_property_main_agent(main_agent_role: MainAgentRole) -> None:
+    assert main_agent_role.win_rate == 0.0  # No games played
+
+    main_agent_role.update_stats("win")
+    main_agent_role.update_stats("win")
+    main_agent_role.update_stats("draw")
+    main_agent_role.update_stats("loss")
+
+    # 2 wins + 0.5*1 draw = 2.5, over 4 games = 0.625
+    assert main_agent_role.win_rate == pytest.approx(0.625)
+
+
+def test_main_agent_sample_opponent_empty_list_raises(main_agent_role: MainAgentRole) -> None:
+    with pytest.raises(RuntimeError):
+        main_agent_role.sample_opponent_ids([], 1)
+
+
+def test_main_exploiter_win_rate_threshold_edge(main_exploiter_role: MainExploiterRole) -> None:
+    # Exactly at threshold
+    for _ in range(70):
+        main_exploiter_role.update_stats("win")
+    for _ in range(30):
+        main_exploiter_role.update_stats("loss")
+
+    # 70 wins out of 100 = 0.7 win rate, exactly at threshold
+    assert main_exploiter_role.win_rate == pytest.approx(0.7)
+    assert main_exploiter_role.should_reset_to_main() is True
+
+
+def test_main_exploiter_below_threshold_no_reset(main_exploiter_role: MainExploiterRole) -> None:
+    for _ in range(69):
+        main_exploiter_role.update_stats("win")
+    for _ in range(31):
+        main_exploiter_role.update_stats("loss")
+
+    assert main_exploiter_role.win_rate < 0.7
+    assert main_exploiter_role.should_reset_to_main() is False
