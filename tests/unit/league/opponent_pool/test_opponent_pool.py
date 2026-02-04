@@ -2,26 +2,6 @@ import pytest
 from league.opponent_pool.opponent_pool import OpponentPool
 
 from agents.SAC import SACAgent
-from configs.agents import SACAgentConfig
-
-
-@pytest.fixture(scope="function")
-def opponent_pool() -> OpponentPool:
-    opponent_pool_size = 15
-    return OpponentPool(max_pool_size=opponent_pool_size)
-
-
-@pytest.fixture(scope="function")
-def sac_agent() -> SACAgent:
-    sac_config = SACAgentConfig(
-        agent_mode="SAC",
-        agent_filename="test",
-        policy_lr=3e-4,
-        critic_lr=3e-4,
-        tau=0.005,
-        gamma=0.99,
-    )
-    return SACAgent(agent_config=sac_config, state_dim=(16,), action_dim=(4,), train_env=None, eval_env=None)
 
 
 def test_add_agent_assigns_id(opponent_pool: OpponentPool, sac_agent: SACAgent) -> None:

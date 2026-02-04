@@ -2,12 +2,6 @@ import pytest
 from league.matchmaking.payoff_matrix import PayOffMatrix
 
 
-@pytest.fixture(scope="function")
-def payoff_matrix() -> PayOffMatrix:
-    opponent_pool_size = 5
-    return PayOffMatrix(opponent_pool_size=opponent_pool_size)
-
-
 def test_assign_agent_id_new(payoff_matrix: PayOffMatrix) -> None:
     agent_id = 42
     matrix_idx = payoff_matrix.assign_agent_id(agent_id)

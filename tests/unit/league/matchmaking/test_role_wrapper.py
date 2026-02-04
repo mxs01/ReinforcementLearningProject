@@ -3,32 +3,6 @@ from league.orchestrator.role_wrapper import AgentRole, RoleWrapper, MainAgentRo
 from league.matchmaking.payoff_matrix import PayOffMatrix
 
 
-@pytest.fixture(scope="function")
-def role_wrapper(payoff_matrix: PayOffMatrix) -> RoleWrapper:
-    return RoleWrapper(payoff_matrix=payoff_matrix)
-
-
-@pytest.fixture(scope="function")
-def main_agent_role() -> MainAgentRole:
-    return MainAgentRole(agent_id=1)
-
-
-@pytest.fixture(scope="function")
-def main_exploiter_role() -> MainExploiterRole:
-    return MainExploiterRole(agent_id=1)
-
-
-@pytest.fixture(scope="function")
-def league_exploiter_role() -> LeagueExploiterRole:
-    return LeagueExploiterRole(agent_id=1)
-
-
-@pytest.fixture(scope="function")
-def payoff_matrix() -> PayOffMatrix:
-    opponent_pool_size = 5
-    return PayOffMatrix(opponent_pool_size=opponent_pool_size)
-
-
 def test_main_agent_role_init(main_agent_role: MainAgentRole) -> None:
     assert main_agent_role.role == AgentRole.MAIN_AGENT
     assert main_agent_role.agent_id == 1

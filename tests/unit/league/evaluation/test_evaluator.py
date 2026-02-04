@@ -9,22 +9,6 @@ from league.evaluation import LeagueEvaluator
 from hockey.hockey_env import HockeyEnv_BasicOpponent
 
 
-@pytest.fixture(scope="function")
-def matchmaker() -> ClassicMatchmaker:
-    opponent_pool_size = 5
-    payoff_matrix = PayOffMatrix(opponent_pool_size=opponent_pool_size)
-    elo_scorer = EloScorer()
-
-    main_agent_id = 1
-    matchmkr = ClassicMatchmaker(
-        main_agent_id=main_agent_id, scorer=elo_scorer, payoff_matrix=payoff_matrix, epsilon_pfsp=0.8)
-    matchmkr.get_payoff_matrix().assign_agent_id(2)
-    matchmkr.get_payoff_matrix().assign_agent_id(3)
-    matchmkr.get_elo_scorer().add_agent(2)
-    matchmkr.get_elo_scorer().add_agent(3)
-    return matchmkr
-
-
 def test_evaluate_returns_result(matchmaker: ClassicMatchmaker) -> None:
     opponent_id = 2
     initial_payoff = matchmaker.payoff_matrix.get_win_ratio(
@@ -122,4 +106,3 @@ def test_consistency_metric() -> None:
 #     baselines = evaluator.get_all_baseline_ids()
 #     assert isinstance(baselines, list)
 #     assert all(isinstance(baseline_id, int) for baseline_id in baselines)
-	

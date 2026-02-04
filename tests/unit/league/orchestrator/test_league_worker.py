@@ -10,107 +10,58 @@ from league.matchmaking import PayOffMatrix, EloScorer, ClassicMatchmaker
 
 
 @pytest.fixture(scope="function")
-def mock_orchestrator(mocker):
-    agent_main = mocker.MagicMock()
-    agent_main.select_action.return_value = np.zeros(4)
-    agent_main._set_model_to_eval.return_value = None
-
-    agent_opp = mocker.MagicMock()
-    agent_opp.select_action.return_value = np.zeros(4)
-    agent_opp._set_model_to_eval.return_value = None
-
-    matchmaker = mocker.MagicMock()
-    matchmaker.sample_opponent.return_value = (1, 2)
-
-    opponent_pool = mocker.MagicMock()
-    opponent_pool.get_opponent.side_effect = [agent_main, agent_opp]
-
-    orchestrator = mocker.MagicMock()
-    orchestrator.get_matchmaker.return_value = matchmaker
-    orchestrator.get_opponent_pool.return_value = opponent_pool
-    orchestrator.snapshot = mocker.MagicMock()
-    orchestrator._process_game_result = mocker.MagicMock()
-    return orchestrator
-
-
-@pytest.fixture(scope="function")
-def league_worker_main(mocker) -> LeagueWorker:
+def league_worker_main(mock_hockey_env) -> LeagueWorker:
     opponent_pool = OpponentPool(max_pool_size=5)
     main_agent_id = 1
-    classic_matchmaker = ClassicMatchmaker(main_agent_id=main_agent_id,
-                                           scorer=EloScorer(),
-                                           payoff_matrix=PayOffMatrix(
-                                               opponent_pool_size=5),
-                                           epsilon_pfsp=0)
-
-    mock_env = mocker.MagicMock()
-    mock_env.reset.return_value = (np.zeros((10,)), {})  # Example state shape
-    mock_env.obs_agent_two.return_value = np.zeros((10,))
-    mock_env.get_reward_agent_two.return_value = 0.0
-    mock_env.get_info_agent_two.return_value = None
-    mock_env.step.side_effect = [
-        (np.zeros((10,)), 1.0, False, False, {}),
-        (np.zeros((10,)), 1.0, True, False, {}),
-    ]
+    classic_matchmaker = ClassicMatchmaker(
+        main_agent_id=main_agent_id,
+        scorer=EloScorer(),
+        payoff_matrix=PayOffMatrix(opponent_pool_size=5),
+        epsilon_pfsp=0,
+    )
 
     return LeagueWorker(
         orchestrator=Orchestrator(
             opponent_pool=opponent_pool, matchmaker=classic_matchmaker),
-        env=mock_env,
+        env=mock_hockey_env,
         role=MainAgentRole(agent_id=main_agent_id, snapshot_interval=1)
     )
 
 
 @pytest.fixture(scope="function")
-def league_worker_exploiter(mocker) -> LeagueWorker:
+def league_worker_exploiter(mock_hockey_env) -> LeagueWorker:
     opponent_pool = OpponentPool(max_pool_size=5)
     main_agent_id = 1
-    classic_matchmaker = ClassicMatchmaker(main_agent_id=main_agent_id,
-                                           scorer=EloScorer(),
-                                           payoff_matrix=PayOffMatrix(
-                                               opponent_pool_size=5),
-                                           epsilon_pfsp=0)
+    classic_matchmaker = ClassicMatchmaker(
+        main_agent_id=main_agent_id,
+        scorer=EloScorer(),
+        payoff_matrix=PayOffMatrix(opponent_pool_size=5),
+        epsilon_pfsp=0,
+    )
 
-    mock_env = mocker.MagicMock()
-    mock_env.reset.return_value = (np.zeros((10,)), {})
-    mock_env.obs_agent_two.return_value = np.zeros((10,))
-    mock_env.get_reward_agent_two.return_value = 0.0
-    mock_env.get_info_agent_two.return_value = None
-    mock_env.step.side_effect = [
-        (np.zeros((10,)), 1.0, False, False, {}),
-        (np.zeros((10,)), 1.0, True, False, {}),
-    ]
     return LeagueWorker(
         orchestrator=Orchestrator(
             opponent_pool=opponent_pool, matchmaker=classic_matchmaker),
-        env=mock_env,
+        env=mock_hockey_env,
         role=LeagueExploiterRole(agent_id=0)
     )
 
 
 @pytest.fixture(scope="function")
-def league_worker_main_exploiter(mocker) -> LeagueWorker:
+def league_worker_main_exploiter(mock_hockey_env) -> LeagueWorker:
     opponent_pool = OpponentPool(max_pool_size=5)
     main_agent_id = 1
-    classic_matchmaker = ClassicMatchmaker(main_agent_id=main_agent_id,
-                                           scorer=EloScorer(),
-                                           payoff_matrix=PayOffMatrix(
-                                               opponent_pool_size=5),
-                                           epsilon_pfsp=0)
+    classic_matchmaker = ClassicMatchmaker(
+        main_agent_id=main_agent_id,
+        scorer=EloScorer(),
+        payoff_matrix=PayOffMatrix(opponent_pool_size=5),
+        epsilon_pfsp=0,
+    )
 
-    mock_env = mocker.MagicMock()
-    mock_env.reset.return_value = (np.zeros((10,)), {})
-    mock_env.obs_agent_two.return_value = np.zeros((10,))
-    mock_env.get_reward_agent_two.return_value = 0.0
-    mock_env.get_info_agent_two.return_value = None
-    mock_env.step.side_effect = [
-        (np.zeros((10,)), 1.0, False, False, {}),
-        (np.zeros((10,)), 1.0, True, False, {}),
-    ]
     return LeagueWorker(
         orchestrator=Orchestrator(
             opponent_pool=opponent_pool, matchmaker=classic_matchmaker),
-        env=mock_env,
+        env=mock_hockey_env,
         role=MainExploiterRole(agent_id=0)
     )
 

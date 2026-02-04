@@ -1,25 +1,8 @@
 import pytest
 from league.matchmaking.matchmaker import ClassicMatchmaker
-from pytest_mock import mocker
 from league.matchmaking.payoff_matrix import PayOffMatrix
 from league.matchmaking.elo_scorer import EloScorer
 from league.orchestrator.role_wrapper import AgentRole
-
-
-@pytest.fixture(scope="function")
-def matchmaker() -> ClassicMatchmaker:
-    opponent_pool_size = 5
-    payoff_matrix = PayOffMatrix(opponent_pool_size=opponent_pool_size)
-    elo_scorer = EloScorer()
-
-    main_agent_id = 1
-    matchmkr = ClassicMatchmaker(
-        main_agent_id=main_agent_id, scorer=elo_scorer, payoff_matrix=payoff_matrix, epsilon_pfsp=0.8)
-    matchmkr.get_payoff_matrix().assign_agent_id(2)
-    matchmkr.get_payoff_matrix().assign_agent_id(3)
-    matchmkr.get_elo_scorer().add_agent(2)
-    matchmkr.get_elo_scorer().add_agent(3)
-    return matchmkr
 
 
 def test_sample_opponent_exploiter_role(matchmaker: ClassicMatchmaker) -> None:
