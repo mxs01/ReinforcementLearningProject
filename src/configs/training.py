@@ -37,6 +37,7 @@ class TrainingConfig(BaseConfig):
             critic_lr (float): Learning rate for the critic optimizer.
             gamma (float): Discount factor for future rewards.
             optimize (bool): Flag to enable/disable optimization.
+            # todo
     """
 
     agent: AgentConfig

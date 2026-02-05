@@ -40,13 +40,13 @@ CHECKPOINT1_NAME = "HockeyRLAgent"
 
 
 ################################ Model Specific Constants ################################
-AVAILABLE_AGENTS = ["TD3", "SAC"]
+AVAILABLE_AGENTS = ["TD3", "SAC", "TD3_BC_PPO_LOSS"]
 
 
 ##########################################################################################
 
 ################################ Replay Buffer Constants #################################
-AVAILABLE_REPLAY_BUFFERS = ["STANDARD", "PRIORITIZED"]
+AVAILABLE_REPLAY_BUFFERS = ["STANDARD", "PRIORITIZED", "PRIORITIZED_LOGS"]
 
 ##########################################################################################
 

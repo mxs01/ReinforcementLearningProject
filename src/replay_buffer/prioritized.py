@@ -18,10 +18,10 @@ class PrioritizedReplayBuffer(AbstractReplayBuffer):
         self.priorities = np.zeros((buffer_size,), dtype=np.float32)
         self.max_priority = 1.0
 
-    def add_experience(self, state: np.ndarray, action: np.ndarray, reward: float, next_state: np.ndarray, done: bool, log_prob=None) -> None:
-        super().add_experience(state, action, reward, next_state, done, log_prob)
+    def add_experience(self, state: np.ndarray, action: np.ndarray, reward: float, next_state: np.ndarray, done: bool) -> None:
+        super().add_experience(state, action, reward, next_state, done)
         self.priorities[self.next_idx] = self.max_priority
-
+        
     def sample_batch(self, batch_size: int) -> tuple[np.ndarray, list[int], torch.Tensor]:
         if len(self) < batch_size:
             raise ValueError("Not enough samples in the replay buffer.")

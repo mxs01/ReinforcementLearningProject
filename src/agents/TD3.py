@@ -16,15 +16,23 @@ from configs.agents import TD3AgentConfig
 
 class ActorNetwork(nn.Module):
     def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray) -> None:
+        """Implementation of an Actor Network as descibed in Addressing Function Approximation Error in Actor-Critic Methods (Fujimoto et al., 2018)
+
+        Args:
+            state_dim (np.ndarray): State dimension of the environment
+            action_dim (np.ndarray): Continuous action dimension of the environment
+
+        """
         super(ActorNetwork, self).__init__()
-        self.common = nn.Sequential(
+
+        self.mlp = nn.Sequential(
             nn.Linear(state_dim[0], 400),
             nn.ReLU(),
             nn.Linear(400, 300),
+            nn.ReLU(),
+            nn.Linear(300, action_dim[0]),
             nn.Tanh(),
         )
-        self.mu = nn.Linear(300, action_dim[0])
-        self.log_std = nn.Parameter(torch.zeros(1, action_dim[0]))
 
     def forward(self, states: torch.Tensor) -> torch.Tensor:
         """Forward pass.
@@ -35,10 +43,7 @@ class ActorNetwork(nn.Module):
         Returns:
             torch.Tensor: todo
         """
-        x = self.common(states)
-        mu = torch.tanh(self.mu(x))
-        std = torch.exp(self.log_std)
-        return mu, std
+        return self.mlp(states)
 
 
 class CriticNetwork(torch.nn.Module):
@@ -89,19 +94,24 @@ class TD3Agent(AbstractActorCriticAgent):
         self._register_component("target_critic_1", CriticNetwork, action_dim, state_dim)
         self._register_component("target_critic_2", CriticNetwork, action_dim, state_dim)
 
-    def _select_action_train(self, state: np.ndarray) -> tuple[torch.Tensor, torch.Tensor]:
-       
+    def _select_action_train(self, state: np.ndarray) -> tuple[torch.Tensor, Optional[torch.Tensor]]:
+        """Select an action using the deterministic policy with exploration noise.
+
+        Args:
+            state (np.ndarray): current state
+
+        Returns:
+            tuple[torch.Tensor, torch.Tensor]: action and its log probability
+        """
         state = torch.tensor(state, dtype=torch.float32, device=self.device)
-        mu, std = self.networks["policy"](state)
-        
-        dist = torch.distributions.Normal(mu, std)
-        action = dist.sample()
-        log_probs = dist.log_prob(action).sum(-1, keepdim=True)
+        action = self.networks["policy"](state)
+
         # exploration noise
-       
+        noise = torch.randn_like(action) * self.agent_config.exploration_noise
+        action = action + noise
         action = action.clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
 
-        return action, log_probs
+        return action, None  # deterministic action but using the actor critic agent interface
 
     def _select_action_eval(self, state: np.ndarray) -> torch.Tensor:
         """Select the deterministic action.
@@ -113,145 +123,54 @@ class TD3Agent(AbstractActorCriticAgent):
             np.ndarray: selected action
         """
         state = torch.tensor(state, dtype=torch.float32, device=self.device)
-        mu, std = self.networks["policy"](state)
-        action = mu.clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
+        action = self.networks["policy"](state)
+        action = action.clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
 
         return action
     
-    def bc_only_update(self, batch) -> Dict[str, float]:
-        """
-        Supervised pre-training phase.
-        Forces the actor to 'imitate' the actions in the buffer.
-        """
-        states, expert_actions, _, _, _, _ = batch
-        states = torch.as_tensor(states, dtype=torch.float32, device=self.device)
-        expert_actions = torch.as_tensor(expert_actions, dtype=torch.float32, device=self.device)
-        
-        # Get the current mean (mu) from the stochastic policy
-        mu, _ = self.networks["policy"](states)
-        
-        # Simple Mean Squared Error loss
-        loss_bc = F.mse_loss(mu, expert_actions)
-
-        self.optimizers["policy"].zero_grad()
-        loss_bc.backward()
-        self.optimizers["policy"].step()
-
-        return {"loss_bc_pretrain": loss_bc.item()}
-    
-    def training_step(self, batch, step: int, weights: torch.Tensor = None) -> tuple[dict, np.ndarray]:
-        batch_tensors = [
-            torch.as_tensor(x, dtype=torch.float32, device=self.device) 
-            for x in batch
-        ]
-        states, actions, rewards, next_states, dones, old_log_probs = batch_tensors
-
-        # --- 1. UPDATE CRITICS (Twin TD3 Logic) ---
-        with torch.no_grad():
-            # Get next actions from the target policy
-            next_mu, next_std = self.networks["target_policy"](next_states)
-            # In Yuan et al, we use the distribution to sample next actions
-            next_dist = torch.distributions.Normal(next_mu, next_std)
-            next_actions = next_dist.sample().clamp(-1, 1)
-
-            # Compute Bellman Target using the MIN of Twin Critics
-            target_q1 = self.networks["target_critic_1"](next_states, next_actions)
-            target_q2 = self.networks["target_critic_2"](next_states, next_actions)
-            target_q = torch.min(target_q1, target_q2)
-            
-            bellman_target = rewards + (1 - dones) * self.agent_config.gamma * target_q
-
-        # Standard TD3-style twin critic update
-        loss_q1, loss_q2 = self._update_critic_networks(states, actions, bellman_target, weights)
-
-        # --- 2. UPDATE ACTOR (PPO + BC Hybrid) ---
-        # Yuan et al. suggest a delayed actor update (like TD3)
-        if self.count % self.agent_config.policy_update_freq == 0:
-            # Get current policy distribution
-            mu, std = self.networks["policy"](states)
-            dist = torch.distributions.Normal(mu, std)
-            
-            # Calculate PPO Ratio
-            new_log_probs = dist.log_prob(actions).sum(axis=-1, keepdim=True)
-            ratio = torch.exp(new_log_probs - old_log_probs)
-            
-            # Calculate Advantage using Twin Critics
-            with torch.no_grad():
-                current_q = torch.min(self.networks["critic_1"](states, actions), 
-                                    self.networks["critic_2"](states, actions))
-                advantage = current_q - current_q.mean() # Simple advantage estimation
-
-            # Clipped PPO Objective
-            surr1 = ratio * advantage
-            surr2 = torch.clamp(ratio, 1.0 - self.agent_config.eps_ppo, 1.0 + self.agent_config.eps_ppo) * advantage
-            loss_ppo = -torch.min(surr1, surr2).mean()
-
-            # Behavior Cloning (Enhancement term)
-            loss_bc = F.mse_loss(mu, actions)
-
-            # Entropy (Exploration)
-            loss_entropy = -dist.entropy().mean()
-
-            # Combined Loss (The Yuan et al. Equation)
-            total_policy_loss = loss_ppo + (self.agent_config.alpha_bc * loss_bc) + (0.01 * loss_entropy)
-
-            self.optimizers["policy"].zero_grad()
-            total_policy_loss.backward()
-            self.optimizers["policy"].step()
-            
-            self._update_target_networks() # Polyak update (Soft update)
-
-        # Return metrics for logging
-        metrics = {
-            "loss_q": (loss_q1 + loss_q2).item(),
-            "loss_ppo": loss_ppo.item(),
-            "loss_bc": loss_bc.item()
-        }
-        
-        # Calculate TD-error for Prioritized Replay Buffer
-        td_error = torch.abs(self.networks["critic_1"](states, actions) - bellman_target).detach().cpu().numpy()
-        
-        return metrics, td_error
-
-    def _update_policy_network(self, states: torch.Tensor, actions: torch.Tensor, old_log_pobs: torch.Tensor) -> Dict[str, torch.Tensor]:
+    # todo
+    def _update_policy_network(self, states: torch.Tensor) -> torch.Tensor:
+    # def _update_policy_network(self, states: torch.Tensor, buffer_actions: torch.Tensor) -> Dict[str, torch.Tensor]:
         """Policy network update step
 
         Args:
             states (torch.Tensor): batch of current states
 
         Returns:
-            Dict[str, torch.Tensor]: policy loss, bc loss, policy difference
+            #Dict[str, torch.Tensor]: policy loss, bc loss, policy difference
+            torch.Tensor: policy network loss
         """
-        mu, std = self.networks["policy"](states)
-        dist = torch.distributions.Normal(mu, std)
+        # todo
+        # actions = self.networks["policy"](states)
+        # q_vals = self.networks["critic_1"](states, actions)
         
-        new_log_probs = dist.log_prob(actions).sum(-1, keepdim=True)
-        ratio = torch.exp(new_log_probs - old_log_pobs)
+        # # Calculate behavior cloning loss
+        # loss_bc = F.mse_loss(actions, buffer_actions)
         
-        with torch.no_grad():
-            q1_vals = self.networks["critic_1"](states, actions)
-            q2_vals = self.networks["critic_2"](states, actions)
-            q_vals = torch.min(q1_vals, q2_vals)
+        # with torch.no_grad():
+        #     old_actions = self.networks["target_policy"](states)
+
+        # # Trust Region Penalty
+        # policy_diff = torch.norm(actions - old_actions, p=2, dim=-1).mean()
+        # # Calculate ppo loss
+        # loss_trust_region = torch.clamp(policy_diff - self.agent_config.eps_ppo, min=0.0)
         
-        surr1 = ratio * q_vals
-        surr2 = torch.clamp(ratio, 1.0 - self.agent_config.eps_ppo, 1.0 + self.agent_config.eps_ppo) * q_vals
-        loss_ppo = -torch.min(surr1, surr2).mean()
-        # Calculate behavior cloning loss
-        loss_bc = F.mse_loss(mu, actions)
+        # alpha = self.agent_config.alpha_bc /q_vals.abs().mean().detach()
         
-        loss_entropy = -dist.entropy().mean()
+        # loss = - alpha * q_vals.mean() + loss_bc + loss_trust_region
         
-        loss = loss_ppo + self.agent_config.alpha_entropy * loss_entropy + self.agent_config.alpha_bc * loss_bc
+        loss = -self.networks["critic_1"](states, self.networks["policy"](states)).mean()
         
         self.optimizers["policy"].zero_grad()
         loss.backward()
         self.optimizers["policy"].step()
         
-        return {
-            "loss_policy": loss,
-            "loss_bc": loss_bc.detach(),
-            "entropy": -loss_entropy.detach()
-        }
+        # return {
+        #     "loss_policy": loss,
+        #     "loss_bc": loss_bc.detach(),
+        #     "trust_region_diff": policy_diff.detach()
+        # }
+        return loss
 
     def _update_critic_networks(
         self, states: torch.Tensor, actions: torch.Tensor, bellmann_target: torch.Tensor, weights: torch.Tensor = None
@@ -337,11 +256,11 @@ class TD3Agent(AbstractActorCriticAgent):
 
         # delayed update of the policy and target network
         if self.count % self.agent_config.policy_update_freq == 0:
-            policy_results_dict = self._update_policy_network(states, actions)
+            loss_p = self._update_policy_network(states)
             self._update_target_networks()
-            
-            metrics.update({k: v.item() for k,v in policy_results_dict.items()})
-            metrics["loss"] = (loss_q1 + loss_q2 + policy_results_dict["loss_policy"]).item()
+
+            metrics["loss_policy"] = loss_p.item()
+            metrics["loss"] = (loss_q1 + loss_q2 + loss_p).item()
         else:
             metrics["loss"] = (loss_q1 + loss_q2).item()
 
