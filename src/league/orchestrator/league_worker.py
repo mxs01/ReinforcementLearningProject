@@ -5,6 +5,9 @@ from dataclasses import dataclass
 from league.orchestrator.base import Orchestrator
 from league.orchestrator.role_wrapper import RoleWrapper, MainExploiterRole
 
+# Default action repeats to match standard training behavior
+DEFAULT_ACTION_REPEATS = 2
+
 
 class EpisodeResult(TypedDict):
     winner: Optional[int]
@@ -27,11 +30,18 @@ class TransitionState:
 
 
 class LeagueWorker:
-    def __init__(self, env: HockeyEnv, orchestrator: Orchestrator, role: Optional[RoleWrapper] = None) -> None:
+    def __init__(
+        self,
+        env: HockeyEnv,
+        orchestrator: Orchestrator,
+        role: Optional[RoleWrapper] = None,
+        action_repeats: int = DEFAULT_ACTION_REPEATS,
+    ) -> None:
         self._env = env
         self._orchestrator = orchestrator
         self._transition: list[TransitionState] = []
         self._role = role
+        self._action_repeats = action_repeats
 
     def _determine_outcome(self, score_main: float, score_opp: float) -> Literal["win", "draw", "loss"]:
         """Determine game outcome based on scores."""
@@ -89,26 +99,35 @@ class LeagueWorker:
             action_opponent_result = opponent_agent.select_action(obs_opponent)
 
             # Extract action arrays (handle both tuple and array returns)
-            action_main = action_main_result[0] if isinstance(action_main_result, tuple) else action_main_result
-            action_opponent = action_opponent_result[0] if isinstance(action_opponent_result, tuple) else action_opponent_result
+            action_main = action_main_result[0] if isinstance(
+                action_main_result, tuple) else action_main_result
+            action_opponent = action_opponent_result[0] if isinstance(
+                action_opponent_result, tuple) else action_opponent_result
 
             # Step environment with both actions combined
+            # Apply action_repeats to accumulate rewards (matching standard training)
             combined_action = np.hstack([action_main, action_opponent])
-            next_state, rewards, terminated, truncated, info = self._env.step(
-                combined_action)
+            total_reward_for_action = 0.0
+            total_reward_opp_for_action = 0.0
 
-            # Update done before writing the transition
-            done = terminated or truncated
+            for _ in range(self._action_repeats):
+                next_state, rewards, terminated, truncated, info = self._env.step(
+                    combined_action)
+                total_reward_for_action += rewards
+                total_reward_opp_for_action += self._env.get_reward_agent_two(
+                    self._env.get_info_agent_two()
+                )
+                done = terminated or truncated
+                if done:
+                    break
 
-            rewards_opp = self._env.get_reward_agent_two(
-                self._env.get_info_agent_two())
+            # Accumulate scores (use accumulated rewards from action_repeats)
+            score_main += total_reward_for_action
+            score_opponent += total_reward_opp_for_action
 
-            # Accumulate scores
-            score_main += rewards
-            score_opponent += rewards_opp
-
+            # Store transition with ACCUMULATED reward (critical for matching standard training!)
             transition = TransitionState(
-                state=obs_main, action=action_main, reward=rewards, next_state=next_state, done=done)
+                state=obs_main, action=action_main, reward=total_reward_for_action, next_state=next_state, done=done)
             self._transition.append(transition)
 
             state = next_state

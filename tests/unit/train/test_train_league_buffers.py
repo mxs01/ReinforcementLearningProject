@@ -75,7 +75,8 @@ class DummyRole:
 
 class DummyWorker:
     def __init__(self, agent_id: int, role_name: str, steps: int = 1) -> None:
-        self._role = DummyRole(agent_id=agent_id, role=SimpleNamespace(name=role_name))
+        self._role = DummyRole(
+            agent_id=agent_id, role=SimpleNamespace(name=role_name))
         self._steps = steps
 
     def get_role(self) -> DummyRole:
@@ -129,7 +130,8 @@ class DummyOrchestrator:
 def _make_config(timesteps: int) -> LeagueTrainingConfig:
     return LeagueTrainingConfig(
         agent=AgentConfig(agent_mode="SAC", agent_filename="agent"),
-        replay_buffer=ReplayBufferConfig(buffer_name="STANDARD", buffer_size=32),
+        replay_buffer=ReplayBufferConfig(
+            buffer_name="STANDARD", buffer_size=32),
         batch_size=1,
         optimize=False,
         n_trials=1,
@@ -158,10 +160,9 @@ def _make_config(timesteps: int) -> LeagueTrainingConfig:
         league_exploiter_min_games_before_snapshot=1,
         eval_episodes=1,
         eval_frequency=1000,
-        disable_main_exploiter=False,
-        disable_league_exploiter=False,
+        enable_main_exploiter=True,
+        enable_league_exploiter=True,
         disable_snapshots=True,
-        baseline_only=False,
     )
 
 
@@ -176,7 +177,8 @@ def test_train_league_uses_separate_replay_buffers(monkeypatch: pytest.MonkeyPat
     orchestrator = DummyOrchestrator(pool)
 
     main_worker = DummyWorker(agent_id=1, role_name="main_agent", steps=1)
-    exploiter_worker = DummyWorker(agent_id=2, role_name="main_exploiter", steps=1)
+    exploiter_worker = DummyWorker(
+        agent_id=2, role_name="main_exploiter", steps=1)
 
     buffers = {
         1: DummyReplayBuffer("main_buffer"),
