@@ -89,7 +89,6 @@ class LeagueTrainingConfig(TrainingConfig):
     eval_frequency: int
 
     # League toggles
-    disable_main_exploiter: bool
-    disable_league_exploiter: bool
+    enable_main_exploiter: bool
+    enable_league_exploiter: bool
     disable_snapshots: bool
-    baseline_only: bool

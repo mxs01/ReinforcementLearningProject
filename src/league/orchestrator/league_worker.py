@@ -83,8 +83,14 @@ class LeagueWorker:
             obs_opponent = self._env.obs_agent_two()
 
             # Get actions from both agents
-            action_main = main_agent.select_action(obs_main)
-            action_opponent = opponent_agent.select_action(obs_opponent)
+            # Note: select_action returns (action, log_prob) tuple in train mode,
+            # but only action array in eval mode
+            action_main_result = main_agent.select_action(obs_main)
+            action_opponent_result = opponent_agent.select_action(obs_opponent)
+
+            # Extract action arrays (handle both tuple and array returns)
+            action_main = action_main_result[0] if isinstance(action_main_result, tuple) else action_main_result
+            action_opponent = action_opponent_result[0] if isinstance(action_opponent_result, tuple) else action_opponent_result
 
             # Step environment with both actions combined
             combined_action = np.hstack([action_main, action_opponent])

@@ -146,28 +146,25 @@ class LeagueCLIParser(TrainingCLIParser):
 
         # Baseline evaluation settings (Hockey-One-v0)
         self.add_argument("--eval_episodes", type=int, default=50, help="Number of episodes per baseline for evaluation.")
-        self.add_argument("--eval_frequency", type=int, default=500, help="Frequency (in episodes) to run baseline evaluation.")
+        self.add_argument("--eval_frequency", type=int, default=20000, help="Frequency (in steps) to run baseline evaluation.")
 
         # League toggles
-        self.add_argument("--disable_main_exploiter", action="store_true", default=False, help="Disable the main exploiter.")
-        self.add_argument("--disable_league_exploiter", action="store_true", default=False, help="Disable the league exploiter.")
+        self.add_argument("--enable_main_exploiter", action="store_true", default=False, help="Enable the main exploiter (disabled by default).")
+        self.add_argument("--enable_league_exploiter", action="store_true", default=False, help="Enable the league exploiter (disabled by default).")
+        self.add_argument("--enable_exploiters", action="store_true", default=False, help="Enable both exploiters (main and league).")
         self.add_argument("--disable_snapshots", action="store_true", default=False, help="Disable main agent snapshots.")
-        self.add_argument(
-            "--baseline_only",
-            action="store_true",
-            default=False,
-            help="Run with only weak/strong baselines (disables exploiters and snapshots).",
-        )
 
     def parse_to_dataclass(self) -> LeagueTrainingConfig:
         args = vars(self.parse_args())
         if "agent_mode" not in args or args["agent_mode"] is None:
             raise ValueError("The 'agent_mode' argument is required for training.")
 
-        if args.get("baseline_only"):
-            args["disable_main_exploiter"] = True
-            args["disable_league_exploiter"] = True
-            args["disable_snapshots"] = True
+        # Handle enable_exploiters shortcut
+        if args.get("enable_exploiters"):
+            args["enable_main_exploiter"] = True
+            args["enable_league_exploiter"] = True
+        # Remove the shortcut flag as it's not in the dataclass
+        args.pop("enable_exploiters", None)
 
         agent_mode = args.pop("agent_mode")
 

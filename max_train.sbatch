@@ -89,15 +89,15 @@ singularity exec --nv --env-file .env \
                                 python3 /workspace/src/train_league.py --no_display \
                                     --timesteps 10000000 \
                                     --batch_size 256 \
-                                    --policy_lr 0.0003 \
-                                    --critic_lr 0.0003 \
+                                    --policy_lr 0.003 \
+                                    --critic_lr 0.003 \
                                     --tau 0.001 \
                                     --gamma 0.97 \
                                     --warmup_steps 25000 \
                                     --update_frequency 300 \
                                     --eval_frequency 5000 \
                                     --action_repeats 2 \
-                                    --opponent_pool_size 100 \
+                                    --opponent_pool_size 3 \
                                     --agent_mode SAC
 
 echo DONE!

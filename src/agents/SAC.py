@@ -200,14 +200,14 @@ class SACAgent(AbstractActorCriticAgent):
             target_q2_values = self.networks["target_soft_qnet_2"](next_states, next_actions)
         return target_q1_values, target_q2_values
 
-    def _update_policy_network(self, states: torch.Tensor) -> torch.Tensor:
+    def _update_policy_network(self, states: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Policy network update step
 
         Args:
             states (torch.Tensor): batch of current states
 
         Returns:
-            torch.Tensor: policy network loss
+            tuple[torch.Tensor, torch.Tensor]: policy network loss, log_prob_action for alpha update
         """
         action, log_prob_action = self._select_action_train(states)
 
@@ -219,7 +219,7 @@ class SACAgent(AbstractActorCriticAgent):
         self.optimizers["policy"].zero_grad()
         loss.backward()
         self.optimizers["policy"].step()
-        return loss
+        return loss, log_prob_action.detach()
 
     def _update_critic_networks(
         self, states: torch.Tensor, actions: torch.Tensor, soft_bellmann_target: torch.Tensor, weights: torch.Tensor = None
@@ -308,10 +308,10 @@ class SACAgent(AbstractActorCriticAgent):
         loss_q1, loss_q2 = self._update_critic_networks(states, actions, soft_bellmann_target, weights)
 
         # update the policy network
-        loss_p = self._update_policy_network(states)
+        loss_p, log_prob_action = self._update_policy_network(states)
 
-        # update entropy temperature (alpha) if enabled
-        alpha_loss, alpha = self._update_alpha(log_prob_next_actions)
+        # update entropy temperature (alpha) using log probs from current states
+        alpha_loss, alpha = self._update_alpha(log_prob_action)
 
         with torch.no_grad():
             td_errors = (
@@ -331,7 +331,7 @@ class SACAgent(AbstractActorCriticAgent):
         self._update_target_networks()
 
         with torch.no_grad():
-            avg_entropy = -log_prob_next_actions.mean().item()
+            avg_entropy = -log_prob_action.mean().item()
             avg_q_value = q_target.mean().item()
             alpha_value = alpha.item() if isinstance(alpha, torch.Tensor) else float(alpha)
             alpha_loss_value = alpha_loss.item() if alpha_loss is not None else 0.0

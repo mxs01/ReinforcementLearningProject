@@ -62,7 +62,6 @@ def train_league(
     total_steps = 0
     all_workers = [main_worker, *exploiter_workers]
     agent_steps = {worker.get_role().agent_id: 0 for worker in all_workers}
-    last_train_step = {worker.get_role().agent_id: 0 for worker in all_workers}
 
     while total_steps < config.timesteps:
         # Run episodes for all workers
@@ -116,34 +115,37 @@ def train_league(
                 logging.info(f"Snapshot taken for agent {agent_id}")
                 wandb.log({"snapshots/count": len(orchestrator.get_opponent_pool().get_agent_ids())})
 
-            # Training step per agent (separate replay buffer per role)
-            if agent_steps[agent_id] > config.warmup_steps and agent_steps[agent_id] - last_train_step[agent_id] >= config.train_frequency:
-                if config.replay_buffer.buffer_name == "PRIORITIZED":
-                    batch, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
-                    loss, td_errors = agent.training_step(
-                        batch=batch,
-                        step=agent_steps[agent_id],
-                        weights=weights,
-                    )
-                    replay_buffer.update_priorities(
-                        idxs=idxs,
-                        td_errors=td_errors,
-                    )
-                else:
-                    batch = replay_buffer.sample_batch(batch_size=config.batch_size)
-                    loss, _ = agent.training_step(
-                        batch=batch,
-                        step=agent_steps[agent_id],
-                    )
+            # Training steps per agent - train proportionally to episode length
+            # This matches the standard training ratio of ~1 training step per env step
+            if agent_steps[agent_id] > config.warmup_steps:
+                num_train_steps = max(1, result["steps"] // config.train_frequency)
+                for _ in range(num_train_steps):
+                    if config.replay_buffer.buffer_name == "PRIORITIZED":
+                        batch, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
+                        loss, td_errors = agent.training_step(
+                            batch=batch,
+                            step=agent_steps[agent_id],
+                            weights=weights,
+                        )
+                        replay_buffer.update_priorities(
+                            idxs=idxs,
+                            td_errors=td_errors,
+                        )
+                    else:
+                        batch = replay_buffer.sample_batch(batch_size=config.batch_size)
+                        loss, _ = agent.training_step(
+                            batch=batch,
+                            step=agent_steps[agent_id],
+                        )
 
                 if _is_loggable_role(role_name):
                     wandb.log(
                         {
                             f"{role_name}/loss": loss,
+                            f"{role_name}/train_steps_per_episode": num_train_steps,
                             "total_steps": total_steps,
                         }
                     )
-                last_train_step[agent_id] = agent_steps[agent_id]
 
             # Check for MainExploiter reset
             if worker.check_exploiter_reset():
@@ -156,9 +158,14 @@ def train_league(
                     evaluator.update_exploiter(agent)
 
         # === EVALUATION & CHECKPOINTING (outside worker loop, only for main agent) ===
+        # Track last eval/checkpoint steps to ensure we don't miss any
+        if not hasattr(train_league, "_last_eval_step"):
+            train_league._last_eval_step = 0
+            train_league._last_checkpoint_step = 0
 
-        # Periodic evaluation of main agent against baselines
-        if evaluator is not None and total_steps % config.eval_frequency == 0 and total_steps > config.warmup_steps:
+        # Periodic evaluation of main agent against baselines (step-based)
+        if evaluator is not None and total_steps - train_league._last_eval_step >= config.eval_frequency and total_steps > config.warmup_steps:
+            train_league._last_eval_step = total_steps
             logging.info(f"Running baseline evaluation at step {total_steps}...")
             main_agent = orchestrator.get_opponent_pool().get_opponent(main_agent_id)
             eval_metrics = evaluator.evaluate_all(main_agent, step=total_steps)
@@ -168,14 +175,17 @@ def train_league(
             strong_win_rate = eval_metrics.get("eval/strong/win_rate", 0.0)
             logging.info(f"Eval: weak={eval_metrics.get('eval/weak/win_rate', 0):.2%}, " f"strong={strong_win_rate:.2%}")
 
-            # Save checkpoint with eval metrics
-            if total_steps % config.checkpoint_frequency == 0:
-                main_agent.save_checkpoint_without_eval(
-                    artifact_name=f"{config.agent.agent_mode}_main_agent",
-                    step=total_steps,
-                    avg_eval_reward=eval_metrics.get("eval/strong/avg_score_diff", 0.0),
-                    avg_eval_win_ratio=strong_win_rate,
-                )
+        # Save checkpoint independently (step-based)
+        if total_steps - train_league._last_checkpoint_step >= config.checkpoint_frequency and total_steps > config.warmup_steps:
+            train_league._last_checkpoint_step = total_steps
+            main_agent = orchestrator.get_opponent_pool().get_opponent(main_agent_id)
+            logging.info(f"Saving checkpoint at step {total_steps}...")
+            main_agent.save_checkpoint_without_eval(
+                artifact_name=f"{config.agent.agent_mode}_main_agent",
+                step=total_steps,
+                avg_eval_reward=0.0,
+                avg_eval_win_ratio=0.0,
+            )
 
         # Log league statistics periodically
         if total_episodes % 100 == 0:
@@ -206,10 +216,15 @@ def main() -> None:
     for key, value in vars(config).items():
         logging.info(f"{key:<15}: {value!s:>10}")
 
-    if config.baseline_only:
-        logging.info("Baseline-only mode enabled: exploiters and snapshots are disabled.")
-        if config.opponent_pool_size < 3:
-            raise ValueError("baseline_only requires opponent_pool_size >= 3 (main + weak + strong).")
+    # Calculate minimum pool size needed
+    min_pool_size = 3  # weak + strong + main_agent
+    if config.enable_main_exploiter:
+        min_pool_size += 1
+    if config.enable_league_exploiter:
+        min_pool_size += 1
+
+    if config.opponent_pool_size < min_pool_size:
+        raise ValueError(f"opponent_pool_size ({config.opponent_pool_size}) must be >= {min_pool_size} for the current configuration.")
 
     # Initialize league components
     opponent_pool = OpponentPool(max_pool_size=config.opponent_pool_size)
@@ -286,8 +301,8 @@ def main() -> None:
     league_exploiter_id: Optional[int] = None
 
     # Main Exploiter - focuses on finding weaknesses in the main agent
-    if config.disable_main_exploiter:
-        logging.info("Main Exploiter disabled via CLI.")
+    if not config.enable_main_exploiter:
+        logging.info("Main Exploiter disabled (use --enable_main_exploiter or --enable_exploiters to enable).")
     else:
         logging.info("Initializing Main Exploiter...")
         exploiter_env = HockeyEnv()
@@ -315,8 +330,8 @@ def main() -> None:
         exploiter_workers.append(me_worker)
 
     # League Exploiter - targets the entire historical league
-    if config.disable_league_exploiter:
-        logging.info("League Exploiter disabled via CLI.")
+    if not config.enable_league_exploiter:
+        logging.info("League Exploiter disabled (use --enable_league_exploiter or --enable_exploiters to enable).")
     else:
         logging.info("Initializing League Exploiter...")
         le_env = HockeyEnv()
