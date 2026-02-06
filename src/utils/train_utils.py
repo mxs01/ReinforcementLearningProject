@@ -1,6 +1,7 @@
 from hockey.hockey_env import gym
 from agents import AbstractAgent
 from agents.TD3_BC_PPO_LOSS import TD3_BC_PPO_LOSSAgent
+from agents.PL_TD3 import PL_TD3Agent
 from replay_buffer.base import AbstractReplayBuffer
 from utils.constants import TRAINING_SEEDS
 from configs import TrainingConfig
@@ -17,6 +18,8 @@ def train(
 
     # reset the environment to get the initial state
     state, _ = train_env.reset()
+    if isinstance(agent, PL_TD3Agent):
+        agent.reset_hidden_states()
 
     rewards = [0.0]
     
@@ -98,6 +101,8 @@ def train(
             rewards[-1] += total_reward_for_action
             if done:
                 state, _ = train_env.reset()
+                if isinstance(agent, PL_TD3Agent):
+                    agent.reset_hidden_states()
                 # open new loss/reward bucket for next episode
                 rewards.append(0.0)
                 logging.info(f"Episode finished after {step+1} timesteps")
@@ -108,6 +113,13 @@ def train(
                 # sample a batch from the replay buffer
                 if config.replay_buffer.buffer_name == "PRIORITIZED":
                     batch, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
+                    # train the policy network
+                    loss, td_errors = agent.training_step(batch=batch, step=step, weights=weights)
+                    # update priorities
+                    replay_buffer.update_priorities(idxs=idxs, td_errors=td_errors)
+                elif config.replay_buffer.buffer_name == "PER":
+                    s, a, r, ns, d, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
+                    batch = (s, a, r, ns, d)
                     # train the policy network
                     loss, td_errors = agent.training_step(batch=batch, step=step, weights=weights)
                     # update priorities

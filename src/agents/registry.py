@@ -9,7 +9,7 @@ from typing import Optional
 from configs.agents import Checkpoint
 import gymnasium as gym
 import torch.nn as nn
-from utils.custom_parser import AgentConfig, SACAgentConfig, TD3AgentConfig, TD3_BC_PPO_LOSS_AgentConfig
+from utils.custom_parser import AgentConfig, SACAgentConfig, TD3AgentConfig, TD3_BC_PPO_LOSS_AgentConfig, PL_TD3AgentConfig
 
 from agents import AbstractAgent
 from agents import __path__ as agents_path
@@ -56,6 +56,8 @@ def transform_dict_to_agent_config(agent_dict: dict) -> AgentConfig:
         return TD3AgentConfig(**agent_dict)
     if mode == "TD3_BC_PPO_LOSS":
         return TD3_BC_PPO_LOSS_AgentConfig(**agent_dict)
+    if mode == "PL_TD3":
+        return PL_TD3AgentConfig(**agent_dict)
     else:
         return AgentConfig(**agent_dict)
 

@@ -159,7 +159,12 @@ class TD3Agent(AbstractActorCriticAgent):
         
         # loss = - alpha * q_vals.mean() + loss_bc + loss_trust_region
         
+        # actions_pred = self.networks["policy"](states)
+        # q_vals = self.networks["critic_1"](states, actions_pred.unsqueeze(1).repeat(1, states.size(1), 1))
+        # loss = -q_vals.mean()
+        
         loss = -self.networks["critic_1"](states, self.networks["policy"](states)).mean()
+
         
         self.optimizers["policy"].zero_grad()
         loss.backward()

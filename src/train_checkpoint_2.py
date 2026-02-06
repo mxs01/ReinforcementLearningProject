@@ -50,7 +50,7 @@ def main() -> None:
     # initialize the replay buffer based on config.replay_buffer
 
     logging.info(f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
-    replay_buffer = init_replay_buffer(config.replay_buffer)
+    replay_buffer = init_replay_buffer(config.replay_buffer, state_dim=state_shape, action_dim=action_dim)
     logging.info(f"Replay buffer initialized: {replay_buffer}")
 
     # # Start the training loop with the provided configurations

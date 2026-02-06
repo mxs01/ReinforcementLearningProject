@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 import logging
 from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS, OPPONENTS_MODEL_DIR
-from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig, TD3_BC_PPO_LOSS_AgentConfig
+from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig, TD3_BC_PPO_LOSS_AgentConfig, PL_TD3AgentConfig
 from utils.constants import COMPETITION_DIR
 
 
@@ -152,6 +152,16 @@ class TrainingCLIParser(BaseCLIParser):
             )
         elif agent_mode == "TD3_BC_PPO_LOSS": #todo
             agent_config = TD3_BC_PPO_LOSS_AgentConfig(
+                agent_mode=agent_mode,
+                agent_filename=args["agent_filename"],
+                policy_lr=args.pop("policy_lr"),
+                critic_lr=args.pop("critic_lr"),
+                gamma=args.pop("gamma"),
+                tau=args.pop("tau"),
+                eval_frequency=args.pop("eval_frequency"),
+            )
+        elif agent_mode == "PL_TD3":
+            agent_config = PL_TD3AgentConfig(
                 agent_mode=agent_mode,
                 agent_filename=args["agent_filename"],
                 policy_lr=args.pop("policy_lr"),

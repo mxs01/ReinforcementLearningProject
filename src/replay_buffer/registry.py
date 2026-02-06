@@ -4,6 +4,7 @@
 
 import importlib
 import pkgutil
+import inspect
 
 from utils.custom_parser import ReplayBufferConfig
 
@@ -41,7 +42,7 @@ def fill_agent_registry_dynamically() -> None:
 fill_agent_registry_dynamically()
 
 
-def init_replay_buffer(config: ReplayBufferConfig) -> AbstractReplayBuffer:
+def init_replay_buffer(config: ReplayBufferConfig, state_dim=None, action_dim=None) -> AbstractReplayBuffer:
     """Dynamic Initialization of the Replay Buffer.
 
     Args:
@@ -61,7 +62,16 @@ def init_replay_buffer(config: ReplayBufferConfig) -> AbstractReplayBuffer:
         agent_class = REPLAY_BUFFER_REGISTRY[mode]
     except KeyError:
         raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(REPLAY_BUFFER_REGISTRY.keys())}")
-    return agent_class(buffer_size=buffer_size, **kwargs)
+    
+    signature = inspect.signature(agent_class.__init__)
+    
+    init_args = {"buffer_size": buffer_size}
+    if "state_dim" in signature.parameters and state_dim is not None:
+        init_args["state_dim"] = state_dim
+    if "action_dim" in signature.parameters and action_dim is not None:
+        init_args["action_dim"] = action_dim
+    init_args.update(kwargs)
+    return agent_class(**init_args)
 
 
 if __name__ == "__main__":
