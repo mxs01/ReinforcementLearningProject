@@ -118,10 +118,11 @@ def train(
                     # update priorities
                     replay_buffer.update_priorities(idxs=idxs, td_errors=td_errors)
                 elif config.replay_buffer.buffer_name == "PER":
-                    s, a, r, ns, d, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
+                    s, a, r, ns, d, idxs = replay_buffer.sample_batch(batch_size=config.batch_size)
+                    logging.info(f"Sampled batch shapes - states: {s.shape}, actions: {a.shape}, rewards: {r.shape}, next_states: {ns.shape}, dones: {d.shape}")
                     batch = (s, a, r, ns, d)
                     # train the policy network
-                    loss, td_errors = agent.training_step(batch=batch, step=step, weights=weights)
+                    loss, td_errors = agent.training_step(batch=batch, step=step)
                     # update priorities
                     replay_buffer.update_priorities(idxs=idxs, td_errors=td_errors)
                 elif config.replay_buffer.buffer_name == "PRIORITIZED_LOGS":

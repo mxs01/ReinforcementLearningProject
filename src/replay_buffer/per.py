@@ -10,14 +10,12 @@ from replay_buffer import AbstractReplayBuffer
 
 
 class PERBuffer(AbstractReplayBuffer):
-    def __init__(self, buffer_size: int, state_dim: tuple, action_dim: tuple, alpha: float = 0.6, beta: float = 0.4, beta_increment: float = 0.001, seg_length: int = 1):
+    def __init__(self, buffer_size: int, state_dim: tuple, action_dim: tuple, alpha: float = 0.6, seg_length: int = 1):
         super().__init__(buffer_size)
         
-        self.current_size = 0
+        # self.current_size = 0
         self.next_idx = 0
         self.alpha = alpha  # controls how much prioritization is used
-        self.beta = beta  # controls the amount of importance-sampling correction
-        self.beta_increment = beta_increment
         self.seg_length = seg_length
         
         self.action_dim = action_dim if isinstance(action_dim, tuple) else (action_dim,)
@@ -42,13 +40,13 @@ class PERBuffer(AbstractReplayBuffer):
         self.priorities[idx] = self.max_priority
         
         self.next_idx = (idx +1) % self.buffer_size
-        self.current_size = min(self.current_size +1, self.buffer_size)
+        # self.current_size = min(self.current_size +1, self.buffer_size)
         
     def sample_batch(self, batch_size: int) -> tuple[np.ndarray, list[int], torch.Tensor]:
         if len(self) < batch_size:
             raise ValueError("Not enough samples in the replay buffer.")
         
-        actual_size = self.current_size - self.seg_length
+        actual_size = len(self) - self.seg_length
         if actual_size < 0:
             return None
 
@@ -56,11 +54,6 @@ class PERBuffer(AbstractReplayBuffer):
         probs /= probs.sum()
 
         sampled_idxs = np.random.choice(actual_size, batch_size, p=probs)
-
-        # Calculate importance-sampling weights
-        self.beta = min(1.0, self.beta + self.beta_increment)
-        weights = (actual_size * probs[sampled_idxs]) ** (-self.beta)
-        weights /= weights.max()
 
         s_batch, a_batch, r_batch, ns_batch, d_batch = [], [], [], [], []
         for i in sampled_idxs:
@@ -77,7 +70,6 @@ class PERBuffer(AbstractReplayBuffer):
             torch.tensor(np.array(ns_batch), dtype=torch.float32),
             torch.tensor(np.array(d_batch), dtype=torch.float32),
             sampled_idxs,
-            torch.tensor(weights, dtype=torch.float32)
         )
 
     def update_priorities(self, idxs: list[int], td_errors: np.ndarray) -> None:

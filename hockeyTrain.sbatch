@@ -54,6 +54,18 @@ fi
 ####
 #c) Execute your file.
 ####
-singularity exec --nv --env WANDB_API_KEY=$WANDB_API_KEY --env WANDB_MODE=$WANDB_MODE --env WANDB_DIR=$WANDB_DIR rl_project.simg $VENV_PYTHON src/train.py --no_display --timesteps 2000000 --agent_mode TD3 --batch_size 256
+singularity exec --nv --env WANDB_API_KEY=$WANDB_API_KEY --env WANDB_MODE=$WANDB_MODE --env WANDB_DIR=$WANDB_DIR rl_project.simg $VENV_PYTHON src/train_checkpoint_2.py --no_display \
+                            --timesteps 2500000 \
+                            --agent_mode PL_TD3 \
+                            --batch_size 256 \
+                            --replay_buffer PER \
+                            --warmup_steps 30000 \
+                            --critic_lr 0.0001 \
+                            --policy_lr 0.0001 \
+                            --tau 0.005 \
+                            --gamma 0.98 \
+                            --update_frequency 3 \
+                            --action_repeats 2 \
+                            --buffer_size 1000000 \
 
 echo DONE!

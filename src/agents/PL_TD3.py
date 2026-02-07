@@ -24,14 +24,20 @@ class ActorNetwork(nn.Module):
 
         """
         super(ActorNetwork, self).__init__()
-        self.layer_norm = nn.LayerNorm(state_dim[0])
-        self.lstm = nn.LSTM(input_size=state_dim[0], hidden_size=hidden_size, batch_first=True)
-        self.fc = nn.Sequential(
-            nn.Linear(hidden_size, 300),
-            nn.ReLU(),
-            nn.Linear(300, action_dim[0]),
-            nn.Tanh(),
-        )
+        self.fc1 = nn.Linear(state_dim[0], hidden_size)
+        self.relu = nn.ReLU()
+        self.lstm = nn.LSTM(input_size=hidden_size, hidden_size=hidden_size, batch_first=True)
+        self.fc2 = nn.Linear(hidden_size, action_dim[0])
+        self.tanh = nn.Tanh()
+        
+        # self.layer_norm = nn.LayerNorm(state_dim[0])
+        # self.lstm = nn.LSTM(input_size=state_dim[0], hidden_size=hidden_size, batch_first=True)
+        # self.fc = nn.Sequential(
+        #     nn.Linear(hidden_size, 300),
+        #     nn.ReLU(),
+        #     nn.Linear(300, action_dim[0]),
+        #     nn.Tanh(),
+        # )
 
     def forward(self, x: torch.Tensor, hidden=None):
         """Forward pass.
@@ -42,12 +48,25 @@ class ActorNetwork(nn.Module):
         Returns:
             torch.Tensor: todo
         """
-        if x.dim() == 2:
-            x = x.unsqueeze(1)
-        x = self.layer_norm(x)
+        # if x.dim() == 2:
+        #     x = x.unsqueeze(1)
+        # x = self.layer_norm(x)
+        # x, hidden = self.lstm(x, hidden)
+        # x = x[:, -1, :]  # take the output of the last time step
+        # return self.fc(x), hidden
+        
+        # if x.dim() == 2:
+        #     x = x.unsqueeze(1)
+        logging.info(f"In Actor Network. X shape: {x.shape}")
+
+        x = self.relu(self.fc1(x))
         x, hidden = self.lstm(x, hidden)
-        x = x[:, -1, :]  # take the output of the last time step
-        return self.fc(x), hidden
+        
+        logging.info(f"In Actor Network. X shape after LSTM: {x.shape}")
+        x = x[:, -1:, :]  # take the output of the last time step
+        x = self.fc2(x)
+        x = self.tanh(x)
+        return x, hidden
 
 
 class CriticNetwork(torch.nn.Module):
@@ -60,9 +79,17 @@ class CriticNetwork(torch.nn.Module):
 
         """
         super(CriticNetwork, self).__init__()
-        self.layer_norm = nn.LayerNorm(state_dim[0] + action_dim[0])
-        self.lstm = nn.LSTM(input_size=state_dim[0] + action_dim[0], hidden_size=hidden_size, batch_first=True)
-        self.fc = nn.Sequential(
+        # self.layer_norm = nn.LayerNorm(state_dim[0] + action_dim[0])
+        # self.lstm = nn.LSTM(input_size=state_dim[0] + action_dim[0], hidden_size=hidden_size, batch_first=True)
+        # self.fc = nn.Sequential(
+        #     nn.Linear(hidden_size, 300),
+        #     nn.ReLU(),
+        #     nn.Linear(300, 1),
+        # )
+        self.fc1 = nn.Linear(state_dim[0] + action_dim[0], hidden_size)
+        self.relu = nn.ReLU()
+        self.lstm = nn.LSTM(input_size=hidden_size, hidden_size=hidden_size, batch_first=True)
+        self.fc2 = nn.Sequential(
             nn.Linear(hidden_size, 300),
             nn.ReLU(),
             nn.Linear(300, 1),
@@ -79,22 +106,28 @@ class CriticNetwork(torch.nn.Module):
             torch.Tensor: Q-values
         """
         
-        if state.dim() == 2:
-            state = state.unsqueeze(1)
-        if action.dim() == 2:
-            action = action.unsqueeze(1)
+        # if state.dim() == 2:
+        #     state = state.unsqueeze(1)
+        # if action.dim() == 2:
+        #     action = action.unsqueeze(1)
             
-        max_seq_len = max(state.size(1), action.size(1))
-        if state.size(1) != max_seq_len:
-            state = state.repeat(1, max_seq_len, 1)    
-        if action.size(1) != max_seq_len:
-            action = action.repeat(1, max_seq_len, 1)     
-
+        # max_seq_len = max(state.size(1), action.size(1))
+        # if state.size(1) != max_seq_len:
+        #     state = state.repeat(1, max_seq_len, 1)    
+        # if action.size(1) != max_seq_len:
+        #     action = action.repeat(1, max_seq_len, 1)     
+        logging.info(f"In Critic Network. State shape: {state.shape} | Action shape: {action.shape}")
         x = torch.cat([state, action], dim=-1)
-        x = self.layer_norm(x)
+        # x = self.layer_norm(x)
+        # x, hidden = self.lstm(x, hidden)
+        # x = x[:, -1, :]  # take the output of the last time step
+        # return self.fc(x), hidden
+        
+        x = self.relu(self.fc1(x))
         x, hidden = self.lstm(x, hidden)
-        x = x[:, -1, :]  # take the output of the last time step
-        return self.fc(x), hidden
+        x = x[:, -1:, :]  # take the output of the last time step
+        q_val = self.fc2(x)
+        return q_val, hidden
 
 
 class PL_TD3Agent(AbstractActorCriticAgent):
@@ -133,9 +166,11 @@ class PL_TD3Agent(AbstractActorCriticAgent):
         state = torch.tensor(state, dtype=torch.float32, device=self.device)
         
         state_t = state.unsqueeze(0).unsqueeze(0)
-        
+
         with torch.no_grad():
             action, self.actor_hidden = self.networks["policy"](state_t, self.actor_hidden)
+
+        logging.info(f"In _select_action_train. action shape: {action.shape}")
 
         action = action.squeeze()  # remove batch dimension for action selection
         # exploration noise
@@ -269,19 +304,25 @@ class PL_TD3Agent(AbstractActorCriticAgent):
         """
 
         self.count += 1
+        
+        # Add dimension for lstm layers
+        states = states.unsqueeze(1)
+        actions = actions.unsqueeze(1)
+        next_states = next_states.unsqueeze(1)
 
         with torch.no_grad():
             # target policy smoothing
             noise = (torch.randn_like(actions) * self.agent_config.policy_noise).clamp(-self.agent_config.noise_clip, self.agent_config.noise_clip)
             next_actions, _ = self.networks["target_policy"](next_states)  
+            # next_actions = next_actions.unsqueeze(1)
             smoothed_next_actions = (next_actions + noise).clamp(-1, 1)# RescaleAction wrapper rescales to [-1, 1]
-            smoothed_next_actions = smoothed_next_actions.unsqueeze(1)
+            # smoothed_next_actions = smoothed_next_actions.unsqueeze(1)
             
-            next_actions_seq = smoothed_next_actions.repeat(1, next_states.size(1), 1)
+            # next_actions_seq = smoothed_next_actions.repeat(1, next_states.size(1), 1)
 
             # clipped double q-learning
-            target_q1, _ = self.networks["target_critic_1"](next_states, next_actions_seq)
-            target_q2, _ = self.networks["target_critic_2"](next_states, next_actions_seq)
+            target_q1, _ = self.networks["target_critic_1"](next_states, smoothed_next_actions)
+            target_q2, _ = self.networks["target_critic_2"](next_states, smoothed_next_actions)
 
             # compute bellmann target with min of the two target q networks
             bellmann_target = self._compute_bellmann_target(rewards, dones, torch.min(target_q1, target_q2))
@@ -300,7 +341,7 @@ class PL_TD3Agent(AbstractActorCriticAgent):
             td_errors = torch.abs(target_q1 - bellmann_target).detach().cpu().numpy()
 
         # delayed update of the policy and target network
-        if self.count % self.agent_config.policy_update_freq == 0:
+        if self.count % self.agent_config.update_frequency == 0:
             loss_p = self._update_policy_network(states)
             self._update_target_networks()
 

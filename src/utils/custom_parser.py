@@ -90,6 +90,15 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--eval_frequency", type=int, default=5000,
                           help="Frequency (in steps) to evaluate the agent during training.")
 
+        # self.add_argument("--exploration_noise", type=float, default=0.1,
+        #                   help="Standard deviation of Gaussian exploration noise.")
+        
+        # self.add_argument("--policy_noise", type=float, default=0.975,
+        #                   help="Standard deviation of noise added to actions from target policy.")
+        
+        # self.add_argument("--noise_clip", type=float, default=0.975,
+        #                   help="Maximum noise value added to actions to actions from target policy.")
+         
         # replay buffer arguments
         self.add_argument(
             "--replay_buffer",
@@ -102,6 +111,12 @@ class TrainingCLIParser(BaseCLIParser):
 
         self.add_argument("--buffer_size", type=int,
                           default=1000000, help="Replay buffer size.")
+        
+        # self.add_argument("--buffer_alpha", type=float,
+        #                   default=0.6, help="Alpha value for PER buffer.")
+        
+        # self.add_argument("--buffer_seqlength", type=int,
+        #                   default=1, help="Replay buffer sequence length.")
         
         self.add_argument("--bc_pretrain_steps", type=int,
                           default=1000000, help="Training steps for Behavior Cloning pre-training.")
@@ -169,6 +184,8 @@ class TrainingCLIParser(BaseCLIParser):
                 gamma=args.pop("gamma"),
                 tau=args.pop("tau"),
                 eval_frequency=args.pop("eval_frequency"),
+                update_frequency=args.pop("update_frequency"),
+                exploration_noise=args.pop("exploration_noise"),
             )
         else:
             agent_config = AgentConfig(agent_mode=args.pop(
