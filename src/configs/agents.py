@@ -66,7 +66,7 @@ class SACAgentConfig(AgentCriticConfig):
     alpha_lr: float = 3e-4
     target_entropy: Optional[float] = None
 
-
+# Todo delete
 @dataclass
 class TD3AgentConfig(AgentCriticConfig):
     """Configuration dataclass for TD3 Agent
@@ -78,7 +78,6 @@ class TD3AgentConfig(AgentCriticConfig):
         policy_update_freq (int): Frequency to update the policy network and the target networks.
         alpha_bc (float): Scaling factor for BC.
         eps_ppo (float): threshold for PPO.
-        # Todo
     """
 
     exploration_noise: float = 0.1
@@ -89,21 +88,23 @@ class TD3AgentConfig(AgentCriticConfig):
     eps_ppo: float = 0.2
     alpha_entropy: float = 0.01
     
-# todo update comment
 @dataclass
 class PL_TD3AgentConfig(AgentCriticConfig):
     """Configuration dataclass for TD3 Agent
 
     Attributes:
+        update_frequency(int): Frequency of target network updates.
         exploration_noise (float): Standard deviation for the Gaussian exploration noise.
-        policy_noise (float): Standard deviation of the noise added to actions.
-        noise_clip (float): Maximum value to clip the target policy noise.
+        policy_noise (float): Standard deviation of noise added to actions from target policy.
+        noise_clip (float): Maximum noise value added to actions to actions from target policy.
     """
 
+    update_frequency: int = 30
     exploration_noise: float = 0.1
     policy_noise: float = 0.2
     noise_clip: float = 0.5
     
+# Todo delete
 @dataclass
 class TD3_BC_PPO_LOSS_AgentConfig(AgentCriticConfig):
     """Configuration dataclass for TD3_BC_PPO_LOSS Agent

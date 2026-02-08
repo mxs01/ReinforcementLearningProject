@@ -8,7 +8,7 @@ import logging
 from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS, OPPONENTS_MODEL_DIR
 from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig, TD3_BC_PPO_LOSS_AgentConfig, PL_TD3AgentConfig
 from utils.constants import COMPETITION_DIR
-
+from dataclasses import fields
 
 class BaseCLIParser(ArgumentParser, ABC):
     def __init__(self, description: str):
@@ -90,14 +90,14 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--eval_frequency", type=int, default=5000,
                           help="Frequency (in steps) to evaluate the agent during training.")
 
-        # self.add_argument("--exploration_noise", type=float, default=0.1,
-        #                   help="Standard deviation of Gaussian exploration noise.")
+        self.add_argument("--exploration_noise", type=float, default=0.1,
+                          help="Standard deviation of Gaussian exploration noise.")
         
-        # self.add_argument("--policy_noise", type=float, default=0.975,
-        #                   help="Standard deviation of noise added to actions from target policy.")
+        self.add_argument("--policy_noise", type=float, default=0.2,
+                          help="Standard deviation of noise added to actions from target policy.")
         
-        # self.add_argument("--noise_clip", type=float, default=0.975,
-        #                   help="Maximum noise value added to actions to actions from target policy.")
+        self.add_argument("--noise_clip", type=float, default=0.5,
+                          help="Maximum noise value added to actions to actions from target policy.")
          
         # replay buffer arguments
         self.add_argument(
@@ -112,14 +112,14 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--buffer_size", type=int,
                           default=1000000, help="Replay buffer size.")
         
-        # self.add_argument("--buffer_alpha", type=float,
-        #                   default=0.6, help="Alpha value for PER buffer.")
+        self.add_argument("--alpha", type=float,
+                          default=0.6, help="Alpha value for per buffer.")
         
-        # self.add_argument("--buffer_seqlength", type=int,
-        #                   default=1, help="Replay buffer sequence length.")
+        self.add_argument("--seq_length", type=int,
+                          default=1, help="Sequence length sampled from per buffer.")
         
-        self.add_argument("--bc_pretrain_steps", type=int,
-                          default=1000000, help="Training steps for Behavior Cloning pre-training.")
+        # self.add_argument("--bc_pretrain_steps", type=int,
+        #                   default=1000000, help="Training steps for Behavior Cloning pre-training.")
 
         # optimizer arguments
         # TODO: integrate optuna optimization
@@ -186,6 +186,8 @@ class TrainingCLIParser(BaseCLIParser):
                 eval_frequency=args.pop("eval_frequency"),
                 update_frequency=args.pop("update_frequency"),
                 exploration_noise=args.pop("exploration_noise"),
+                policy_noise=args.pop("policy_noise"),
+                noise_clip=args.pop("noise_clip"),
             )
         else:
             agent_config = AgentConfig(agent_mode=args.pop(
@@ -194,8 +196,17 @@ class TrainingCLIParser(BaseCLIParser):
         replay_buffer_config = ReplayBufferConfig(
             buffer_name=args.pop("replay_buffer"),
             buffer_size=args.pop("buffer_size"),
+            kwargs={
+                "alpha": args.pop("alpha", None),
+                "seq_length": args.pop("seq_length", None),
+            }
         )
 
+        unused_keys = set(args.keys() - {f.name for f in fields(TrainingConfig)})
+        for key in unused_keys:
+            logging.warning(f"Argument '{key}' is not used in TrainingConfig and will be ignored.")
+            args.pop(key)
+            
         return TrainingConfig(agent=agent_config, replay_buffer=replay_buffer_config, **args)
 
 

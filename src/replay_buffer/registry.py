@@ -73,7 +73,6 @@ def init_replay_buffer(config: ReplayBufferConfig, state_dim=None, action_dim=No
     init_args.update(kwargs)
     return agent_class(**init_args)
 
-
 if __name__ == "__main__":
     print(REPLAY_BUFFER_REGISTRY)
     print(repr(REPLAY_BUFFER_REGISTRY["STANDARD"](buffer_size=1000)))

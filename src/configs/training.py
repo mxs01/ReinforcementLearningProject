@@ -33,11 +33,13 @@ class TrainingConfig(BaseConfig):
             agent (AgentConfig): Configuration for the agent.
             replay_buffer (ReplayBufferConfig): Configuration for the replay buffer.
             batch_size (int): Batch size for training.
-            policy_lr (float): Learning rate for the policy optimizer.
-            critic_lr (float): Learning rate for the critic optimizer.
-            gamma (float): Discount factor for future rewards.
             optimize (bool): Flag to enable/disable optimization.
-            # todo
+            n_trials (int): Number of trials for Optuna optimization.
+            warmup_steps (int): Number of warmup steps before training starts.
+            timesteps (int): Total number of training timesteps.
+            train_frequency (int): Frequency of training steps.
+            checkpoint_frequency (int): Frequency to save model checkpoints.
+            action_repeats (int): Number of times to repeat each action in the environment.
     """
 
     agent: AgentConfig
@@ -48,10 +50,8 @@ class TrainingConfig(BaseConfig):
     warmup_steps: int
     timesteps: int
     train_frequency: int
-    update_frequency: int
     checkpoint_frequency: int
     action_repeats: int
-    bc_pretrain_steps: int
 
 
 @dataclass

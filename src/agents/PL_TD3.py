@@ -9,7 +9,6 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from agents.base import AbstractActorCriticAgent
-import logging
 
 from configs.agents import PL_TD3AgentConfig
 
@@ -57,12 +56,10 @@ class ActorNetwork(nn.Module):
         
         # if x.dim() == 2:
         #     x = x.unsqueeze(1)
-        logging.info(f"In Actor Network. X shape: {x.shape}")
 
         x = self.relu(self.fc1(x))
         x, hidden = self.lstm(x, hidden)
         
-        logging.info(f"In Actor Network. X shape after LSTM: {x.shape}")
         x = x[:, -1:, :]  # take the output of the last time step
         x = self.fc2(x)
         x = self.tanh(x)
@@ -116,7 +113,6 @@ class CriticNetwork(torch.nn.Module):
         #     state = state.repeat(1, max_seq_len, 1)    
         # if action.size(1) != max_seq_len:
         #     action = action.repeat(1, max_seq_len, 1)     
-        logging.info(f"In Critic Network. State shape: {state.shape} | Action shape: {action.shape}")
         x = torch.cat([state, action], dim=-1)
         # x = self.layer_norm(x)
         # x, hidden = self.lstm(x, hidden)
@@ -169,8 +165,6 @@ class PL_TD3Agent(AbstractActorCriticAgent):
 
         with torch.no_grad():
             action, self.actor_hidden = self.networks["policy"](state_t, self.actor_hidden)
-
-        logging.info(f"In _select_action_train. action shape: {action.shape}")
 
         action = action.squeeze()  # remove batch dimension for action selection
         # exploration noise

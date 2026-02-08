@@ -10,13 +10,13 @@ from replay_buffer import AbstractReplayBuffer
 
 
 class PERBuffer(AbstractReplayBuffer):
-    def __init__(self, buffer_size: int, state_dim: tuple, action_dim: tuple, alpha: float = 0.6, seg_length: int = 1):
+    def __init__(self, buffer_size: int, state_dim: tuple, action_dim: tuple, alpha: float = 0.6, seq_length: int = 1):
         super().__init__(buffer_size)
         
-        # self.current_size = 0
+        self.current_size = 0
         self.next_idx = 0
         self.alpha = alpha  # controls how much prioritization is used
-        self.seg_length = seg_length
+        self.seq_length = seq_length
         
         self.action_dim = action_dim if isinstance(action_dim, tuple) else (action_dim,)
         
@@ -29,7 +29,7 @@ class PERBuffer(AbstractReplayBuffer):
         self.priorities = np.zeros((buffer_size,), dtype=np.float32)
         self.max_priority = 1.0
 
-    def add_experience(self, state: np.ndarray, action: np.ndarray, reward: float, next_state: np.ndarray, done: bool) -> None:
+    def add_experience(self, state: np.ndarray, action: np.ndarray, reward: float, next_state: np.ndarray, done: bool) -> None:        
         idx = self.next_idx
         self.states[idx] = state
         self.actions[idx] = action
@@ -40,13 +40,13 @@ class PERBuffer(AbstractReplayBuffer):
         self.priorities[idx] = self.max_priority
         
         self.next_idx = (idx +1) % self.buffer_size
-        # self.current_size = min(self.current_size +1, self.buffer_size)
+        self.current_size = min(self.current_size +1, self.buffer_size)
         
     def sample_batch(self, batch_size: int) -> tuple[np.ndarray, list[int], torch.Tensor]:
-        if len(self) < batch_size:
+        if self.current_size < batch_size:
             raise ValueError("Not enough samples in the replay buffer.")
         
-        actual_size = len(self) - self.seg_length
+        actual_size = self.current_size - self.seq_length
         if actual_size < 0:
             return None
 
@@ -57,11 +57,11 @@ class PERBuffer(AbstractReplayBuffer):
 
         s_batch, a_batch, r_batch, ns_batch, d_batch = [], [], [], [], []
         for i in sampled_idxs:
-            s_batch.append(self.states[i:i+self.seg_length])
-            a_batch.append(self.actions[i:i+self.seg_length])
-            r_batch.append(self.rewards[i:i+self.seg_length])
-            ns_batch.append(self.next_states[i:i+self.seg_length])
-            d_batch.append(self.dones[i:i+self.seg_length])
+            s_batch.append(self.states[i:i+self.seq_length])
+            a_batch.append(self.actions[i:i+self.seq_length])
+            r_batch.append(self.rewards[i:i+self.seq_length])
+            ns_batch.append(self.next_states[i:i+self.seq_length])
+            d_batch.append(self.dones[i:i+self.seq_length])
 
         return (
             torch.tensor(np.array(s_batch), dtype=torch.float32),
