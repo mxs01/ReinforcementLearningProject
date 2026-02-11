@@ -67,5 +67,11 @@ singularity exec --nv --env WANDB_API_KEY=$WANDB_API_KEY --env WANDB_MODE=$WANDB
                             --update_frequency 3 \
                             --action_repeats 2 \
                             --buffer_size 1000000 \
+                            --exploration_noise 0.5 \
+                            --policy_noise 0.5 \
+                            --noise_clip 0.5 \
+                            --update_frequency 3 \
+                            --alpha 0.5 \
+                            --seq_length 5 \
 
 echo DONE!

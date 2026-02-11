@@ -113,7 +113,7 @@ class TrainingCLIParser(BaseCLIParser):
                           default=1000000, help="Replay buffer size.")
         
         self.add_argument("--alpha", type=float,
-                          default=0.6, help="Alpha value for per buffer.")
+                          default=0.6, help="Alpha value for per buffer indicating how much priority is used.")
         
         self.add_argument("--seq_length", type=int,
                           default=1, help="Sequence length sampled from per buffer.")

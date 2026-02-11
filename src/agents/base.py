@@ -391,7 +391,9 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
             actions, log_probs = self._select_action_train(state)
             # Ensure tensors are on CPU before converting to numpy to avoid CUDA conversion errors
             log_probs_numpy = log_probs.detach().cpu().numpy() if log_probs is not None else None  # in case for deterministic actor critic agent
-            return actions.detach().cpu().numpy(), log_probs_numpy
+            if torch.is_tensor(actions):
+                actions = actions.detach().cpu().numpy()
+            return actions, log_probs_numpy
         else:
             actions = self._select_action_eval(state)
             return actions.detach().cpu().numpy()

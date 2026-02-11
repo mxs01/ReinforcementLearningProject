@@ -4,10 +4,7 @@
 
 import numpy as np
 import torch
-from typing import List, Tuple
-
 from replay_buffer import AbstractReplayBuffer
-
 
 class PERBuffer(AbstractReplayBuffer):
     def __init__(self, buffer_size: int, state_dim: tuple, action_dim: tuple, alpha: float = 0.6, seq_length: int = 1):
@@ -15,8 +12,8 @@ class PERBuffer(AbstractReplayBuffer):
         
         self.current_size = 0
         self.next_idx = 0
-        self.alpha = alpha  # controls how much prioritization is used
-        self.seq_length = seq_length
+        self.alpha = alpha  # how much prioritization is used
+        self.seq_length = seq_length # sequence length sampled from the buffer
         
         self.action_dim = action_dim if isinstance(action_dim, tuple) else (action_dim,)
         
@@ -28,52 +25,48 @@ class PERBuffer(AbstractReplayBuffer):
 
         self.priorities = np.zeros((buffer_size,), dtype=np.float32)
         self.max_priority = 1.0
-
-    def add_experience(self, state: np.ndarray, action: np.ndarray, reward: float, next_state: np.ndarray, done: bool) -> None:        
-        idx = self.next_idx
-        self.states[idx] = state
-        self.actions[idx] = action
-        self.rewards[idx] = reward
-        self.next_states[idx] = next_state
-        self.dones[idx] = done
         
-        self.priorities[idx] = self.max_priority
+    def add_experience(self, state: np.ndarray, action: np.ndarray, reward: float, next_state: np.ndarray, done: bool) -> None:
+        i = self.next_idx
+        self.states[i] = state
+        self.actions[i] = action
+        self.rewards[i] = reward
+        self.next_states[i] = next_state
+        self.dones[i] = done
+        self.priorities[i] = self.max_priority # set priority of new experience to max priority
         
-        self.next_idx = (idx +1) % self.buffer_size
-        self.current_size = min(self.current_size +1, self.buffer_size)
+        self.next_idx = (i + 1) % self.buffer_size
+        self.current_size = min(self.current_size + 1, self.buffer_size)
         
     def sample_batch(self, batch_size: int) -> tuple[np.ndarray, list[int], torch.Tensor]:
-        if self.current_size < batch_size:
+        if self.current_size < batch_size or self.seq_length > self.current_size:
             raise ValueError("Not enough samples in the replay buffer.")
         
-        actual_size = self.current_size - self.seq_length
-        if actual_size < 0:
-            return None
+        # Compute probabilities of sampling transitions
+        probabilities = self.priorities[:self.current_size] ** self.alpha
+        probabilities /= probabilities.sum()
+        
+        idxs_to_sample = np.random.choice(self.current_size, batch_size, p=probabilities)
+        states_batch, actions_batch, rewards_batch, next_states_batch, dones_batch = [], [], [], [], []
+        
+        for idx in idxs_to_sample:
+            states_batch.append(self.states[idx:idx+self.seq_length])
+            actions_batch.append(self.actions[idx:idx+self.seq_length])
+            rewards_batch.append(self.rewards[idx:idx+self.seq_length])
+            next_states_batch.append(self.next_states[idx:idx+self.seq_length])
+            dones_batch.append(self.dones[idx:idx+self.seq_length])
+        
+        states_batch = torch.tensor(np.array(states_batch), dtype=torch.float32)
+        actions_batch = torch.tensor(np.array(actions_batch), dtype=torch.float32)
+        rewards_batch = torch.tensor(np.array(rewards_batch), dtype=torch.float32)
+        next_states_batch = torch.tensor(np.array(next_states_batch), dtype=torch.float32)
+        dones_batch = torch.tensor(np.array(dones_batch), dtype=torch.float32)
+        
 
-        probs = self.priorities[:actual_size] ** self.alpha
-        probs /= probs.sum()
-
-        sampled_idxs = np.random.choice(actual_size, batch_size, p=probs)
-
-        s_batch, a_batch, r_batch, ns_batch, d_batch = [], [], [], [], []
-        for i in sampled_idxs:
-            s_batch.append(self.states[i:i+self.seq_length])
-            a_batch.append(self.actions[i:i+self.seq_length])
-            r_batch.append(self.rewards[i:i+self.seq_length])
-            ns_batch.append(self.next_states[i:i+self.seq_length])
-            d_batch.append(self.dones[i:i+self.seq_length])
-
-        return (
-            torch.tensor(np.array(s_batch), dtype=torch.float32),
-            torch.tensor(np.array(a_batch), dtype=torch.float32),
-            torch.tensor(np.array(r_batch), dtype=torch.float32),
-            torch.tensor(np.array(ns_batch), dtype=torch.float32),
-            torch.tensor(np.array(d_batch), dtype=torch.float32),
-            sampled_idxs,
-        )
-
-    def update_priorities(self, idxs: list[int], td_errors: np.ndarray) -> None:
-        new_priorities = (np.abs(td_errors) + 1e-6).flatten()  # add small constant to avoid zero priority
+        return (states_batch, actions_batch, rewards_batch, next_states_batch, dones_batch, idxs_to_sample)
+    
+    def update_priorities(self, idxs: list[int], td_errors: torch.Tensor) -> None:
+        new_priorities = (np.abs(td_errors) + 1e-6).flatten()  # avoid zero priority
         for idx, priority in zip(idxs, new_priorities):
             self.priorities[idx] = priority
             self.max_priority = max(self.max_priority, priority)

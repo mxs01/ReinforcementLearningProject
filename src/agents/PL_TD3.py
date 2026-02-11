@@ -12,6 +12,46 @@ from agents.base import AbstractActorCriticAgent
 
 from configs.agents import PL_TD3AgentConfig
 
+class LinearScheduler:
+    def __init__(self, start_value, end_value, duration):
+        self.start_value = start_value
+        self.end_value = end_value
+        self.duration = duration
+        self.current_step = 0
+
+    def get_value(self):
+        # Linearly interpolate between start and end over the duration
+        fraction = min(self.current_step / self.duration, 1.0)
+        value = self.start_value + fraction * (self.end_value - self.start_value)
+        self.current_step += 1
+        return value
+
+class OUNoise:
+    def __init__(self, action_dimension, mu=0.0, theta=0.15, sigma=0.2):
+        """
+        mu: The mean the noise returns to (usually 0)
+        theta: How fast the noise returns to the mean
+        sigma: The volatility/scale of the noise
+        """
+        self.action_dim = action_dimension
+        self.mu = mu
+        self.theta = theta
+        self.sigma = sigma
+        self.state = np.ones(self.action_dim) * self.mu
+        self.reset()
+
+    def reset(self):
+        """Reset the internal state to mu."""
+        self.state = np.ones(self.action_dim) * self.mu
+
+    def sample(self):
+        """Update the internal state and return it as noise."""
+        x = self.state
+        # The OU math: dx = theta * (mu - x) * dt + sigma * dW
+        dx = self.theta * (self.mu - x) + self.sigma * np.random.randn(len(x))
+        self.state = x + dx
+        return self.state
+
 # todo: update comments
 class ActorNetwork(nn.Module):
     def __init__(self, state_dim: tuple, action_dim: tuple, hidden_size: int = 256) -> None:
@@ -24,6 +64,7 @@ class ActorNetwork(nn.Module):
         """
         super(ActorNetwork, self).__init__()
         self.fc1 = nn.Linear(state_dim[0], hidden_size)
+        self.norm = nn.LayerNorm(hidden_size) # normalization to improve training
         self.relu = nn.ReLU()
         self.lstm = nn.LSTM(input_size=hidden_size, hidden_size=hidden_size, batch_first=True)
         self.fc2 = nn.Linear(hidden_size, action_dim[0])
@@ -57,7 +98,8 @@ class ActorNetwork(nn.Module):
         # if x.dim() == 2:
         #     x = x.unsqueeze(1)
 
-        x = self.relu(self.fc1(x))
+        x = self.relu(self.norm(self.fc1(x)))
+        # x = self.relu(self.fc1(x))
         x, hidden = self.lstm(x, hidden)
         
         x = x[:, -1:, :]  # take the output of the last time step
@@ -84,6 +126,7 @@ class CriticNetwork(torch.nn.Module):
         #     nn.Linear(300, 1),
         # )
         self.fc1 = nn.Linear(state_dim[0] + action_dim[0], hidden_size)
+        self.norm = nn.LayerNorm(hidden_size) # normalization to improve training
         self.relu = nn.ReLU()
         self.lstm = nn.LSTM(input_size=hidden_size, hidden_size=hidden_size, batch_first=True)
         self.fc2 = nn.Sequential(
@@ -119,7 +162,8 @@ class CriticNetwork(torch.nn.Module):
         # x = x[:, -1, :]  # take the output of the last time step
         # return self.fc(x), hidden
         
-        x = self.relu(self.fc1(x))
+        x = self.relu(self.norm(self.fc1(x)))
+        # x = self.relu(self.fc1(x))
         x, hidden = self.lstm(x, hidden)
         x = x[:, -1:, :]  # take the output of the last time step
         q_val = self.fc2(x)
@@ -142,6 +186,24 @@ class PL_TD3Agent(AbstractActorCriticAgent):
         self.critic_hidden_1 = None
         self.critic_hidden_2 = None
         
+        self.ou_noise = OUNoise(
+            action_dimension=4, 
+            sigma=self.agent_config.exploration_noise 
+        )
+        
+        self.noise_scheduler = LinearScheduler(
+            start_value=agent_config.exploration_noise, # e.g., 0.4
+            end_value=0.02, 
+            duration=1000000 
+        )
+        
+        # Epsilon-greedy scheduler for occasional "random jumps"
+        self.eps_scheduler = LinearScheduler(
+            start_value=0.2, 
+            end_value=0.05, 
+            duration=1000000
+        )
+        
         # fill the registry with the networks and their optimizers
         self._register_component("policy", ActorNetwork, action_dim, state_dim, agent_config.policy_lr)
         self._register_component("target_policy", ActorNetwork, action_dim, state_dim)
@@ -159,8 +221,20 @@ class PL_TD3Agent(AbstractActorCriticAgent):
         Returns:
             tuple[torch.Tensor, torch.Tensor]: action and its log probability
         """
-        state = torch.tensor(state, dtype=torch.float32, device=self.device)
         
+        current_eps = self.eps_scheduler.get_value()
+        current_sigma = self.noise_scheduler.get_value()
+        self.ou_noise.sigma = current_sigma
+        
+        # 2. Epsilon-Greedy "Jump"
+        # Logic: With probability epsilon, act totally randomly
+        if np.random.random() < current_eps:
+            # Return a random action between -1 and 1 for all 4 dimensions
+            return np.random.uniform(-1, 1, size=(4,)), None
+        
+        # here old        
+        
+        state = torch.tensor(state, dtype=torch.float32, device=self.device)
         state_t = state.unsqueeze(0).unsqueeze(0)
 
         with torch.no_grad():
@@ -168,11 +242,19 @@ class PL_TD3Agent(AbstractActorCriticAgent):
 
         action = action.squeeze()  # remove batch dimension for action selection
         # exploration noise
-        noise = torch.randn_like(action) * self.agent_config.exploration_noise
-        action = action + noise
-        action = action.clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
+        #noise = torch.randn_like(action) * self.agent_config.exploration_noise
+        # noise = torch.randn_like(action) * current_sigma
+        # action = action + noise
+        # action = action.clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
 
-        return action, None  # deterministic action but using the actor critic agent interface
+        # return action, None  # deterministic action but using the actor critic agent interface
+        
+        # 2. Add OU Noise instead of random Gaussian
+        action = action.flatten().cpu().numpy()
+        noise = self.ou_noise.sample()
+        action = np.clip(action + noise, -1, 1)
+        
+        return action, None
 
     def _select_action_eval(self, state: np.ndarray) -> torch.Tensor:
         """Select the deterministic action.

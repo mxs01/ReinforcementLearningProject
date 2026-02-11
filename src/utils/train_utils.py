@@ -20,6 +20,8 @@ def train(
     state, _ = train_env.reset()
     if isinstance(agent, PL_TD3Agent):
         agent.reset_hidden_states()
+        agent.ou_noise.reset()
+        agent.actor_hidden = None
 
     rewards = [0.0]
     
@@ -103,6 +105,8 @@ def train(
                 state, _ = train_env.reset()
                 if isinstance(agent, PL_TD3Agent):
                     agent.reset_hidden_states()
+                    agent.actor_hidden = None
+                    agent.ou_noise.reset()
                 # open new loss/reward bucket for next episode
                 rewards.append(0.0)
                 logging.info(f"Episode finished after {step+1} timesteps")
