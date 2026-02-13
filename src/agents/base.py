@@ -159,6 +159,7 @@ class AbstractAgent(ABC):
             logging.info(f"Saving checkpoint at step {step}...")
             with tempfile.TemporaryDirectory() as tmpdir:
                 model_name = f"{artifact_name}.pth"
+                unique_artifact_name = f"{artifact_name}-{wandb.run.id}.pth"
                 out_file = os.path.join(tmpdir, model_name)
 
                 checkpoint = {"step": step, **asdict(self._get_checkpoint_data())}
@@ -166,7 +167,7 @@ class AbstractAgent(ABC):
                 torch.save(checkpoint, out_file)
 
                 checkpoint_artifact = wandb.Artifact(
-                    name=artifact_name,
+                    name=unique_artifact_name,
                     type="model",
                     description="Trained RL Agent Model",
                     metadata={

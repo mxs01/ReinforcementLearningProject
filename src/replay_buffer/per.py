@@ -40,27 +40,53 @@ class PERBuffer(AbstractReplayBuffer):
         
     def sample_batch(self, batch_size: int) -> tuple[np.ndarray, list[int], torch.Tensor]:
         if self.current_size < batch_size or self.seq_length > self.current_size:
-            raise ValueError("Not enough samples in the replay buffer.")
-        
+            raise ValueError("Not enough samples in the replay buffer.")    
+    
         # Compute probabilities of sampling transitions
-        probabilities = self.priorities[:self.current_size] ** self.alpha
-        probabilities /= probabilities.sum()
+        # probabilities = self.priorities[:(self.current_size-self.seq_length)] ** self.alpha
         
-        idxs_to_sample = np.random.choice(self.current_size, batch_size, p=probabilities)
+        # zero_prob_mask = np.arange(self.next_idx - self.seq_length + 1, self.next_idx + 1) % self.buffer_size
+        # probabilities[zero_prob_mask] = 0
+        
+        # probabilities /= probabilities.sum()
+        
+        valid_sampling_range = self.current_size - self.seq_length
+        probabilities = self.priorities[:valid_sampling_range] ** self.alpha
+
+        # 2. Identify the 'Danger Zone' (transitions bridging old and new data).
+        # The transitions starting within seq_length steps before next_idx are 'broken'.
+        danger_zone = np.arange(self.next_idx - self.seq_length + 1, self.next_idx + 1)
+        zero_prob_mask = danger_zone % self.buffer_size
+
+        # 3. CRITICAL FIX: Only mask indices that exist in our 'probabilities' slice.
+        # Without this check, you get the IndexError: index out of bounds.
+        valid_mask_indices = zero_prob_mask[zero_prob_mask < len(probabilities)]
+        probabilities[valid_mask_indices] = 0
+
+        # 4. Re-normalize safely.
+        p_sum = probabilities.sum()
+        if p_sum > 0:
+            probabilities /= p_sum
+        else:
+            # If the entire buffer is 'danger zone' (tiny buffer), fallback to uniform
+            probabilities = np.ones_like(probabilities) / len(probabilities)
+        
+        idxs_to_sample = np.random.choice(valid_sampling_range, batch_size, p=probabilities)
         states_batch, actions_batch, rewards_batch, next_states_batch, dones_batch = [], [], [], [], []
         
         for idx in idxs_to_sample:
-            states_batch.append(self.states[idx:idx+self.seq_length])
-            actions_batch.append(self.actions[idx:idx+self.seq_length])
-            rewards_batch.append(self.rewards[idx:idx+self.seq_length])
-            next_states_batch.append(self.next_states[idx:idx+self.seq_length])
-            dones_batch.append(self.dones[idx:idx+self.seq_length])
+            seq_idxs = [(idx + i) % self.buffer_size for i in range(self.seq_length)]
+            states_batch.append(self.states[seq_idxs])
+            actions_batch.append(self.actions[seq_idxs])
+            rewards_batch.append(self.rewards[seq_idxs])
+            next_states_batch.append(self.next_states[seq_idxs])
+            dones_batch.append(self.dones[seq_idxs])
         
-        states_batch = torch.tensor(np.array(states_batch), dtype=torch.float32)
-        actions_batch = torch.tensor(np.array(actions_batch), dtype=torch.float32)
-        rewards_batch = torch.tensor(np.array(rewards_batch), dtype=torch.float32)
-        next_states_batch = torch.tensor(np.array(next_states_batch), dtype=torch.float32)
-        dones_batch = torch.tensor(np.array(dones_batch), dtype=torch.float32)
+        states_batch = torch.tensor(np.stack(states_batch), dtype=torch.float32)
+        actions_batch = torch.tensor(np.stack(actions_batch), dtype=torch.float32)
+        rewards_batch = torch.tensor(np.stack(rewards_batch), dtype=torch.float32)
+        next_states_batch = torch.tensor(np.stack(next_states_batch), dtype=torch.float32)
+        dones_batch = torch.tensor(np.stack(dones_batch), dtype=torch.float32)
         
 
         return (states_batch, actions_batch, rewards_batch, next_states_batch, dones_batch, idxs_to_sample)
