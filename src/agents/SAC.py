@@ -14,26 +14,33 @@ from configs import SACAgentConfig
 
 
 class ActorNetwork(nn.Module):
-    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray) -> None:
+    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: list[int] = None) -> None:
         """Implementation of a Actor Network as descibed in Soft Actor-Critic Algorithms and Applications (Haarnoja et al 2019)
 
         Args:
+            state_dim (np.ndarray): State dimension of the environment
             action_dim (np.ndarray): Continuous action dimension of the environment
+            hidden_sizes (list[int]): List of hidden layer sizes. Defaults to [256, 256].
 
         """
         super(ActorNetwork, self).__init__()
         self.action_dim = action_dim
 
-        self.mlp = nn.Sequential(
-            nn.Linear(state_dim[0], 256),
-            nn.ReLU(),
-            nn.Linear(256, 256),
-            nn.ReLU(),
-        )
+        if hidden_sizes is None:
+            hidden_sizes = [256, 256]
+
+        layers = []
+        prev_size = state_dim[0]
+        for h in hidden_sizes:
+            layers.append(nn.Linear(prev_size, h))
+            layers.append(nn.ReLU())
+            prev_size = h
+
+        self.mlp = nn.Sequential(*layers)
 
         # output 1 mu and 1 log_std per action dimension
-        self.mu_head = nn.Linear(256, action_dim[0])
-        self.log_std_head = nn.Linear(256, action_dim[0])
+        self.mu_head = nn.Linear(prev_size, action_dim[0])
+        self.log_std_head = nn.Linear(prev_size, action_dim[0])
 
     def forward(self, states: torch.Tensor) -> torch.Tensor:
         """Forward pass which returns mu and sigma that describe the stochastic policy.
@@ -53,16 +60,29 @@ class ActorNetwork(nn.Module):
 
 
 class SoftQNetwork(torch.nn.Module):
-    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray) -> None:
+    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: list[int] = None) -> None:
         """Implementation of a SoftQNetwork used as a Critic in SAC v2
 
-        Raises:
-            NotImplementedError: _description_
+        Args:
+            state_dim (np.ndarray): State dimension of the environment
+            action_dim (np.ndarray): Continuous action dimension of the environment
+            hidden_sizes (list[int]): List of hidden layer sizes. Defaults to [256, 256].
         """
 
         super(SoftQNetwork, self).__init__()
-        # Placeholder for actual network layers
-        self.mlp = nn.Sequential(nn.Linear(state_dim[0] + action_dim[0], 256), nn.ReLU(), nn.Linear(256, 256), nn.ReLU(), nn.Linear(256, 1))
+
+        if hidden_sizes is None:
+            hidden_sizes = [256, 256]
+
+        layers = []
+        prev_size = state_dim[0] + action_dim[0]
+        for h in hidden_sizes:
+            layers.append(nn.Linear(prev_size, h))
+            layers.append(nn.ReLU())
+            prev_size = h
+        layers.append(nn.Linear(prev_size, 1))
+
+        self.mlp = nn.Sequential(*layers)
 
     def forward(self, state: torch.Tensor, action: torch.Tensor) -> torch.Tensor:
         """Forward pass of soft q network
@@ -91,12 +111,14 @@ class SACAgent(AbstractActorCriticAgent):
         """
         super().__init__(agent_config=agent_config, state_dim=state_dim, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
 
+        hidden_sizes = getattr(agent_config, "hidden_sizes", [256, 256])
+
         # fill the registry with the networks and their optimizers
-        self._register_component("policy", ActorNetwork, action_dim, state_dim, agent_config.policy_lr)
-        self._register_component("soft_qnet_1", SoftQNetwork, action_dim, state_dim, agent_config.critic_lr)
-        self._register_component("soft_qnet_2", SoftQNetwork, action_dim, state_dim, agent_config.critic_lr)
-        self._register_component("target_soft_qnet_1", SoftQNetwork, action_dim, state_dim)
-        self._register_component("target_soft_qnet_2", SoftQNetwork, action_dim, state_dim)
+        self._register_component("policy", ActorNetwork, action_dim, state_dim, agent_config.policy_lr, hidden_sizes=hidden_sizes)
+        self._register_component("soft_qnet_1", SoftQNetwork, action_dim, state_dim, agent_config.critic_lr, hidden_sizes=hidden_sizes)
+        self._register_component("soft_qnet_2", SoftQNetwork, action_dim, state_dim, agent_config.critic_lr, hidden_sizes=hidden_sizes)
+        self._register_component("target_soft_qnet_1", SoftQNetwork, action_dim, state_dim, hidden_sizes=hidden_sizes)
+        self._register_component("target_soft_qnet_2", SoftQNetwork, action_dim, state_dim, hidden_sizes=hidden_sizes)
 
         # temperature (alpha) handling
         self.target_entropy = torch.tensor(agent_config.target_entropy if agent_config.target_entropy is not None else -float(action_dim[0]), device=self.device)

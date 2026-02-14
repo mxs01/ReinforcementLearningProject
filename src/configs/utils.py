@@ -13,8 +13,11 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
     Returns:
             AgentConfig: The created agent configuration
     """
+    # Parse hidden_sizes from args (may be a list of ints from CLI)
+    hidden_sizes = args.pop("hidden_sizes", None)
+
     if agent_type == "SAC":
-        return SACAgentConfig(
+        config = SACAgentConfig(
             agent_mode="SAC",
             agent_filename=args.get("agent_filename", "default_sac_agent"),
             policy_lr=args.pop("policy_lr"),
@@ -29,6 +32,9 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             log_lower_bound=args.pop("log_lower_bound", -5.0),
             log_upper_bound=args.pop("log_upper_bound", 2.0),
         )
+        if hidden_sizes is not None:
+            config.hidden_sizes = hidden_sizes
+        return config
     elif agent_type == "TD3":
         # Pop SAC-specific args that may have been added by the CLI parser
         args.pop("alpha", None)
@@ -38,7 +44,7 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
         args.pop("target_entropy", None)
         args.pop("log_lower_bound", None)
         args.pop("log_upper_bound", None)
-        return TD3AgentConfig(
+        config = TD3AgentConfig(
             agent_mode="TD3",
             agent_filename=args.get("agent_filename", "default_td3_agent"),
             policy_lr=args.pop("policy_lr"),
@@ -46,5 +52,8 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             tau=args.pop("tau"),
             gamma=args.pop("gamma"),
         )
+        if hidden_sizes is not None:
+            config.hidden_sizes = hidden_sizes
+        return config
     else:
         raise ValueError(f"Unsupported agent type: {agent_type}")

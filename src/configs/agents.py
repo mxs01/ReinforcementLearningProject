@@ -2,7 +2,7 @@
 @fileoverview: Module that contains all dataclass configurations for the agents.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 
@@ -36,6 +36,7 @@ class AgentCriticConfig(AgentConfig):
     critic_lr: float
     gamma: float
     tau: float
+    hidden_sizes: list[int] = field(default_factory=lambda: [256, 256])
     epsilon: float = 1e-6
 
 

@@ -70,6 +70,8 @@ class TrainingCLIParser(BaseCLIParser):
         # agent training arguments
         self.add_argument("--agent_mode", type=str, default="TD3", required=False, help="Mode of the agent. (filename without .py)")
 
+        self.add_argument("--hidden_sizes", type=int, nargs="+", default=None, help="Hidden layer sizes for actor/critic networks. E.g. --hidden_sizes 256 256")
+
         # replay buffer arguments
         self.add_argument(
             "--replay_buffer",
