@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 import logging
 from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS, OPPONENTS_MODEL_DIR
-from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig, TD3_BC_PPO_LOSS_AgentConfig, PL_TD3AgentConfig
+from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig, TD3_BC_PPO_LOSS_AgentConfig, PL_TD3AgentConfig, A_TD3AgentConfig
 from utils.constants import COMPETITION_DIR
 from dataclasses import fields
 
@@ -31,6 +31,8 @@ class BaseCLIParser(ArgumentParser, ABC):
                           default="SAC.pth", help="Filename of the opponent model to use.")
         self.add_argument("--apply_custom_opponent", action="store_true", default=False,
                           help="Flag to apply a custom trained opponent in the environment.")
+        
+        self.add_argument("--num_workers", type=int, default=4, help="Number of workers.")
 
     @abstractmethod
     def parse_to_dataclass(self) -> Namespace:
@@ -189,17 +191,35 @@ class TrainingCLIParser(BaseCLIParser):
                 policy_noise=args.pop("policy_noise"),
                 noise_clip=args.pop("noise_clip"),
             )
+        elif agent_mode == "A_TD3":
+            agent_config = A_TD3AgentConfig(
+                agent_mode=agent_mode,
+                agent_filename=args["agent_filename"],
+                policy_lr=args.pop("policy_lr"),
+                critic_lr=args.pop("critic_lr"),
+                gamma=args.pop("gamma"),
+                tau=args.pop("tau"),
+                eval_frequency=args.pop("eval_frequency"),
+                update_frequency=args.pop("update_frequency"),
+                exploration_noise=args.pop("exploration_noise"),
+                policy_noise=args.pop("policy_noise"),
+                noise_clip=args.pop("noise_clip"),
+            )
         else:
             agent_config = AgentConfig(agent_mode=args.pop(
                 "agent_mode"), agent_filename=args["agent_filename"])
-
-        replay_buffer_config = ReplayBufferConfig(
-            buffer_name=args.pop("replay_buffer"),
-            buffer_size=args.pop("buffer_size"),
-            kwargs={
+        buffer_name = args.pop("replay_buffer")
+        if buffer_name == "PRIORITIZED_LOGS":
+            kwargs = {
                 "alpha": args.pop("alpha", None),
                 "seq_length": args.pop("seq_length", None),
             }
+        else:
+            kwargs = {}
+        replay_buffer_config = ReplayBufferConfig(
+            buffer_name=buffer_name,
+            buffer_size=args.pop("buffer_size"),
+            kwargs=kwargs
         )
 
         unused_keys = set(args.keys() - {f.name for f in fields(TrainingConfig)})

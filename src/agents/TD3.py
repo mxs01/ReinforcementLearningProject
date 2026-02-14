@@ -72,7 +72,6 @@ class CriticNetwork(torch.nn.Module):
         state_action = torch.cat([state, action], dim=-1)
         return self.mlp(state_action)
 
-
 class TD3Agent(AbstractActorCriticAgent):
     def __init__(self, agent_config: TD3AgentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
         """Constructor for a TD3 Agent

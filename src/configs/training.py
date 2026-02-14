@@ -24,6 +24,7 @@ class BaseConfig:
     opponent_model_dir: str
     opponent_model_filename: str
     apply_custom_opponent: bool
+    num_workers: int
 
 
 @dataclass

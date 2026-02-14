@@ -104,6 +104,23 @@ class PL_TD3AgentConfig(AgentCriticConfig):
     policy_noise: float = 0.2
     noise_clip: float = 0.5
     
+
+@dataclass
+class A_TD3AgentConfig(AgentCriticConfig):
+    """Configuration dataclass for TD3 Agent
+
+    Attributes:
+        update_frequency(int): Frequency of target network updates.
+        exploration_noise (float): Standard deviation for the Gaussian exploration noise.
+        policy_noise (float): Standard deviation of noise added to actions from target policy.
+        noise_clip (float): Maximum noise value added to actions to actions from target policy.
+    """
+
+    update_frequency: int = 30
+    exploration_noise: float = 0.1
+    policy_noise: float = 0.2
+    noise_clip: float = 0.5
+    
 # Todo delete
 @dataclass
 class TD3_BC_PPO_LOSS_AgentConfig(AgentCriticConfig):

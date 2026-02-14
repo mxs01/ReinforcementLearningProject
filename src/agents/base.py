@@ -279,6 +279,10 @@ class AbstractAgent(ABC):
         Returns:
             tuple[float, float]: avg reward, win_ratio
         """
+        if self._eval_env is None:
+            logging.info(f"Skipped evaluation in step {step} because no eval env provided.")
+            return 0.0, 0.0 # dummy values
+        
         # check if the network is setup properly
         self._sanity_check_networks()
 
@@ -291,7 +295,7 @@ class AbstractAgent(ABC):
             for episode, seed in enumerate(seeds):
                 total_episode_reward = 0.0
                 state, _ = self._eval_env.reset(seed=seed)
-
+        
                 while True:
                     action = self.select_action(state)
                     # swapped the actions here for right player
