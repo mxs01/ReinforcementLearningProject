@@ -25,15 +25,15 @@ class ActorNetwork(nn.Module):
         self.action_dim = action_dim
 
         self.mlp = nn.Sequential(
-            nn.Linear(state_dim[0], 64),
+            nn.Linear(state_dim[0], 256),
             nn.ReLU(),
-            nn.Linear(64, 128),
+            nn.Linear(256, 256),
             nn.ReLU(),
         )
 
         # output 1 mu and 1 log_std per action dimension
-        self.mu_head = nn.Linear(128, action_dim[0])
-        self.log_std_head = nn.Linear(128, action_dim[0])
+        self.mu_head = nn.Linear(256, action_dim[0])
+        self.log_std_head = nn.Linear(256, action_dim[0])
 
     def forward(self, states: torch.Tensor) -> torch.Tensor:
         """Forward pass which returns mu and sigma that describe the stochastic policy.
@@ -62,7 +62,7 @@ class SoftQNetwork(torch.nn.Module):
 
         super(SoftQNetwork, self).__init__()
         # Placeholder for actual network layers
-        self.mlp = nn.Sequential(nn.Linear(state_dim[0] + action_dim[0], 64), nn.ReLU(), nn.Linear(64, 128), nn.ReLU(), nn.Linear(128, 1))
+        self.mlp = nn.Sequential(nn.Linear(state_dim[0] + action_dim[0], 256), nn.ReLU(), nn.Linear(256, 256), nn.ReLU(), nn.Linear(256, 1))
 
     def forward(self, state: torch.Tensor, action: torch.Tensor) -> torch.Tensor:
         """Forward pass of soft q network
@@ -138,7 +138,7 @@ class SACAgent(AbstractActorCriticAgent):
             tuple[torch.Tensor, torch.Tensor]: action and its log probability
         """
 
-        state = torch.tensor(state, dtype=torch.float32, device=self.device)
+        state = torch.as_tensor(state, dtype=torch.float32, device=self.device)
 
         mu, sigma = self._compute_mu_sigma(state=state)
 
@@ -149,27 +149,26 @@ class SACAgent(AbstractActorCriticAgent):
         action = torch.tanh(z)
 
         log_prob = dist.log_prob(z)
-        # F.relu to ensure that log is not log(0) due to numerical instability.
-        log_prob -= torch.log(F.relu(1 - action.pow(2)) + self.agent_config.epsilon)
+        # Squashing correction for tanh: log(1 - tanh(z)^2)
+        log_prob -= torch.log(1 - action.pow(2) + self.agent_config.epsilon)
         log_prob = log_prob.sum(dim=-1, keepdim=True)
 
         return action, log_prob
 
     def _select_action_eval(self, state: np.ndarray) -> torch.Tensor:
-        """Select a stochastic action from the environment.
+        """Select a deterministic action for evaluation using the policy mean.
 
         Args:
             state (np.ndarray): current state
 
         Returns:
-            np.ndarray: selected action
+            torch.Tensor: deterministic action (tanh of mean)
         """
         # transform state to tensor and add batch dimension
         state_tensor = torch.tensor(state, dtype=torch.float32, device=self.device).unsqueeze(0)
         with torch.no_grad():
-            mu, sigma = self._compute_mu_sigma(state_tensor)
-            z = mu + sigma * torch.randn_like(sigma)
-            action = torch.tanh(z)
+            mu, _ = self._compute_mu_sigma(state_tensor)
+            action = torch.tanh(mu)
         return action.squeeze(0)
 
     def _soft_policy_evaluation(self, next_states: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -218,6 +217,7 @@ class SACAgent(AbstractActorCriticAgent):
 
         self.optimizers["policy"].zero_grad()
         loss.backward()
+        torch.nn.utils.clip_grad_norm_(self.networks["policy"].parameters(), max_norm=1.0)
         self.optimizers["policy"].step()
         return loss, log_prob_action.detach()
 
@@ -249,11 +249,13 @@ class SACAgent(AbstractActorCriticAgent):
         # optimize soft q network 1
         self.optimizers["soft_qnet_1"].zero_grad()
         loss_q1.backward()
+        torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_1"].parameters(), max_norm=1.0)
         self.optimizers["soft_qnet_1"].step()
 
         # optimize soft q network 2
         self.optimizers["soft_qnet_2"].zero_grad()
         loss_q2.backward()
+        torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_2"].parameters(), max_norm=1.0)
         self.optimizers["soft_qnet_2"].step()
 
         return loss_q1, loss_q2
@@ -274,6 +276,10 @@ class SACAgent(AbstractActorCriticAgent):
         self.alpha_optimizer.zero_grad()
         alpha_loss.backward()
         self.alpha_optimizer.step()
+        # Clamp log_alpha to prevent irreversible alpha collapse or explosion
+        # Bounds alpha to [exp(-5), exp(2)] = [0.0067, 7.39]
+        with torch.no_grad():
+            self.log_alpha.data.clamp_(min=-5.0, max=2.0)
         return alpha_loss, self._current_alpha()
 
     def _train(
@@ -318,7 +324,7 @@ class SACAgent(AbstractActorCriticAgent):
                 (
                     (
                         torch.abs(self.networks["soft_qnet_1"](states, actions) - soft_bellmann_target)
-                        + torch.abs(self.networks["soft_qnet_1"](states, actions) - soft_bellmann_target)
+                        + torch.abs(self.networks["soft_qnet_2"](states, actions) - soft_bellmann_target)
                     )
                     / 2
                 )

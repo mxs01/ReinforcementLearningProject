@@ -54,7 +54,7 @@ class SACAgentConfig(AgentCriticConfig):
     """
 
     alpha: float = 0.2
-    log_lower_bound: float = -20.0
+    log_lower_bound: float = -5.0
     log_upper_bound: float = 2.0
     auto_alpha: bool = True
     alpha_init: float = 0.2

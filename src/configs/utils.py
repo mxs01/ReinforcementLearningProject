@@ -21,8 +21,23 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             critic_lr=args.pop("critic_lr"),
             tau=args.pop("tau"),
             gamma=args.pop("gamma"),
+            alpha=args.pop("alpha", 0.2),
+            auto_alpha=args.pop("auto_alpha", True),
+            alpha_init=args.pop("alpha_init", 0.2),
+            alpha_lr=args.pop("alpha_lr", 3e-4),
+            target_entropy=args.pop("target_entropy", None),
+            log_lower_bound=args.pop("log_lower_bound", -5.0),
+            log_upper_bound=args.pop("log_upper_bound", 2.0),
         )
     elif agent_type == "TD3":
+        # Pop SAC-specific args that may have been added by the CLI parser
+        args.pop("alpha", None)
+        args.pop("auto_alpha", None)
+        args.pop("alpha_init", None)
+        args.pop("alpha_lr", None)
+        args.pop("target_entropy", None)
+        args.pop("log_lower_bound", None)
+        args.pop("log_upper_bound", None)
         return TD3AgentConfig(
             agent_mode="TD3",
             agent_filename=args.get("agent_filename", "default_td3_agent"),
