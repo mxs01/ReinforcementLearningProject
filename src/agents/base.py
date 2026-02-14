@@ -99,7 +99,7 @@ class AbstractAgent(ABC):
 
             # if we have found trainable parameters then we create an optimizer for those
             if params:
-                self.optimizers[name] = torch.optim.AdamW(params=params, lr=lr)
+                self.optimizers[name] = torch.optim.Adam(params=params, lr=lr)
                 logging.info(f"Added optimizer for network {name}")
             else:
                 logging.warning("No trainable parameters found")
@@ -493,9 +493,11 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
         """
         return rewards + self.agent_config.gamma * (1 - dones) * next_q_values
 
-    @final
     def _compute_soft_bellmann_target(self, rewards: torch.Tensor, dones: torch.Tensor, min_q_target: torch.Tensor, log_prob_next_actions: torch.Tensor) -> torch.Tensor:
-        """Compute the soft bellmann target
+        """Compute the soft bellmann target.
+
+        Subclasses (e.g. SAC) may override this to use a learned alpha instead
+        of the fixed ``agent_config.alpha``.
 
         Args:
             rewards (torch.Tensor): batch of rewards

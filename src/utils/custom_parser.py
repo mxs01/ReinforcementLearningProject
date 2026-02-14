@@ -40,10 +40,18 @@ class TrainingCLIParser(BaseCLIParser):
 
         # hyperparameters
         self.add_argument("--batch_size", type=int, default=128, help="Batch size for training.")
-        self.add_argument("--policy_lr", type=float, default=0.001, help="Learning rate for the policy optimizer.")
-        self.add_argument("--critic_lr", type=float, default=0.001, help="Learning rate for the critic optimizer.")
+        self.add_argument("--policy_lr", type=float, default=3e-4, help="Learning rate for the policy optimizer.")
+        self.add_argument("--critic_lr", type=float, default=3e-4, help="Learning rate for the critic optimizer.")
         self.add_argument("--tau", type=float, default=0.005, help="Polyak averaging factor for target network updates.")
         self.add_argument("--gamma", type=float, default=0.975, help="Discount factor for future rewards.")
+
+        # SAC entropy temperature arguments
+        self.add_argument("--alpha", type=float, default=0.2, help="Fixed entropy temperature (used when auto_alpha is off).")
+        self.add_argument("--auto_alpha", action="store_true", default=True, help="Enable automatic entropy temperature tuning.")
+        self.add_argument("--no_auto_alpha", action="store_false", dest="auto_alpha", help="Disable automatic entropy temperature tuning.")
+        self.add_argument("--alpha_init", type=float, default=0.2, help="Initial alpha value for automatic tuning.")
+        self.add_argument("--alpha_lr", type=float, default=3e-4, help="Learning rate for the alpha optimizer.")
+        self.add_argument("--target_entropy", type=float, default=None, help="Target entropy for auto alpha. Defaults to -action_dim.")
 
         self.add_argument("--warmup_steps", type=int, default=5000, help="Number of warmup steps before training starts.")
 
