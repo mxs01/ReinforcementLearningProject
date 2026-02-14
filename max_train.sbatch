@@ -87,7 +87,7 @@ singularity exec --nv --env-file .env \
                                 --pwd /workspace \
                                 rl_project.simg \
                                 python3 /workspace/src/train_league.py --no_display \
-                                    --timesteps 10000000 \
+                                    --timesteps 100000000 \
                                     --batch_size 256 \
                                     --policy_lr 0.003 \
                                     --critic_lr 0.003 \
