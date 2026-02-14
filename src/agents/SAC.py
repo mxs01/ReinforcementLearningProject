@@ -156,20 +156,19 @@ class SACAgent(AbstractActorCriticAgent):
         return action, log_prob
 
     def _select_action_eval(self, state: np.ndarray) -> torch.Tensor:
-        """Select a stochastic action from the environment.
+        """Select a deterministic action for evaluation using the policy mean.
 
         Args:
             state (np.ndarray): current state
 
         Returns:
-            np.ndarray: selected action
+            torch.Tensor: deterministic action (tanh of mean)
         """
         # transform state to tensor and add batch dimension
         state_tensor = torch.tensor(state, dtype=torch.float32, device=self.device).unsqueeze(0)
         with torch.no_grad():
-            mu, sigma = self._compute_mu_sigma(state_tensor)
-            z = mu + sigma * torch.randn_like(sigma)
-            action = torch.tanh(z)
+            mu, _ = self._compute_mu_sigma(state_tensor)
+            action = torch.tanh(mu)
         return action.squeeze(0)
 
     def _soft_policy_evaluation(self, next_states: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:

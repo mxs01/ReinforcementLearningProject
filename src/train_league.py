@@ -280,11 +280,10 @@ def main() -> None:
     train_env = HockeyEnv()
     state_shape = train_env.observation_space.shape
 
-    # Continuous action space
-    if isinstance(train_env.action_space, gym.spaces.Box):
-        action_dim = train_env.action_space.shape[0]
-    else:
-        action_dim = train_env.action_space.n
+    # Each agent controls ONE player with 4D actions (fx, fy, torque, shoot).
+    # The 8D combined action for env.step() is constructed by LeagueWorker
+    # via np.hstack([action_player1, action_player2]).
+    action_dim = 4
 
     logging.info(
         f"State space shape: {state_shape} | Action space dimension: {action_dim}")
