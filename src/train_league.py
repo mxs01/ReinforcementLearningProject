@@ -8,7 +8,7 @@ population-based training with PFSP (Prioritized Fictitious Self-Play).
 import logging
 from typing import Optional
 
-from hockey.hockey_env import HockeyEnv, HockeyEnv_BasicOpponent
+from hockey.hockey_env import HockeyEnv_BasicOpponent
 import gymnasium as gym
 import wandb
 
@@ -277,16 +277,13 @@ def main() -> None:
 
     # Setup the Hockey environment for two-player league play
     # Direct interaction to ignore OrderEnforcing wrapper
-    train_env = HockeyEnv()
+    train_env = HockeyEnv_BasicOpponent()
     state_shape = train_env.observation_space.shape
 
-    # Derive action_dim from the single-player env (4D: fx, fy, torque, shoot).
-    # HockeyEnv_BasicOpponent exposes action_space.shape=(4,) which is the
-    # correct per-agent action dimension.  LeagueWorker still uses HockeyEnv
-    # internally and combines both agents' 4D actions into 8D via np.hstack().
-    _ref_env = HockeyEnv_BasicOpponent()
-    action_dim = _ref_env.action_space.shape[0]
-    _ref_env.close()
+    # Each agent controls ONE player with 4D actions (fx, fy, torque, shoot).
+    # The 8D combined action for env.step() is constructed by LeagueWorker
+    # via np.hstack([action_player1, action_player2]).
+    action_dim = 4
 
     logging.info(
         f"State space shape: {state_shape} | Action space dimension: {action_dim}")
@@ -332,7 +329,7 @@ def main() -> None:
             "Main Exploiter disabled (use --enable_main_exploiter or --enable_exploiters to enable).")
     else:
         logging.info("Initializing Main Exploiter...")
-        exploiter_env = HockeyEnv()
+        exploiter_env = HockeyEnv_BasicOpponent()
         main_exploiter = init_agent(
             agent_config=config.agent,
             state_dim=state_shape,
@@ -367,7 +364,7 @@ def main() -> None:
             "League Exploiter disabled (use --enable_league_exploiter or --enable_exploiters to enable).")
     else:
         logging.info("Initializing League Exploiter...")
-        le_env = HockeyEnv()
+        le_env = HockeyEnv_BasicOpponent()
         league_exploiter = init_agent(
             agent_config=config.agent,
             state_dim=state_shape,
