@@ -37,21 +37,27 @@ class AbstractMatchmaker(ABC):
         self.get_payoff_matrix().set_main_agent(agent_id)
 
     @final
-    def update_matchmaking(self, opponent_id: int, matrix_result: float, elo_result: float) -> None:
+    def update_matchmaking(self, agent_id: int, opponent_id: int, matrix_result: float, elo_result: float) -> None:
         """Updates both the payoff matrix and the Elo scorer with the results of a match.
 
         Args:
+                agent_id (int): The ID of the agent that played (may differ from main_agent_id for exploiters).
                 opponent_id (int): The ID of the opponent agent.
                 matrix_result (float): The result to update in the payoff matrix (1, 0, or -1).
                 elo_result (float): The result to update in the Elo scorer (1.0, 0.5, or 0.0).
         """
-        self.get_payoff_matrix().update_payoff(main_agent_id=self.main_agent_id, opponent_id=opponent_id, result=matrix_result)
+        self.get_payoff_matrix().update_payoff(main_agent_id=agent_id, opponent_id=opponent_id, result=matrix_result)
 
-        self.get_elo_scorer().update_elo(agent_id=self.main_agent_id, opponent_id=opponent_id, result_score=elo_result)
+        self.get_elo_scorer().update_elo(agent_id=agent_id, opponent_id=opponent_id, result_score=elo_result)
 
     @abstractmethod
-    def sample_opponent(self, role: Optional[AgentRole] = None) -> tuple[int, int]:
+    def sample_opponent(self, role: Optional[AgentRole] = None, agent_id: Optional[int] = None) -> tuple[int, int]:
         """Samples the opponent from the opponent pool.
+
+        Args:
+                role: The role of the requesting agent (affects opponent selection strategy).
+                agent_id: The ID of the requesting agent (used to return correct caller ID).
+
         Returns:
                 tuple[int, int]: agent id, opponent id
         """

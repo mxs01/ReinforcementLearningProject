@@ -78,7 +78,7 @@ class LeagueWorker:
         main_agent_id = agent_id
         role_enum = self._role.role if self._role else None
         opponent_agent_id = self.get_orchestrator(
-        ).get_matchmaker().sample_opponent(role_enum)[1]
+        ).get_matchmaker().sample_opponent(role_enum, agent_id=main_agent_id)[1]
 
         main_agent = self._orchestrator.get_opponent_pool().get_opponent(main_agent_id)
         opponent_agent = self._orchestrator.get_opponent_pool().get_opponent(opponent_agent_id)
@@ -93,29 +93,30 @@ class LeagueWorker:
             # Main agent (Player 1) sees the standard observation
             obs_main = state
 
-            # Opponent (Player 2) needs the MIRRORED observation!
-            # This is crucial - Player 2 sees the world from the other side
-            obs_opponent = self._env.obs_agent_two()
-
-            # Get actions from both agents
+            # Get main agent's action (frozen across action_repeats)
             # Note: select_action returns (action, log_prob) tuple in train mode,
             # but only action array in eval mode
             action_main_result = main_agent.select_action(obs_main)
-            action_opponent_result = opponent_agent.select_action(obs_opponent)
 
-            # Extract action arrays (handle both tuple and array returns)
+            # Extract action array (handle both tuple and array returns)
             action_main = action_main_result[0] if isinstance(
                 action_main_result, tuple) else action_main_result
-            action_opponent = action_opponent_result[0] if isinstance(
-                action_opponent_result, tuple) else action_opponent_result
 
             # Step environment with both actions combined
             # Apply action_repeats to accumulate rewards (matching standard training)
-            combined_action = np.hstack([action_main, action_opponent])
+            # The opponent re-observes and re-acts each sub-step, matching how
+            # HockeyEnv_BasicOpponent internally re-computes opponent actions every step.
             total_reward_for_action = 0.0
             total_reward_opp_for_action = 0.0
 
             for _ in range(self._action_repeats):
+                # Opponent (Player 2) re-observes the MIRRORED observation each sub-step
+                obs_opponent = self._env.obs_agent_two()
+                action_opponent_result = opponent_agent.select_action(obs_opponent)
+                action_opponent = action_opponent_result[0] if isinstance(
+                    action_opponent_result, tuple) else action_opponent_result
+
+                combined_action = np.hstack([action_main, action_opponent])
                 next_state, rewards, terminated, truncated, info = self._env.step(
                     combined_action)
                 total_reward_for_action += rewards

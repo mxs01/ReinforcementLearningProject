@@ -40,20 +40,22 @@ class TrainingCLIParser(BaseCLIParser):
 
         # hyperparameters
         self.add_argument("--batch_size", type=int, default=128, help="Batch size for training.")
-        self.add_argument("--policy_lr", type=float, default=3e-4, help="Learning rate for the policy optimizer.")
+        self.add_argument("--policy_lr", type=float, default=1e-4, help="Learning rate for the policy optimizer (lower than critic_lr to stabilize training).")
         self.add_argument("--critic_lr", type=float, default=3e-4, help="Learning rate for the critic optimizer.")
-        self.add_argument("--tau", type=float, default=0.005, help="Polyak averaging factor for target network updates.")
+        self.add_argument("--tau", type=float, default=0.002, help="Polyak averaging factor for target network updates.")
         self.add_argument("--gamma", type=float, default=0.99, help="Discount factor for future rewards.")
 
         # SAC entropy temperature arguments
         self.add_argument("--alpha", type=float, default=0.2, help="Fixed entropy temperature (used when auto_alpha is off).")
         self.add_argument("--auto_alpha", action="store_true", default=True, help="Enable automatic entropy temperature tuning.")
         self.add_argument("--no_auto_alpha", action="store_false", dest="auto_alpha", help="Disable automatic entropy temperature tuning.")
-        self.add_argument("--alpha_init", type=float, default=0.2, help="Initial alpha value for automatic tuning.")
-        self.add_argument("--alpha_lr", type=float, default=3e-4, help="Learning rate for the alpha optimizer.")
-        self.add_argument("--target_entropy", type=float, default=None, help="Target entropy for auto alpha. Defaults to -action_dim.")
+        self.add_argument("--alpha_init", type=float, default=0.5, help="Initial alpha value for automatic tuning.")
+        self.add_argument("--alpha_lr", type=float, default=1e-4, help="Learning rate for the alpha optimizer.")
+        self.add_argument("--target_entropy", type=float, default=None, help="Target entropy for auto alpha. Defaults to -0.5 * action_dim.")
         self.add_argument("--log_lower_bound", type=float, default=-5.0, help="Lower bound for log standard deviation.")
         self.add_argument("--log_upper_bound", type=float, default=2.0, help="Upper bound for log standard deviation.")
+
+        self.add_argument("--lr_warmup_steps", type=int, default=1000, help="Number of linear warmup steps for learning rate schedulers (0 to disable).")
 
         self.add_argument("--warmup_steps", type=int, default=5000, help="Number of warmup steps before training starts.")
 
@@ -83,6 +85,9 @@ class TrainingCLIParser(BaseCLIParser):
         )
 
         self.add_argument("--buffer_size", type=int, default=1000000, help="Replay buffer size.")
+
+        # reward normalization
+        self.add_argument("--no_normalize_rewards", action="store_true", default=False, help="Disable running reward normalization (useful in league training with rotating opponents).")
 
         # optimizer arguments
         # TODO: integrate optuna optimization
@@ -158,7 +163,7 @@ class LeagueCLIParser(TrainingCLIParser):
 
         # Baseline evaluation settings (Hockey-One-v0)
         self.add_argument("--eval_episodes", type=int, default=50, help="Number of episodes per baseline for evaluation.")
-        self.add_argument("--eval_frequency", type=int, default=20000, help="Frequency (in steps) to run baseline evaluation.")
+        self.add_argument("--eval_frequency", type=int, default=10000, help="Frequency (in steps) to run baseline evaluation.")
 
         # League toggles
         self.add_argument("--enable_main_exploiter", action="store_true", default=False, help="Enable the main exploiter (disabled by default).")

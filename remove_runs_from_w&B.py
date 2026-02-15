@@ -25,6 +25,9 @@ Keep only "best" aliased artifact versions:
 
 Delete only artifact versions below v20000:
     python "remove_runs_from_w&B.py" artifacts --name-pattern "^SAC_selfplay$" --delete-collection --max-version 20000
+
+Delete all failed/crashed runs for a specific user:
+    python "remove_runs_from_w&B.py" runs --user maximilian-schnitt --failed-only --delete-artifacts --dry-run
 """
 
 import argparse
@@ -90,6 +93,7 @@ def main() -> None:
     run_parser.add_argument("--name-pattern", default=None, help="Regex filter on run name")
     run_parser.add_argument("--artifact-name", default=None, help="Only delete runs that logged an artifact containing this name (e.g. sac_selfplay)")
     run_parser.add_argument("--delete-artifacts", action="store_true", help="Also delete artifacts logged by each run")
+    run_parser.add_argument("--failed-only", action="store_true", help="Only delete runs with state 'failed' or 'crashed'")
 
     # --- all sub-command ---
     all_parser = subparsers.add_parser("all", help="Delete both artifacts and runs")
@@ -97,6 +101,7 @@ def main() -> None:
     all_parser.add_argument("--type", default="model", dest="artifact_type", help='Artifact type to target (default: "model")')
     all_parser.add_argument("--artifact-name", default=None, help="Only delete runs that logged an artifact containing this name")
     all_parser.add_argument("--keep-aliases", nargs="*", default=None, help="Aliases whose artifact versions should be preserved")
+    all_parser.add_argument("--failed-only", action="store_true", help="Only delete runs with state 'failed' or 'crashed'")
     all_parser.add_argument(
         "--delete-collection",
         action="store_true",
@@ -139,6 +144,7 @@ def main() -> None:
             user=args.user,
             artifact_name=getattr(args, "artifact_name", None),
             delete_artifacts_too=getattr(args, "delete_artifacts", False) or args.command == "all",
+            failed_only=getattr(args, "failed_only", False),
             dry_run=args.dry_run,
             max_workers=args.workers,
         )

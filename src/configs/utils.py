@@ -15,6 +15,10 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
     """
     # Parse hidden_sizes from args (may be a list of ints from CLI)
     hidden_sizes = args.pop("hidden_sizes", None)
+    lr_warmup_steps = args.pop("lr_warmup_steps", 1000)
+    # --no_normalize_rewards flag inverts to normalize_rewards=False
+    no_normalize_rewards = args.pop("no_normalize_rewards", False)
+    normalize_rewards = not no_normalize_rewards
 
     if agent_type == "SAC":
         config = SACAgentConfig(
@@ -26,11 +30,13 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             gamma=args.pop("gamma"),
             alpha=args.pop("alpha", 0.2),
             auto_alpha=args.pop("auto_alpha", True),
-            alpha_init=args.pop("alpha_init", 0.2),
-            alpha_lr=args.pop("alpha_lr", 3e-4),
+            alpha_init=args.pop("alpha_init", 0.5),
+            alpha_lr=args.pop("alpha_lr", 1e-4),
             target_entropy=args.pop("target_entropy", None),
             log_lower_bound=args.pop("log_lower_bound", -5.0),
             log_upper_bound=args.pop("log_upper_bound", 2.0),
+            lr_warmup_steps=lr_warmup_steps,
+            normalize_rewards=normalize_rewards,
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes
@@ -51,6 +57,8 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             critic_lr=args.pop("critic_lr"),
             tau=args.pop("tau"),
             gamma=args.pop("gamma"),
+            lr_warmup_steps=lr_warmup_steps,
+            normalize_rewards=normalize_rewards,
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes

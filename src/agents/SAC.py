@@ -121,7 +121,10 @@ class SACAgent(AbstractActorCriticAgent):
         self._register_component("target_soft_qnet_2", SoftQNetwork, action_dim, state_dim, hidden_sizes=hidden_sizes)
 
         # temperature (alpha) handling
-        self.target_entropy = torch.tensor(agent_config.target_entropy if agent_config.target_entropy is not None else -float(action_dim[0]), device=self.device)
+        # Default target entropy: -0.3 * action_dim (relaxed from -0.5 * action_dim
+        # because entropy consistently fell below -0.5*dim=-2.0, causing alpha to
+        # pin at floor for 50%+ of training. -0.3*dim=-1.2 is more achievable.)
+        self.target_entropy = torch.tensor(agent_config.target_entropy if agent_config.target_entropy is not None else -0.3 * float(action_dim[0]), device=self.device)
         if agent_config.auto_alpha:
             init_log_alpha = float(np.log(agent_config.alpha_init))
             self.log_alpha = torch.tensor(init_log_alpha, dtype=torch.float32, device=self.device, requires_grad=True)
@@ -132,6 +135,9 @@ class SACAgent(AbstractActorCriticAgent):
 
         # Synchronize target networks with online networks at initialization
         self._initialize_target_networks()
+
+        # Initialize learning rate warmup schedulers for all optimizers
+        self._init_lr_schedulers()
 
     def _compute_mu_sigma(self, state: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute mu and sigma for a given state (used during evaluation)
@@ -152,6 +158,20 @@ class SACAgent(AbstractActorCriticAgent):
         if self.agent_config.auto_alpha and self.log_alpha is not None:
             return self.log_alpha.exp()
         return torch.tensor(self.agent_config.alpha, device=self.device)
+
+    def get_entropy_diagnostics(self) -> dict:
+        """Return current entropy-related diagnostics for eval logging.
+
+        Returns:
+            dict: Keys include alpha, log_alpha, target_entropy.
+        """
+        diag = {
+            "alpha": self._current_alpha().item(),
+            "target_entropy": self.target_entropy.item(),
+        }
+        if self.log_alpha is not None:
+            diag["log_alpha"] = self.log_alpha.item()
+        return diag
 
     def _select_action_train(self, state: np.ndarray) -> tuple[torch.Tensor, torch.Tensor]:
         """Sampler to be called during training (reparametrization for gradient flow)
@@ -242,7 +262,7 @@ class SACAgent(AbstractActorCriticAgent):
 
         self.optimizers["policy"].zero_grad()
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(self.networks["policy"].parameters(), max_norm=1.0)
+        torch.nn.utils.clip_grad_norm_(self.networks["policy"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["policy"].step()
         return loss, log_prob_action.detach()
 
@@ -274,13 +294,13 @@ class SACAgent(AbstractActorCriticAgent):
         # optimize soft q network 1
         self.optimizers["soft_qnet_1"].zero_grad()
         loss_q1.backward()
-        torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_1"].parameters(), max_norm=1.0)
+        torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_1"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["soft_qnet_1"].step()
 
         # optimize soft q network 2
         self.optimizers["soft_qnet_2"].zero_grad()
         loss_q2.backward()
-        torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_2"].parameters(), max_norm=1.0)
+        torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_2"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["soft_qnet_2"].step()
 
         return loss_q1, loss_q2
@@ -302,9 +322,12 @@ class SACAgent(AbstractActorCriticAgent):
         alpha_loss.backward()
         self.alpha_optimizer.step()
         # Clamp log_alpha to prevent irreversible alpha collapse or explosion
-        # Bounds alpha to [exp(-5), exp(2)] = [0.0067, 7.39]
+        # Bounds alpha to [exp(-1.5), exp(2)] = [0.223, 7.39]
+        # The floor at 0.223 maintains sufficient exploration pressure;
+        # exp(-2)=0.135 was too low — alpha pinned at floor for 50%+ of training,
+        # causing steady entropy decline and wasted exploration budget.
         with torch.no_grad():
-            self.log_alpha.data.clamp_(min=-5.0, max=2.0)
+            self.log_alpha.data.clamp_(min=-1.5, max=2.0)
         return alpha_loss, self._current_alpha()
 
     def _train(
@@ -335,15 +358,8 @@ class SACAgent(AbstractActorCriticAgent):
         # compute the soft bellmann target
         soft_bellmann_target = self._compute_soft_bellmann_target(rewards, dones, q_target, log_prob_next_actions)
 
-        # update the critic networks
-        loss_q1, loss_q2 = self._update_critic_networks(states, actions, soft_bellmann_target, weights)
-
-        # update the policy network
-        loss_p, log_prob_action = self._update_policy_network(states)
-
-        # update entropy temperature (alpha) using log probs from current states
-        alpha_loss, alpha = self._update_alpha(log_prob_action)
-
+        # compute TD-errors BEFORE updating the critic, so PER priorities
+        # reflect the prediction error the network actually trained on
         with torch.no_grad():
             td_errors = (
                 (
@@ -357,6 +373,15 @@ class SACAgent(AbstractActorCriticAgent):
                 .cpu()
                 .numpy()
             )
+
+        # update the critic networks
+        loss_q1, loss_q2 = self._update_critic_networks(states, actions, soft_bellmann_target, weights)
+
+        # update the policy network
+        loss_p, log_prob_action = self._update_policy_network(states)
+
+        # update entropy temperature (alpha) using log probs from current states
+        alpha_loss, alpha = self._update_alpha(log_prob_action)
 
         # update the target networks
         self._update_target_networks()

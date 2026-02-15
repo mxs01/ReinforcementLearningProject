@@ -6,22 +6,62 @@
 
 from typing import Optional
 from league.matchmaking.base import AbstractMatchmaker
+from league.matchmaking.elo_scorer import EloScorer
+from league.matchmaking.payoff_matrix import PayOffMatrix
 import random
 from league.orchestrator.role_wrapper import AgentRole
 
 
 class ClassicMatchmaker(AbstractMatchmaker):
-    def sample_opponent(self, role: Optional[AgentRole] = None) -> tuple[int, int]:
+    def __init__(
+        self,
+        main_agent_id: int,
+        scorer: EloScorer,
+        payoff_matrix: PayOffMatrix,
+        epsilon_pfsp: float = 0.8,
+        opponent_sticky_prob: float = 0.3,
+    ):
+        """Classic matchmaker with opponent stickiness to smooth transitions.
+
+        Args:
+            main_agent_id: ID of the main agent.
+            scorer: ELO scorer instance.
+            payoff_matrix: Payoff matrix instance.
+            epsilon_pfsp: Probability of using PFSP vs ELO matching.
+            opponent_sticky_prob: Probability of re-using the previous opponent
+                to reduce non-stationarity shocks from abrupt opponent switches.
+                Set to 0.0 to disable stickiness.
+        """
+        super().__init__(main_agent_id=main_agent_id, scorer=scorer, payoff_matrix=payoff_matrix, epsilon_pfsp=epsilon_pfsp)
+        self.opponent_sticky_prob = opponent_sticky_prob
+        self._last_opponent_id: Optional[int] = None
+
+    def sample_opponent(self, role: Optional[AgentRole] = None, agent_id: Optional[int] = None) -> tuple[int, int]:
+        caller_id = agent_id if agent_id is not None else self.main_agent_id
+
         if role is not None and role == AgentRole.MAIN_EXPLOITER:
-            return self.main_agent_id, self.main_agent_id
+            return caller_id, self.main_agent_id
+
+        # Opponent stickiness: with some probability, keep the same opponent
+        # to reduce non-stationarity shocks from abrupt opponent switches
+        if (
+            self._last_opponent_id is not None
+            and self.opponent_sticky_prob > 0.0
+            and random.random() < self.opponent_sticky_prob
+        ):
+            return self.main_agent_id, self._last_opponent_id
 
         sampled = random.random()
         if self.epsilon_pfsp < sampled:
             try:
-                return self.scorer.get_most_similar_elo_id(self.main_agent_id)
+                result = self.scorer.get_most_similar_elo_id(self.main_agent_id)
+                self._last_opponent_id = result[1]
+                return result
             except RuntimeError:
                 pass
         agent_id, opponent_id = self.payoff_matrix.sample_match()
         if opponent_id is None:
+            self._last_opponent_id = agent_id
             return agent_id, agent_id
+        self._last_opponent_id = opponent_id
         return agent_id, opponent_id

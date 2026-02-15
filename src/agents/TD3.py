@@ -117,6 +117,9 @@ class TD3Agent(AbstractActorCriticAgent):
         # Synchronize target networks with online networks at initialization
         self._initialize_target_networks()
 
+        # Initialize learning rate warmup schedulers for all optimizers
+        self._init_lr_schedulers()
+
     def _select_action_train(self, state: np.ndarray) -> tuple[torch.Tensor, Optional[torch.Tensor]]:
         """Select an action using the deterministic policy with exploration noise.
 
@@ -164,6 +167,7 @@ class TD3Agent(AbstractActorCriticAgent):
 
         self.optimizers["policy"].zero_grad()
         loss.backward()
+        torch.nn.utils.clip_grad_norm_(self.networks["policy"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["policy"].step()
         return loss
 
@@ -195,11 +199,13 @@ class TD3Agent(AbstractActorCriticAgent):
         # optimize soft q network 1
         self.optimizers["critic_1"].zero_grad()
         loss_q1.backward()
+        torch.nn.utils.clip_grad_norm_(self.networks["critic_1"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["critic_1"].step()
 
         # optimize soft q network 2
         self.optimizers["critic_2"].zero_grad()
         loss_q2.backward()
+        torch.nn.utils.clip_grad_norm_(self.networks["critic_2"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["critic_2"].step()
 
         return loss_q1, loss_q2

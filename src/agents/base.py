@@ -14,6 +14,7 @@ import torch
 import torch.nn as nn
 from dataclasses import asdict
 from configs import Checkpoint, AgentConfig
+from utils.utils import RunningRewardNormalizer
 import wandb
 
 
@@ -42,10 +43,14 @@ class AbstractAgent(ABC):
         self.networks = nn.ModuleDict()
         # optimizer registry
         self.optimizers = {}
+        # learning rate scheduler registry
+        self._lr_schedulers = {}
 
         # get the available devices
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self._eval_win_ratio = -1.0
+        # Reward normalizer to stabilize Q-value learning
+        self._reward_normalizer = RunningRewardNormalizer()
 
     @final
     def _sanity_check_networks(self) -> None:
@@ -103,6 +108,30 @@ class AbstractAgent(ABC):
                 logging.info(f"Added optimizer for network {name}")
             else:
                 logging.warning("No trainable parameters found")
+
+    @final
+    def _init_lr_schedulers(self) -> None:
+        """Initialize linear warmup LR schedulers for all registered optimizers.
+
+        Call this after all components are registered (i.e. at end of subclass __init__).
+        Warmup linearly ramps LR from 0 to the base LR over ``lr_warmup_steps`` training steps.
+        """
+        warmup_steps = getattr(self.agent_config, "lr_warmup_steps", 0)
+        if warmup_steps <= 0:
+            return
+
+        for name, optimizer in self.optimizers.items():
+            def lr_lambda(step: int, warmup=warmup_steps) -> float:
+                return min(1.0, (step + 1) / warmup)
+
+            self._lr_schedulers[name] = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+            logging.info(f"Added linear warmup scheduler ({warmup_steps} steps) for optimizer '{name}'")
+
+    @final
+    def _step_lr_schedulers(self) -> None:
+        """Step all registered LR schedulers (call once per training step)."""
+        for scheduler in self._lr_schedulers.values():
+            scheduler.step()
 
     @final
     def _initialize_target_networks(self) -> None:
@@ -299,7 +328,15 @@ class AbstractAgent(ABC):
         next_states = torch.tensor(np.vstack(next_states), dtype=torch.float32, device=self.device)
         dones = torch.tensor(np.vstack(dones), dtype=torch.float32, device=self.device)
 
+        # Normalize rewards to prevent Q-value explosion from reward scale
+        normalize_rewards = getattr(self.agent_config, "normalize_rewards", True)
+        if normalize_rewards:
+            rewards = self._reward_normalizer.normalize(rewards)
+
         training_metrics, td_errors = self._train(states=states, actions=actions, rewards=rewards, next_states=next_states, dones=dones, weights=weights)
+
+        # Step learning rate warmup schedulers
+        self._step_lr_schedulers()
 
         if "loss" not in training_metrics:
             raise KeyError("Training metrics must include 'loss' key for logging.")
@@ -311,7 +348,7 @@ class AbstractAgent(ABC):
         for key, value in metrics.items():
             logging.info(f"{key:<20}: {value:>8.2f}")
 
-        wandb.log(metrics, step=step)
+        wandb.log(metrics)
         return training_metrics["loss"], td_errors
 
     def load_checkpoint(self, checkpoint: Checkpoint) -> None:
@@ -481,7 +518,7 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
 
     @final
     def _compute_bellmann_target(self, rewards: torch.Tensor, dones: torch.Tensor, next_q_values: torch.Tensor) -> torch.Tensor:
-        """Compute the bellmann target
+        """Compute the bellmann target with Q-value clamping to prevent divergence.
 
         Args:
             rewards (torch.Tensor): batch of rewards
@@ -491,7 +528,9 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
         Returns:
             torch.Tensor: batch of bellmann targets
         """
-        return rewards + self.agent_config.gamma * (1 - dones) * next_q_values
+        q_clip = getattr(self.agent_config, "q_value_clip", 100.0)
+        target = rewards + self.agent_config.gamma * (1 - dones) * next_q_values
+        return torch.clamp(target, -q_clip, q_clip)
 
     def _compute_soft_bellmann_target(self, rewards: torch.Tensor, dones: torch.Tensor, min_q_target: torch.Tensor, log_prob_next_actions: torch.Tensor) -> torch.Tensor:
         """Compute the soft bellmann target.

@@ -4,7 +4,11 @@
 @description: This module defines the OpponentPool class, a concrete implementation for managing opponents used in league-based training.
 """
 
-from typing import final
+import logging
+from typing import Optional, final
+
+import numpy as np
+
 from agents.base import AbstractAgent
 
 
@@ -38,6 +42,7 @@ class OpponentPool:
         opponent: AbstractAgent,
         is_milestone: bool = False,
         never_delete: bool = False,
+        payoff_matrix=None,
     ) -> tuple[int, bool]:
         """Add an opponent to the OpponentPool
 
@@ -45,13 +50,14 @@ class OpponentPool:
             opponent (AbstractAgent): new agent
             is_milestone (bool, optional): flag if it is a milestone opponent. Defaults to False.
             never_delete (bool, optional): flag if agent should never be removed. Defaults to False.
+            payoff_matrix: Optional PayOffMatrix used for redundancy-based pruning.
 
         Returns:
             tuple[int, bool]: new assigned id, flag if we need to clean the payoff matrix + elo score.
         """
         clean_payoff_matrix_and_elo = False
         if len(self.agents) >= self.max_pool_size:
-            self._prune_opponents()
+            self._prune_opponents(payoff_matrix=payoff_matrix)
             clean_payoff_matrix_and_elo = True
 
         new_agent_id = min(self.available_ids)
@@ -66,8 +72,17 @@ class OpponentPool:
         return new_agent_id, clean_payoff_matrix_and_elo
 
     @final
-    def _prune_opponents(self) -> int:
-        """Prune opponents from the pool to maintain the maximum pool size.
+    def _prune_opponents(self, payoff_matrix=None) -> int:
+        """Prune opponents from the pool using redundancy-based selection.
+
+        When a payoff matrix is available, computes cosine similarity of
+        win-rate row vectors among pruning candidates and removes the member
+        of the most-similar pair that has played more total games (i.e. the
+        "older" duplicate whose behavioral niche is already covered by the
+        other member). This preserves diversity far better than FIFO.
+
+        Falls back to removing the oldest candidate when the payoff matrix
+        is unavailable or all similarities are zero.
 
         Priority for removal (lowest to highest protection):
         1. Non-milestone, non-never_delete agents (first to be removed)
@@ -80,22 +95,93 @@ class OpponentPool:
         Raises:
             RuntimeError: If all agents are marked as never_delete.
         """
-        # First try: remove non-milestone, non-never_delete agents
-        candidates = [agent_id for agent_id in self._agents_ids if agent_id not in self.milestones and agent_id not in self.never_delete]
+        # First try: non-milestone, non-never_delete agents
+        candidates = [
+            agent_id
+            for agent_id in self._agents_ids
+            if agent_id not in self.milestones and agent_id not in self.never_delete
+        ]
 
-        if candidates:
-            deleted_agent_id = candidates[0]
-        else:
-            # Second try: remove milestone agents (but not never_delete)
-            milestone_candidates = [agent_id for agent_id in self._agents_ids if agent_id in self.milestones and agent_id not in self.never_delete]
-            if milestone_candidates:
-                deleted_agent_id = milestone_candidates[0]
-                self.milestones.remove(deleted_agent_id)
-            else:
-                # All remaining agents are never_delete - cannot prune
-                raise RuntimeError("Cannot prune opponent pool: all agents are marked as never_delete. " "Increase max_pool_size or reduce never_delete agents.")
+        if not candidates:
+            # Second try: milestone agents (but not never_delete)
+            candidates = [
+                agent_id
+                for agent_id in self._agents_ids
+                if agent_id in self.milestones and agent_id not in self.never_delete
+            ]
+            if not candidates:
+                raise RuntimeError(
+                    "Cannot prune opponent pool: all agents are marked as never_delete. "
+                    "Increase max_pool_size or reduce never_delete agents."
+                )
+
+        deleted_agent_id = self._select_most_redundant(candidates, payoff_matrix)
+
+        if deleted_agent_id in self.milestones:
+            self.milestones.remove(deleted_agent_id)
 
         self.agents.pop(deleted_agent_id)
         self._agents_ids.remove(deleted_agent_id)
         self.available_ids.add(deleted_agent_id)
+        logging.info(f"Pruned agent {deleted_agent_id} from opponent pool (redundancy-based)")
         return deleted_agent_id
+
+    @staticmethod
+    def _cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
+        """Cosine similarity between two vectors, returning 0 if either is zero."""
+        dot = np.dot(a, b)
+        norm_a = np.linalg.norm(a)
+        norm_b = np.linalg.norm(b)
+        if norm_a == 0 or norm_b == 0:
+            return 0.0
+        return float(dot / (norm_a * norm_b))
+
+    def _select_most_redundant(self, candidates: list[int], payoff_matrix) -> int:
+        """Among candidates, pick the most redundant agent using payoff matrix
+        cosine similarity. Falls back to oldest (first in list) if payoff
+        matrix is unavailable or there is only one candidate."""
+        if len(candidates) == 1 or payoff_matrix is None:
+            return candidates[0]
+
+        try:
+            win_ratio = payoff_matrix.win_ratio_matrix  # full NxN matrix
+        except Exception:
+            return candidates[0]
+
+        # Build win-rate row vectors for each candidate
+        rows: dict[int, np.ndarray] = {}
+        for cid in candidates:
+            if cid in payoff_matrix.agent_id_to_matrix_idx:
+                midx = payoff_matrix.agent_id_to_matrix_idx[cid]
+                rows[cid] = win_ratio[midx, :]
+            else:
+                rows[cid] = np.zeros(win_ratio.shape[1])
+
+        # Total games played per candidate (for tie-breaking)
+        total_games: dict[int, int] = {}
+        for cid in candidates:
+            if cid in payoff_matrix.agent_id_to_matrix_idx:
+                midx = payoff_matrix.agent_id_to_matrix_idx[cid]
+                total_games[cid] = int(payoff_matrix.counts[midx, :, :].sum())
+            else:
+                total_games[cid] = 0
+
+        # Find the most similar pair
+        best_sim = -1.0
+        best_pair: Optional[tuple[int, int]] = None
+        for i in range(len(candidates)):
+            for j in range(i + 1, len(candidates)):
+                ci, cj = candidates[i], candidates[j]
+                sim = self._cosine_similarity(rows[ci], rows[cj])
+                if sim > best_sim:
+                    best_sim = sim
+                    best_pair = (ci, cj)
+
+        if best_pair is None or best_sim <= 0.0:
+            # No meaningful similarity — fall back to oldest
+            return candidates[0]
+
+        # Remove the member of the most-similar pair with more games played
+        # (the "older duplicate" whose niche is already covered)
+        ci, cj = best_pair
+        return ci if total_games.get(ci, 0) >= total_games.get(cj, 0) else cj

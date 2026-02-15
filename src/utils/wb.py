@@ -35,7 +35,6 @@ def download_model_artifact(artifact_name: str, run_path: str, tag: str) -> str:
     """
     api = wandb.Api(timeout=60)
     logging.info(f"Downloading artifact {artifact_name}:{tag} from run {run_path}...")
-    run = api.run(run_path)
 
     # Extract entity and project from run_path (entity/project[/...])
     parts = run_path.split("/")
@@ -127,6 +126,19 @@ def _extract_version_number(version: "wandb.Artifact") -> int | None:
         return int(raw)
     except (ValueError, TypeError):
         return None
+
+
+def _fetch_artifact_version(api: WandbApi, artifact_path: str) -> tuple[str, "wandb.Artifact | None", str]:
+    """Fetch a single artifact version by its fully qualified path.
+
+    Returns:
+        Tuple of ``(artifact_path, artifact_or_none, error_message)``.
+    """
+    try:
+        artifact = api.artifact(artifact_path)
+        return (artifact_path, artifact, "")
+    except Exception as exc:
+        return (artifact_path, None, str(exc))
 
 
 def _get_run_username(run: "wandb.apis.public.Run") -> str | None:
@@ -223,36 +235,42 @@ def delete_artifacts(
         for collection in matched_collections:
             logging.info(f"Batch-deleting versions of collection '{collection.name}'" + (f" with version < {max_version}" if max_version is not None else "") + " ...")
             total_deleted = 0
-            total_skipped = 0
             batch_num = 0
 
             if max_version is not None:
-                # When filtering by version number we must scan the entire
-                # collection because the iterator order is not guaranteed.
-                # Collect all qualifying versions first, then delete in batches.
-                qualifying: list[wandb.Artifact] = []
-                for version in collection.artifacts():
-                    ver_num = _extract_version_number(version)
-                    if ver_num is not None and ver_num >= max_version:
-                        total_skipped += 1
-                        continue
-                    qualifying.append(version)
-                logging.info(f"Found {len(qualifying)} versions below v{max_version} ({total_skipped} skipped).")
-
-                # Delete in batches
-                for i in range(0, len(qualifying), batch_size):
-                    chunk = qualifying[i : i + batch_size]
+                # Direct version construction: build artifact paths
+                # ``entity/project/collection_name:vN`` for N in [0, max_version)
+                # and fetch+delete them in batches.  This avoids the extremely
+                # slow ``collection.artifacts()`` iterator.
+                total_versions = max_version
+                for start in range(0, total_versions, batch_size):
+                    end = min(start + batch_size, total_versions)
                     batch_num += 1
+                    paths = [f"{entity}/{project}/{collection.name}:v{n}" for n in range(start, end)]
+
                     if dry_run:
-                        for v in chunk:
-                            label = f"{v.name} (v{v.version})"
-                            result.deleted.append(label)
-                        total_deleted += len(chunk)
-                        logging.info(f"[DRY RUN] Would delete batch {batch_num} ({len(chunk)} versions, {total_deleted} total)")
-                    else:
+                        for p in paths:
+                            result.deleted.append(p)
+                        total_deleted += len(paths)
+                        logging.info(f"[DRY RUN] Would delete batch {batch_num} (v{start}-v{end - 1}, {total_deleted}/{total_versions} total)")
+                        continue
+
+                    # Fetch artifact objects in parallel
+                    fetched: list[wandb.Artifact] = []
+                    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+                        fetch_futures = {pool.submit(_fetch_artifact_version, api, p): p for p in paths}
+                        for future in as_completed(fetch_futures):
+                            path, artifact, err = future.result()
+                            if artifact is not None:
+                                fetched.append(artifact)
+                            else:
+                                result.failed.append((path, f"fetch failed: {err}"))
+
+                    # Delete fetched artifacts in parallel
+                    if fetched:
                         with ThreadPoolExecutor(max_workers=max_workers) as pool:
-                            futures = {pool.submit(_delete_single_artifact_version, v): v for v in chunk}
-                            for future in as_completed(futures):
+                            del_futures = {pool.submit(_delete_single_artifact_version, v): v for v in fetched}
+                            for future in as_completed(del_futures):
                                 qualified, success, msg = future.result()
                                 if success:
                                     result.deleted.append(qualified)
@@ -260,7 +278,7 @@ def delete_artifacts(
                                 else:
                                     result.failed.append((qualified, msg))
                                     logging.warning(f"Failed to delete {qualified}: {msg}")
-                        logging.info(f"Batch {batch_num} done — deleted {total_deleted} versions so far.")
+                    logging.info(f"Batch {batch_num} done (v{start}-v{end - 1}) — deleted {total_deleted} versions so far.")
             else:
                 # No version filter — keep fetching + deleting until the
                 # collection is empty.  Each call to collection.artifacts()
@@ -299,11 +317,7 @@ def delete_artifacts(
                                     logging.warning(f"Failed to delete {qualified}: {msg}")
                         logging.info(f"Batch {batch_num} done — deleted {total_deleted} versions so far.")
 
-            logging.info(
-                f"Finished collection '{collection.name}': {total_deleted} versions deleted"
-                + (f", {total_skipped} skipped (version >= {max_version})" if total_skipped else "")
-                + "."
-            )
+            logging.info(f"Finished collection '{collection.name}': {total_deleted} versions deleted.")
         return result
 
     # -- Per-version path (supports keep_aliases / user / max_version filters) ---
@@ -390,6 +404,7 @@ def delete_runs(
     user: str | None = None,
     artifact_name: str | None = None,
     delete_artifacts_too: bool = False,
+    failed_only: bool = False,
     dry_run: bool = False,
     max_workers: int = _DEFAULT_MAX_WORKERS,
 ) -> DeletionResult:
@@ -400,8 +415,9 @@ def delete_runs(
 
     Filtering order (cheapest first):
         1. Server-side user filter via W&B API ``filters`` parameter.
-        2. Client-side regex on run name.
-        3. Multithreaded artifact-name check (most expensive, runs last on
+        2. Server-side state filter when ``failed_only`` is ``True``.
+        3. Client-side regex on run name.
+        4. Multithreaded artifact-name check (most expensive, runs last on
            the smallest possible set).
 
     Args:
@@ -415,6 +431,8 @@ def delete_runs(
         artifact_name: Only delete runs that logged an artifact whose name
             contains this substring (e.g. ``"SAC_selfplay"``).
         delete_artifacts_too: Also purge artifacts logged by each run.
+        failed_only: Only delete runs whose state is ``"failed"`` or
+            ``"crashed"``.  Pushed to the server as a filter when possible.
         dry_run: Log what would be deleted without actually deleting.
         max_workers: Number of threads for parallel deletion.
 
@@ -427,6 +445,7 @@ def delete_runs(
     compiled_pattern = re.compile(name_pattern) if name_pattern else None
 
     # -- Fetch runs (with server-side user filter when possible) ----------------
+    _FAILED_STATES = {"failed", "crashed"}
     if run_ids:
         runs = [api.run(f"{entity}/{project}/{rid}") for rid in run_ids]
         # When explicit IDs are given, apply user filter client-side.
@@ -439,10 +458,19 @@ def delete_runs(
                 else:
                     result.skipped.append(f"{r.id} ({r.name}) [user: {run_user}]")
             runs = filtered
+        if failed_only:
+            before = len(runs)
+            runs = [r for r in runs if r.state in _FAILED_STATES]
+            logging.info(f"Filtered to {len(runs)}/{before} failed/crashed runs (from explicit IDs).")
     else:
-        filters: dict | None = {"username": user} if user else None
-        logging.info(f"Fetching runs from {entity}/{project}" + (f" (user={user})" if user else "") + " ...")
-        runs = list(api.runs(f"{entity}/{project}", filters=filters))
+        filters: dict = {}
+        if user:
+            filters["username"] = user
+        if failed_only:
+            # W&B server-side filter: "$or" matches multiple state values.
+            filters["$or"] = [{"state": s} for s in sorted(_FAILED_STATES)]
+        logging.info(f"Fetching runs from {entity}/{project}" + (f" (user={user})" if user else "") + (" (failed/crashed only)" if failed_only else "") + " ...")
+        runs = list(api.runs(f"{entity}/{project}", filters=filters or None))
         logging.info(f"Fetched {len(runs)} run(s).")
 
     # -- Client-side name filter ------------------------------------------------
