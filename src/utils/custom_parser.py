@@ -43,7 +43,7 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--policy_lr", type=float, default=3e-4, help="Learning rate for the policy optimizer.")
         self.add_argument("--critic_lr", type=float, default=3e-4, help="Learning rate for the critic optimizer.")
         self.add_argument("--tau", type=float, default=0.005, help="Polyak averaging factor for target network updates.")
-        self.add_argument("--gamma", type=float, default=0.975, help="Discount factor for future rewards.")
+        self.add_argument("--gamma", type=float, default=0.99, help="Discount factor for future rewards.")
 
         # SAC entropy temperature arguments
         self.add_argument("--alpha", type=float, default=0.2, help="Fixed entropy temperature (used when auto_alpha is off).")
@@ -52,11 +52,8 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--alpha_init", type=float, default=0.2, help="Initial alpha value for automatic tuning.")
         self.add_argument("--alpha_lr", type=float, default=3e-4, help="Learning rate for the alpha optimizer.")
         self.add_argument("--target_entropy", type=float, default=None, help="Target entropy for auto alpha. Defaults to -action_dim.")
-
-        # SAC numerical stability arguments
-        self.add_argument("--grad_clip_norm", type=float, default=1.0, help="Maximum gradient norm for gradient clipping. 0 disables.")
-        self.add_argument("--alpha_min", type=float, default=0.01, help="Minimum entropy temperature alpha to prevent exploration collapse.")
-        self.add_argument("--reward_clip", type=float, default=10.0, help="Clip rewards to [-reward_clip, reward_clip]. 0 disables.")
+        self.add_argument("--log_lower_bound", type=float, default=-5.0, help="Lower bound for log standard deviation.")
+        self.add_argument("--log_upper_bound", type=float, default=2.0, help="Upper bound for log standard deviation.")
 
         self.add_argument("--warmup_steps", type=int, default=5000, help="Number of warmup steps before training starts.")
 
@@ -72,6 +69,8 @@ class TrainingCLIParser(BaseCLIParser):
 
         # agent training arguments
         self.add_argument("--agent_mode", type=str, default="TD3", required=False, help="Mode of the agent. (filename without .py)")
+
+        self.add_argument("--hidden_sizes", type=int, nargs="+", default=None, help="Hidden layer sizes for actor/critic networks. E.g. --hidden_sizes 256 256")
 
         # replay buffer arguments
         self.add_argument(

@@ -8,7 +8,7 @@ population-based training with PFSP (Prioritized Fictitious Self-Play).
 import logging
 from typing import Optional
 
-from hockey.hockey_env import HockeyEnv
+from hockey.hockey_env import HockeyEnv_BasicOpponent
 import gymnasium as gym
 import wandb
 
@@ -159,17 +159,6 @@ def train_league(
                 main_agent = orchestrator.get_opponent_pool().get_opponent(main_agent_id)
                 agent.copy_weights_from(main_agent)
                 worker.reset_exploiter_stats()
-                # Clear the exploiter's replay buffer to avoid training on
-                # stale transitions collected under the old policy/Q-networks.
-                # Using old data against new weights causes large Bellman error spikes.
-                if agent_id in replay_buffers:
-                    old_buffer = replay_buffers[agent_id]
-                    replay_buffers[agent_id] = init_replay_buffer(config.replay_buffer)
-                    logging.info(
-                        f"Cleared replay buffer for exploiter {agent_id} "
-                        f"(had {len(old_buffer)} experiences)")
-                # Reset agent step counter so warmup collects fresh data
-                agent_steps[agent_id] = 0
                 # Update evaluator with new exploiter weights
                 if evaluator is not None:
                     evaluator.update_exploiter(agent)
@@ -288,7 +277,7 @@ def main() -> None:
 
     # Setup the Hockey environment for two-player league play
     # Direct interaction to ignore OrderEnforcing wrapper
-    train_env = HockeyEnv()
+    train_env = HockeyEnv_BasicOpponent()
     state_shape = train_env.observation_space.shape
 
     # Each agent controls ONE player with 4D actions (fx, fy, torque, shoot).
@@ -340,7 +329,7 @@ def main() -> None:
             "Main Exploiter disabled (use --enable_main_exploiter or --enable_exploiters to enable).")
     else:
         logging.info("Initializing Main Exploiter...")
-        exploiter_env = HockeyEnv()
+        exploiter_env = HockeyEnv_BasicOpponent()
         main_exploiter = init_agent(
             agent_config=config.agent,
             state_dim=state_shape,
@@ -375,7 +364,7 @@ def main() -> None:
             "League Exploiter disabled (use --enable_league_exploiter or --enable_exploiters to enable).")
     else:
         logging.info("Initializing League Exploiter...")
-        le_env = HockeyEnv()
+        le_env = HockeyEnv_BasicOpponent()
         league_exploiter = init_agent(
             agent_config=config.agent,
             state_dim=state_shape,

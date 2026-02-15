@@ -65,8 +65,12 @@ def main(prefix: Literal["eval", "test"] = "eval", agent: Optional[AbstractAgent
             logging.error(f"State shape from checkpoint {state_shape} does not match eval env {eval_env.observation_space.shape}. Using eval env shape.")
             raise ValueError("State shape mismatch between checkpoint and eval environment.")
 
-        if action_dim != eval_env.action_space.shape and action_dim != eval_env.action_space.n:
-            logging.error(f"Action dim from checkpoint {action_dim} does not match eval env {eval_env.action_space.shape} or {eval_env.action_space.n}. Using eval env action dim.")
+        # Compare action_dim from checkpoint with eval env action space
+        # Box spaces have .shape, Discrete spaces have .n
+        env_action_shape = eval_env.action_space.shape
+        env_action_n = getattr(eval_env.action_space, "n", None)
+        if action_dim != env_action_shape and action_dim != env_action_n:
+            logging.error(f"Action dim from checkpoint {action_dim} does not match eval env {env_action_shape} or {env_action_n}. Using eval env action dim.")
             raise ValueError("Action dim mismatch between checkpoint and eval environment.")
 
         logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")

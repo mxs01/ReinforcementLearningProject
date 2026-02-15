@@ -78,7 +78,7 @@ class AbstractAgent(ABC):
             raise RuntimeError("A policy network has to exist for sampling the next actions")
 
     @final
-    def _register_component(self, name: str, network: type[nn.Module], action_dim: tuple, state_dim: tuple, lr: Optional[float] = None) -> None:
+    def _register_component(self, name: str, network: type[nn.Module], action_dim: tuple, state_dim: tuple, lr: Optional[float] = None, **kwargs) -> None:
         """Registration method to add networks and optimizers to the registries
 
         Args:
@@ -87,10 +87,10 @@ class AbstractAgent(ABC):
             action_dim (tuple): action dimension
             state_dim (tuple): state dimension
             lr (Optional[float], optional): learning rate. Defaults to None.
-            is_target (bool, optional): Flag which indicates if the network is target network. Defaults to False.
+            **kwargs: Additional keyword arguments passed to the network constructor.
         """
         # store model in networks registry with correct device
-        model = network(state_dim=state_dim, action_dim=action_dim).to(self.device)
+        model = network(state_dim=state_dim, action_dim=action_dim, **kwargs).to(self.device)
         self.networks[name] = model
 
         if lr is not None:
@@ -298,11 +298,6 @@ class AbstractAgent(ABC):
         rewards = torch.tensor(np.vstack(rewards), dtype=torch.float32, device=self.device)
         next_states = torch.tensor(np.vstack(next_states), dtype=torch.float32, device=self.device)
         dones = torch.tensor(np.vstack(dones), dtype=torch.float32, device=self.device)
-
-        # Clip rewards to prevent extreme Bellman targets from large env reward spikes
-        reward_clip = getattr(self.agent_config, "reward_clip", 0.0)
-        if reward_clip > 0:
-            rewards = torch.clamp(rewards, -reward_clip, reward_clip)
 
         training_metrics, td_errors = self._train(states=states, actions=actions, rewards=rewards, next_states=next_states, dones=dones, weights=weights)
 

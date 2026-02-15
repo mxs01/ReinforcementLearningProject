@@ -2,7 +2,7 @@
 @fileoverview: Module that contains all dataclass configurations for the agents.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 
@@ -36,6 +36,7 @@ class AgentCriticConfig(AgentConfig):
     critic_lr: float
     gamma: float
     tau: float
+    hidden_sizes: list[int] = field(default_factory=lambda: [256, 256])
     epsilon: float = 1e-6
 
 
@@ -51,21 +52,15 @@ class SACAgentConfig(AgentCriticConfig):
         alpha_init (float): Initial entropy temperature when auto tuning is enabled.
         alpha_lr (float): Learning rate for the temperature optimizer.
         target_entropy (Optional[float]): Target entropy. Defaults to -action_dim when None.
-        grad_clip_norm (float): Maximum gradient norm for gradient clipping. 0 disables clipping.
-        alpha_min (float): Minimum value for the entropy temperature alpha to prevent exploration collapse.
-        reward_clip (float): Maximum absolute reward value. Rewards are clipped to [-reward_clip, reward_clip]. 0 disables clipping.
     """
 
     alpha: float = 0.2
-    log_lower_bound: float = -20.0
+    log_lower_bound: float = -5.0
     log_upper_bound: float = 2.0
     auto_alpha: bool = True
     alpha_init: float = 0.2
     alpha_lr: float = 3e-4
     target_entropy: Optional[float] = None
-    grad_clip_norm: float = 1.0
-    alpha_min: float = 0.01
-    reward_clip: float = 10.0
 
 
 @dataclass

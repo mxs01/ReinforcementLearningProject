@@ -27,18 +27,22 @@ def download_model_artifact(artifact_name: str, run_path: str, tag: str) -> str:
 
     Args:
             artifact_name (str): Name of the model artifact.
-            run_path (str): W&B run path in the format "entity/project/run_id".
+            run_path (str): W&B path containing at least "entity/project" (a run_id suffix is ignored).
             tag (str): Alias tag of the artifact to download.
 
     Returns:
             str: Path to the downloaded artifact file.
     """
     api = wandb.Api(timeout=60)
-    logging.info(f"Downloading artifact {artifact_name}:{tag} from run {run_path}...")
-    run = api.run(run_path)
 
-    artifact_path = f"{run.entity}/{run.project}/{artifact_name}:{tag}"
-    logging.info(f"Artifact path: {artifact_path}")
+    # Extract entity and project from run_path (entity/project[/...])
+    parts = run_path.split("/")
+    if len(parts) < 2:
+        raise ValueError(f"run_path must be at least 'entity/project', got: {run_path}")
+    entity, project = parts[0], parts[1]
+
+    artifact_path = f"{entity}/{project}/{artifact_name}:{tag}"
+    logging.info(f"Downloading artifact {artifact_name}:{tag} — full path: {artifact_path}")
     artifact = api.artifact(artifact_path)
 
     artifact_dir = artifact.download(root=DOWNLOADED_MODELS_DIR)
