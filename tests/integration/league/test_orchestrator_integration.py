@@ -50,12 +50,11 @@ class TestOrchestratorPoolMatchmakerIntegration:
         initial_elo_main = orchestrator.get_matchmaker().get_elo_scorer().get_elo_score(main_id)
         initial_elo_opp = orchestrator.get_matchmaker().get_elo_scorer().get_elo_score(opp_id)
 
-        # Process a win for main agent
+        # Process a win for main agent (winner=1 means player 1 / main wins)
         orchestrator._process_game_result(
             main_agent_id=main_id,
             opponent_agent_id=opp_id,
-            score_agent_a=10.0,
-            score_agent_b=5.0,
+            winner=1,
         )
 
         # ELO should have changed
@@ -84,12 +83,11 @@ class TestOrchestratorPoolMatchmakerIntegration:
 
         initial_elo_main = orchestrator.get_matchmaker().get_elo_scorer().get_elo_score(main_id)
 
-        # Process a draw
+        # Process a draw (winner=0 means draw)
         orchestrator._process_game_result(
             main_agent_id=main_id,
             opponent_agent_id=opp_id,
-            score_agent_a=5.0,
-            score_agent_b=5.0,
+            winner=0,
         )
 
         # ELO should stay approximately the same for equal-rated players
@@ -110,12 +108,11 @@ class TestOrchestratorPoolMatchmakerIntegration:
 
         initial_elo = orchestrator.get_matchmaker().get_elo_scorer().get_elo_score(agent_id)
 
-        # Self-play
+        # Self-play (winner=1, but should be ignored since same agent)
         orchestrator._process_game_result(
             main_agent_id=agent_id,
             opponent_agent_id=agent_id,
-            score_agent_a=10.0,
-            score_agent_b=5.0,
+            winner=1,
         )
 
         # ELO should be unchanged
@@ -236,9 +233,9 @@ class TestMatchmakingSamplingIntegration:
 
         # Play some games to establish win rates
         for _ in range(5):
-            orchestrator._process_game_result(main_id, opp_ids[0], 10, 5)  # Win vs opp 0
+            orchestrator._process_game_result(main_id, opp_ids[0], winner=1)  # Win vs opp 0
         for _ in range(5):
-            orchestrator._process_game_result(main_id, opp_ids[1], 5, 10)  # Loss vs opp 1
+            orchestrator._process_game_result(main_id, opp_ids[1], winner=-1)  # Loss vs opp 1
 
         # Sample many times
         sampled = {oid: 0 for oid in opp_ids}

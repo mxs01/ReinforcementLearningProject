@@ -193,7 +193,8 @@ def test_run_episode_contract_main(league_worker_main: LeagueWorker, mock_orches
     assert result["steps"] == 2
     assert result["score_main"] == 2.0
     assert result["score_opponent"] == 0.0
-    assert result["snapshot_taken"] is False
+    # snapshot_interval=1 in the fixture, so snapshot triggers after every game
+    assert result["snapshot_taken"] is True
 
     transitions = result["transitions"]
     assert len(transitions) == 2
@@ -205,8 +206,7 @@ def test_run_episode_contract_main(league_worker_main: LeagueWorker, mock_orches
     mock_orchestrator._process_game_result.assert_called_once_with(
         main_agent_id=1,
         opponent_agent_id=2,
-        score_agent_a=2.0,
-        score_agent_b=0.0,
+        winner=None,
     )
 
 
@@ -244,8 +244,7 @@ def test_run_episode_contract_main_exploiter(league_worker_main_exploiter: Leagu
     mock_orchestrator._process_game_result.assert_called_once_with(
         main_agent_id=1,
         opponent_agent_id=2,
-        score_agent_a=2.0,
-        score_agent_b=0.0,
+        winner=None,
     )
 
 
@@ -283,8 +282,7 @@ def test_run_episode_contract_league_exploiter(league_worker_exploiter: LeagueWo
     mock_orchestrator._process_game_result.assert_called_once_with(
         main_agent_id=1,
         opponent_agent_id=2,
-        score_agent_a=2.0,
-        score_agent_b=0.0,
+        winner=None,
     )
 
 

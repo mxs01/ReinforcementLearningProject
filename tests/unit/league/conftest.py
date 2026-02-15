@@ -69,12 +69,17 @@ def elo_scorer() -> EloScorer:
 def matchmaker(payoff_matrix: PayOffMatrix, elo_scorer: EloScorer) -> ClassicMatchmaker:
     """ClassicMatchmaker with main_agent_id=1 and two opponents registered."""
     main_agent_id = 1
+    # Register the main agent in the payoff matrix and elo scorer before creating the matchmaker
+    payoff_matrix.assign_agent_id(main_agent_id)
+    elo_scorer.add_agent(main_agent_id)
     matchmkr = ClassicMatchmaker(
         main_agent_id=main_agent_id,
         scorer=elo_scorer,
         payoff_matrix=payoff_matrix,
         epsilon_pfsp=0.8,
     )
+    # Set the main agent in the payoff matrix for PFSP sampling
+    matchmkr.set_main_agent_id(main_agent_id)
     matchmkr.get_payoff_matrix().assign_agent_id(2)
     matchmkr.get_payoff_matrix().assign_agent_id(3)
     matchmkr.get_elo_scorer().add_agent(2)

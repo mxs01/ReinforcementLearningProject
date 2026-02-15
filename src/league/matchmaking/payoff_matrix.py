@@ -61,10 +61,6 @@ class PayOffMatrix:
 
         self._clear_matrix_entries_for_agent(matrix_idx)
 
-        # If main agent not set yet, default to first assigned agent
-        if self.main_agent_matrix_idx is None:
-            self.main_agent_matrix_idx = matrix_idx
-
         return matrix_idx
 
     @final
@@ -77,6 +73,17 @@ class PayOffMatrix:
 
         # add the new free slot to the list
         self.free_slots.append(matrix_idx)
+
+    @final
+    def set_main_agent(self, agent_id: int) -> None:
+        """Explicitly set which agent is the main agent for PFSP sampling.
+
+        Args:
+            agent_id: The agent ID that should be treated as the main agent.
+        """
+        if agent_id not in self.agent_id_to_matrix_idx:
+            raise ValueError(f"Agent {agent_id} is not registered in the payoff matrix.")
+        self.main_agent_matrix_idx = self.agent_id_to_matrix_idx[agent_id]
 
     @final
     def add_agent(self, agent_id: int) -> None:
@@ -109,17 +116,15 @@ class PayOffMatrix:
         idx_main = self.assign_agent_id(main_agent_id)
         idx_opp = self.assign_agent_id(opponent_id)
 
-        # 2. Update the pointer to who is "Main" currently
-        self.main_agent_matrix_idx = idx_main
         if result == 1:
-            self.counts[self.main_agent_matrix_idx, idx_opp, 0] += 1
-            self.counts[idx_opp, self.main_agent_matrix_idx, 2] += 1
+            self.counts[idx_main, idx_opp, 0] += 1
+            self.counts[idx_opp, idx_main, 2] += 1
         elif result == 0:
-            self.counts[self.main_agent_matrix_idx, idx_opp, 1] += 1
-            self.counts[idx_opp, self.main_agent_matrix_idx, 1] += 1
+            self.counts[idx_main, idx_opp, 1] += 1
+            self.counts[idx_opp, idx_main, 1] += 1
         elif result == -1:
-            self.counts[self.main_agent_matrix_idx, idx_opp, 2] += 1
-            self.counts[idx_opp, self.main_agent_matrix_idx, 0] += 1
+            self.counts[idx_main, idx_opp, 2] += 1
+            self.counts[idx_opp, idx_main, 0] += 1
         else:
             raise ValueError("Invalid result value. Must be 1 (win), 0 (draw), or -1 (loss).")
 
@@ -144,7 +149,6 @@ class PayOffMatrix:
         """Convenience accessor that returns the win ratio between two agent ids."""
         idx_main = self.assign_agent_id(main_agent_id)
         idx_opp = self.assign_agent_id(opponent_id)
-        self.main_agent_matrix_idx = idx_main
         return float(self.win_ratio_matrix[idx_main, idx_opp])
 
     @final

@@ -92,6 +92,7 @@ def test_sample_weak_opponent(payoff_matrix: PayOffMatrix) -> None:
     for agent_id in agent_ids:
         payoff_matrix.assign_agent_id(agent_id)
     main_agent_id = 1
+    payoff_matrix.set_main_agent(main_agent_id)
 
     # _sample_weak_opponent returns matrix_idx, not agent_id
     sampled_matrix_idx = payoff_matrix._sample_weak_opponent()
@@ -155,7 +156,9 @@ def test_sample_match_returns_correct_ids(payoff_matrix: PayOffMatrix) -> None:
     payoff_matrix.assign_agent_id(1)
     payoff_matrix.assign_agent_id(2)
     payoff_matrix.assign_agent_id(3)
-    # Play some games so main_agent_matrix_idx is set
+    # Explicitly set main agent for PFSP sampling
+    payoff_matrix.set_main_agent(1)
+    # Play some games
     payoff_matrix.update_payoff(1, 2, result=1)
 
     main_id, opp_id = payoff_matrix.sample_match()
@@ -168,6 +171,8 @@ def test_pfsp_favors_low_win_rate_opponents(payoff_matrix: PayOffMatrix) -> None
     payoff_matrix.assign_agent_id(1)
     payoff_matrix.assign_agent_id(2)
     payoff_matrix.assign_agent_id(3)
+    # Explicitly set main agent for PFSP sampling
+    payoff_matrix.set_main_agent(1)
 
     # Agent 1 wins 90% against agent 2, but loses 90% against agent 3
     for _ in range(9):

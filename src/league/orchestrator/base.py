@@ -26,28 +26,27 @@ class Orchestrator:
     def get_opponent_pool(self) -> OpponentPool:
         return self._opponent_pool
 
-    def _process_game_result(self, main_agent_id: int, opponent_agent_id: int, score_agent_a: float, score_agent_b: float) -> None:
+    def _process_game_result(self, main_agent_id: int, opponent_agent_id: int, winner: int | None) -> None:
         """Process the result of a game and update the matchmaking system accordingly.
 
         Args:
                 main_agent_id (int): id of the main agent
                 opponent_agent_id (int): id of the opponent agent
-                score_agent_a (float): score of the main agent
-                score_agent_b (float): score of the opponent agent
+                winner (int | None): environment winner flag (1 = main wins, -1 = opponent wins, 0/None = draw)
         """
         if main_agent_id == opponent_agent_id:
             return
-        if score_agent_a > score_agent_b:
+        if winner == 1:
             matrix_score = 1
             elo_result = 1
-        elif score_agent_a == score_agent_b:
-            matrix_score = 0.0
-            elo_result = 0.5
-        else:
+        elif winner == -1:
             matrix_score = -1
             elo_result = 0
+        else:
+            # draw or None
+            matrix_score = 0
+            elo_result = 0.5
 
-        self.get_matchmaker().set_main_agent_id(main_agent_id)
         self.get_matchmaker().update_matchmaking(
             opponent_id=opponent_agent_id,
             matrix_result=matrix_score,

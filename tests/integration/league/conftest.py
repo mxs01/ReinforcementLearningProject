@@ -67,12 +67,17 @@ def elo_scorer() -> EloScorer:
 @pytest.fixture(scope="function")
 def matchmaker(elo_scorer: EloScorer, payoff_matrix: PayOffMatrix) -> ClassicMatchmaker:
     """ClassicMatchmaker with main_agent_id=0."""
-    return ClassicMatchmaker(
-        main_agent_id=0,
+    main_agent_id = 0
+    payoff_matrix.assign_agent_id(main_agent_id)
+    elo_scorer.add_agent(main_agent_id)
+    mm = ClassicMatchmaker(
+        main_agent_id=main_agent_id,
         scorer=elo_scorer,
         payoff_matrix=payoff_matrix,
         epsilon_pfsp=0.8,
     )
+    mm.set_main_agent_id(main_agent_id)
+    return mm
 
 
 @pytest.fixture(scope="function")

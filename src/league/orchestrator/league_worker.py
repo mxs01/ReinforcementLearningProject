@@ -43,11 +43,16 @@ class LeagueWorker:
         self._role = role
         self._action_repeats = action_repeats
 
-    def _determine_outcome(self, score_main: float, score_opp: float) -> Literal["win", "draw", "loss"]:
-        """Determine game outcome based on scores."""
-        if score_main > score_opp:
+    def _determine_outcome(self, winner: Optional[int]) -> Literal["win", "draw", "loss"]:
+        """Determine game outcome based on the environment's winner flag.
+
+        Args:
+            winner: Integer from info["winner"]. 1 = player 1 wins,
+                    -1 = player 2 wins, 0 = draw, None = draw (fallback).
+        """
+        if winner == 1:
             return "win"
-        elif score_main < score_opp:
+        elif winner == -1:
             return "loss"
         return "draw"
 
@@ -137,11 +142,11 @@ class LeagueWorker:
 
         # Update role statistics
         if self._role is not None:
-            outcome = self._determine_outcome(score_main, score_opponent)
+            outcome = self._determine_outcome(winner)
             self._role.update_stats(outcome)
 
         self.get_orchestrator()._process_game_result(main_agent_id=main_agent_id,
-                                                     opponent_agent_id=opponent_agent_id, score_agent_a=score_main, score_agent_b=score_opponent)
+                                                      opponent_agent_id=opponent_agent_id, winner=winner)
 
         # Check if snapshot should be taken based on role
         snapshot_taken = False

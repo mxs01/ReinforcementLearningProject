@@ -95,6 +95,11 @@ class MainAgentRole(RoleWrapper):
         self.snapshot_interval = snapshot_interval
         self._games_since_snapshot = 0
 
+    def update_stats(self, outcome: Literal["win", "draw", "loss"]) -> None:
+        """Update stats and increment the snapshot counter after every episode."""
+        super().update_stats(outcome)
+        self._games_since_snapshot += 1
+
     def should_snapshot(self) -> bool:
         """Snapshot periodically based on games played."""
         if self._games_since_snapshot >= self.snapshot_interval:
@@ -113,8 +118,6 @@ class MainAgentRole(RoleWrapper):
         Returns:
             The selected opponent ID
         """
-        self._games_since_snapshot += 1
-
         if payoff_matrix is None:
             # Fallback: uniform random
             if not available_opponent_ids:

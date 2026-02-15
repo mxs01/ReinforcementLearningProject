@@ -130,6 +130,9 @@ class SACAgent(AbstractActorCriticAgent):
             self.log_alpha = None
             self.alpha_optimizer = None
 
+        # Synchronize target networks with online networks at initialization
+        self._initialize_target_networks()
+
     def _compute_mu_sigma(self, state: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute mu and sigma for a given state (used during evaluation)
 

@@ -101,7 +101,8 @@ def test_get_elo_scorer_returns_instance(matchmaker: ClassicMatchmaker) -> None:
 
 def test_set_main_agent_id(matchmaker: ClassicMatchmaker) -> None:
     original_id = matchmaker.get_main_agent_id()
-    matchmaker.set_main_agent_id(99)
-    assert matchmaker.get_main_agent_id() == 99
+    # Use an agent ID that is already registered in the payoff matrix (agent 2 is registered in the fixture)
+    matchmaker.set_main_agent_id(2)
+    assert matchmaker.get_main_agent_id() == 2
     # Restore for other tests
     matchmaker.set_main_agent_id(original_id)

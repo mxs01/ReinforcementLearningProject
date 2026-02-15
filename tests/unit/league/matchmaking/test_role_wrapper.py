@@ -106,6 +106,7 @@ def test_main_agent_sample_opponent_with_payoff(main_agent_role: MainAgentRole, 
     payoff_matrix.assign_agent_id(main_agent_id)
     for opponent_id in available_opponent_ids:
         payoff_matrix.assign_agent_id(opponent_id)
+    payoff_matrix.set_main_agent(main_agent_id)
 
     opponent_id = main_agent_role.sample_opponent_ids(available_opponent_ids, main_agent_id, payoff_matrix)
     assert opponent_id in available_opponent_ids
@@ -125,6 +126,7 @@ def test_league_exploiter_sample_opponent_with_payoff(league_exploiter_role: Lea
     payoff_matrix.assign_agent_id(main_agent_id)
     for opponent_id in available_opponent_ids:
         payoff_matrix.assign_agent_id(opponent_id)
+    payoff_matrix.set_main_agent(main_agent_id)
 
     opponent_id = league_exploiter_role.sample_opponent_ids(available_opponent_ids, main_agent_id, payoff_matrix)
     assert opponent_id in available_opponent_ids

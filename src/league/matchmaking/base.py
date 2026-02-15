@@ -18,9 +18,6 @@ class AbstractMatchmaker(ABC):
         self.payoff_matrix = payoff_matrix
         self.epsilon_pfsp = epsilon_pfsp
         self.main_agent_id = main_agent_id
-        # Ensure the main agent is registered in the payoff matrix so sampling works immediately
-        self.get_payoff_matrix().assign_agent_id(main_agent_id)
-        self.get_elo_scorer().add_agent(main_agent_id)
 
     @final
     def get_elo_scorer(self) -> EloScorer:
@@ -37,6 +34,7 @@ class AbstractMatchmaker(ABC):
     @final
     def set_main_agent_id(self, agent_id: int) -> None:
         self.main_agent_id = agent_id
+        self.get_payoff_matrix().set_main_agent(agent_id)
 
     @final
     def update_matchmaking(self, opponent_id: int, matrix_result: float, elo_result: float) -> None:

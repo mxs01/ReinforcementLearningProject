@@ -34,6 +34,8 @@ def download_model_artifact(artifact_name: str, run_path: str, tag: str) -> str:
             str: Path to the downloaded artifact file.
     """
     api = wandb.Api(timeout=60)
+    logging.info(f"Downloading artifact {artifact_name}:{tag} from run {run_path}...")
+    run = api.run(run_path)
 
     # Extract entity and project from run_path (entity/project[/...])
     parts = run_path.split("/")
@@ -112,6 +114,21 @@ def _delete_single_artifact_version(version: "wandb.Artifact") -> tuple[str, boo
     return _delete_with_retry(lambda: version.delete(delete_aliases=True), qualified)
 
 
+def _extract_version_number(version: "wandb.Artifact") -> int | None:
+    """Extract the integer version number from an artifact version.
+
+    ``version.version`` is typically a string like ``"v0"``, ``"v42"``, etc.
+    We strip the leading ``v`` and parse the remainder as an integer.  Returns
+    ``None`` if parsing fails.
+    """
+    raw = str(version.version)
+    raw = raw.lstrip("v")
+    try:
+        return int(raw)
+    except (ValueError, TypeError):
+        return None
+
+
 def _get_run_username(run: "wandb.apis.public.Run") -> str | None:
     """Extract the W&B username from a run object.
 
@@ -152,6 +169,7 @@ def delete_artifacts(
     dry_run: bool = False,
     max_workers: int = _DEFAULT_MAX_WORKERS,
     batch_size: int = 100,
+    max_version: int | None = None,
 ) -> DeletionResult:
     """Delete artifact versions from a W&B project using multiple threads.
 
@@ -179,6 +197,9 @@ def delete_artifacts(
         max_workers: Number of threads for parallel deletion.
         batch_size: Number of versions to fetch and delete per batch when using
             ``delete_whole_collection`` (default 100).
+        max_version: If set, only delete artifact versions whose version number
+            is strictly less than this value (e.g. ``max_version=20000`` deletes
+            v0 through v19999).  ``None`` means no version filtering.
 
     Returns:
         A ``DeletionResult`` summarising deleted / skipped / failed items.
@@ -200,53 +221,102 @@ def delete_artifacts(
     can_bulk_delete = delete_whole_collection and not keep_aliases and not user
     if can_bulk_delete:
         for collection in matched_collections:
-            logging.info(f"Batch-deleting all versions of collection '{collection.name}' ...")
+            logging.info(f"Batch-deleting versions of collection '{collection.name}'" + (f" with version < {max_version}" if max_version is not None else "") + " ...")
             total_deleted = 0
+            total_skipped = 0
             batch_num = 0
-            # Keep fetching + deleting until collection is empty.  Each call to
-            # collection.artifacts() returns the *current* first page, so after
-            # deleting a batch the next call gets the next set.
-            while True:
-                batch: list[wandb.Artifact] = []
+
+            if max_version is not None:
+                # When filtering by version number we must scan the entire
+                # collection because the iterator order is not guaranteed.
+                # Collect all qualifying versions first, then delete in batches.
+                qualifying: list[wandb.Artifact] = []
                 for version in collection.artifacts():
-                    batch.append(version)
-                    if len(batch) >= batch_size:
+                    ver_num = _extract_version_number(version)
+                    if ver_num is not None and ver_num >= max_version:
+                        total_skipped += 1
+                        continue
+                    qualifying.append(version)
+                logging.info(f"Found {len(qualifying)} versions below v{max_version} ({total_skipped} skipped).")
+
+                # Delete in batches
+                for i in range(0, len(qualifying), batch_size):
+                    chunk = qualifying[i : i + batch_size]
+                    batch_num += 1
+                    if dry_run:
+                        for v in chunk:
+                            label = f"{v.name} (v{v.version})"
+                            result.deleted.append(label)
+                        total_deleted += len(chunk)
+                        logging.info(f"[DRY RUN] Would delete batch {batch_num} ({len(chunk)} versions, {total_deleted} total)")
+                    else:
+                        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+                            futures = {pool.submit(_delete_single_artifact_version, v): v for v in chunk}
+                            for future in as_completed(futures):
+                                qualified, success, msg = future.result()
+                                if success:
+                                    result.deleted.append(qualified)
+                                    total_deleted += 1
+                                else:
+                                    result.failed.append((qualified, msg))
+                                    logging.warning(f"Failed to delete {qualified}: {msg}")
+                        logging.info(f"Batch {batch_num} done — deleted {total_deleted} versions so far.")
+            else:
+                # No version filter — keep fetching + deleting until the
+                # collection is empty.  Each call to collection.artifacts()
+                # returns the *current* first page, so after deleting a
+                # batch the next call gets the next set.
+                while True:
+                    batch: list[wandb.Artifact] = []
+                    for version in collection.artifacts():
+                        batch.append(version)
+                        if len(batch) >= batch_size:
+                            break
+
+                    if not batch:
                         break
 
-                if not batch:
-                    break
+                    batch_num += 1
+                    if dry_run:
+                        for v in batch:
+                            label = f"{v.name} (v{v.version})"
+                            result.deleted.append(label)
+                        total_deleted += len(batch)
+                        logging.info(f"[DRY RUN] Would delete batch {batch_num} ({len(batch)} versions, {total_deleted} total)")
+                        # In dry-run we can't re-fetch the same page forever, so
+                        # just count one pass and stop.
+                        break
+                    else:
+                        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+                            futures = {pool.submit(_delete_single_artifact_version, v): v for v in batch}
+                            for future in as_completed(futures):
+                                qualified, success, msg = future.result()
+                                if success:
+                                    result.deleted.append(qualified)
+                                    total_deleted += 1
+                                else:
+                                    result.failed.append((qualified, msg))
+                                    logging.warning(f"Failed to delete {qualified}: {msg}")
+                        logging.info(f"Batch {batch_num} done — deleted {total_deleted} versions so far.")
 
-                batch_num += 1
-                if dry_run:
-                    for v in batch:
-                        label = f"{v.name} (v{v.version})"
-                        result.deleted.append(label)
-                    total_deleted += len(batch)
-                    logging.info(f"[DRY RUN] Would delete batch {batch_num} ({len(batch)} versions, {total_deleted} total)")
-                    # In dry-run we can't re-fetch the same page forever, so
-                    # just count one pass and stop.
-                    break
-                else:
-                    with ThreadPoolExecutor(max_workers=max_workers) as pool:
-                        futures = {pool.submit(_delete_single_artifact_version, v): v for v in batch}
-                        for future in as_completed(futures):
-                            qualified, success, msg = future.result()
-                            if success:
-                                result.deleted.append(qualified)
-                                total_deleted += 1
-                            else:
-                                result.failed.append((qualified, msg))
-                                logging.warning(f"Failed to delete {qualified}: {msg}")
-                    logging.info(f"Batch {batch_num} done — deleted {total_deleted} versions so far.")
-
-            logging.info(f"Finished collection '{collection.name}': {total_deleted} versions deleted.")
+            logging.info(
+                f"Finished collection '{collection.name}': {total_deleted} versions deleted"
+                + (f", {total_skipped} skipped (version >= {max_version})" if total_skipped else "")
+                + "."
+            )
         return result
 
-    # -- Per-version path (supports keep_aliases / user filters) ----------------
+    # -- Per-version path (supports keep_aliases / user / max_version filters) ---
     versions_to_delete: list[wandb.Artifact] = []
     for collection in matched_collections:
         logging.info(f"Scanning collection '{collection.name}' for versions to delete ...")
         for version in collection.artifacts():
+            # --- version number filter ---
+            if max_version is not None:
+                ver_num = _extract_version_number(version)
+                if ver_num is None or ver_num >= max_version:
+                    result.skipped.append(f"{version.name} (v{version.version}) [version >= {max_version}]")
+                    continue
             version_aliases: set[str] = set(version.aliases)
             if keep_aliases and version_aliases & keep_aliases:
                 result.skipped.append(f"{version.name} (v{version.version}) [aliases: {version_aliases}]")
