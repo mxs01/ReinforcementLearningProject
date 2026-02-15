@@ -70,3 +70,8 @@ Performance over Evaluation Episodes:
 
 Ab hier mit td3-bc-ppo:
 python3 src/eval_checkpoint_2.py --run_path reinforcement_learningws25/HockeyRLAgent/vt2zno8b --tag v371 --agent_filename TD3
+
+
+Asynchronous td3:
+python3 src/eval_checkpoint_2.py --run_path reinforcement_learningws25/HockeyRLAgent/33ab29yv --tag v8 --agent_filename A_TD3-33ab29yv.pth
+
