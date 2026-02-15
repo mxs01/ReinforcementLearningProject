@@ -17,6 +17,9 @@ class TrainedOpponent:
         ckpt_dict = torch.load(model_path, map_location=self.device, weights_only=False)
         # stored by training, not needed for inference
         ckpt_dict.pop("step", None)
+        # Handle backwards compatibility: older checkpoints may lack obs_normalizer_state
+        if "obs_normalizer_state" not in ckpt_dict:
+            ckpt_dict["obs_normalizer_state"] = None
         checkpoint = Checkpoint(**ckpt_dict)
         self.agent = init_agent(
             agent_config=checkpoint.agent_config,

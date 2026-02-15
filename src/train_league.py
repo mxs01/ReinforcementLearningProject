@@ -232,6 +232,29 @@ def main() -> None:
     for key, value in vars(config).items():
         logging.info(f"{key:<15}: {value!s:>10}")
 
+    # === DEPLOYMENT VERIFICATION ===
+    # Log critical hyperparameters explicitly so we can verify in the SLURM
+    # output that the intended values are actually being used at runtime.
+    # This catches Singularity container caching or config loading bugs.
+    logging.info("=" * 60)
+    logging.info("DEPLOYMENT VERIFICATION - Critical Hyperparameters:")
+    logging.info(f"  gamma           = {config.agent.gamma}")
+    logging.info(f"  tau             = {config.agent.tau}")
+    logging.info(f"  q_value_clip    = {config.agent.q_value_clip}")
+    logging.info(f"  reward_scale    = {config.agent.reward_scale}")
+    logging.info(f"  policy_lr       = {config.agent.policy_lr}")
+    logging.info(f"  critic_lr       = {config.agent.critic_lr}")
+    logging.info(f"  alpha_init      = {getattr(config.agent, 'alpha_init', 'N/A')}")
+    logging.info(f"  alpha_lr        = {getattr(config.agent, 'alpha_lr', 'N/A')}")
+    logging.info(f"  auto_alpha      = {getattr(config.agent, 'auto_alpha', 'N/A')}")
+    logging.info(f"  hidden_sizes    = {config.agent.hidden_sizes}")
+    logging.info(f"  grad_clip_norm  = {config.agent.grad_clip_norm}")
+    logging.info(f"  warmup_steps    = {config.warmup_steps}")
+    logging.info(f"  batch_size      = {config.batch_size}")
+    logging.info(f"  obs_normalizer  = ENABLED (RunningMeanStd)")
+    logging.info(f"  alpha_clamp     = [-5.0, 2.0]")
+    logging.info("=" * 60)
+
     # Calculate minimum pool size needed
     min_pool_size = 3  # weak + strong + main_agent
     if config.enable_main_exploiter:

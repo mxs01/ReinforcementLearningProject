@@ -38,7 +38,7 @@ class AgentCriticConfig(AgentConfig):
     tau: float
     hidden_sizes: list[int] = field(default_factory=lambda: [256, 256])
     epsilon: float = 1e-6
-    q_value_clip: float = 20.0
+    q_value_clip: float = 200.0
     grad_clip_norm: float = 0.0  # 0 = disabled (standard SAC uses no gradient clipping)
     normalize_rewards: bool = True
     reward_scale: float = 10.0  # Fixed reward divisor (replaces broken RunningRewardNormalizer)
@@ -91,3 +91,4 @@ class Checkpoint:
     optimizers_state_dict: dict
     action_dim: tuple
     state_dim: tuple
+    obs_normalizer_state: Optional[dict] = None

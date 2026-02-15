@@ -14,6 +14,7 @@ import torch
 import torch.nn as nn
 from dataclasses import asdict
 from configs import Checkpoint, AgentConfig
+from utils.obs_normalizer import RunningMeanStd
 import wandb
 
 
@@ -48,6 +49,13 @@ class AbstractAgent(ABC):
         # get the available devices
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self._eval_win_ratio = -1.0
+
+        # Online observation normalizer (Welford running mean/std).
+        # Normalizes observations to ~zero mean, unit variance before feeding
+        # into networks. Updated with each new observation in train mode.
+        # Raw observations are stored in the replay buffer; normalization
+        # happens at read-time so statistics can drift safely.
+        self.obs_normalizer = RunningMeanStd(shape=state_dim)
 
     @final
     def _sanity_check_networks(self) -> None:
@@ -276,6 +284,7 @@ class AbstractAgent(ABC):
             state_dim=self.state_dim,
             networks_state_dict=self.networks.state_dict(),
             optimizers_state_dict={name: optim.state_dict() for name, optim in self.optimizers.items()},
+            obs_normalizer_state=self.obs_normalizer.state_dict(),
         )
 
     @final
@@ -288,7 +297,10 @@ class AbstractAgent(ABC):
             other (AbstractAgent): The agent to copy weights from.
         """
         self.networks.load_state_dict(other.networks.state_dict())
-        logging.info("Copied network weights from agent to current agent")
+        # Also copy observation normalizer state so the exploiter starts
+        # with the same normalization statistics as the main agent.
+        self.obs_normalizer.load_state_dict(other.obs_normalizer.state_dict())
+        logging.info("Copied network weights and obs normalizer from agent to current agent")
 
     def training_step(self, batch: np.ndarray, step: int, weights: torch.Tensor = None, log_prefix: str = "train") -> tuple[float, np.ndarray]:
         """Wrapper to ensure consistent W&B logging
@@ -324,6 +336,14 @@ class AbstractAgent(ABC):
         rewards = torch.tensor(np.vstack(rewards), dtype=torch.float32, device=self.device)
         next_states = torch.tensor(np.vstack(next_states), dtype=torch.float32, device=self.device)
         dones = torch.tensor(np.vstack(dones), dtype=torch.float32, device=self.device)
+
+        # Normalize observations using running statistics.
+        # Stats are NOT updated here (off-policy replay data); they are only
+        # updated with fresh observations in select_action() during data collection.
+        states_np = states.cpu().numpy()
+        next_states_np = next_states.cpu().numpy()
+        states = torch.tensor(self.obs_normalizer.normalize(states_np), dtype=torch.float32, device=self.device)
+        next_states = torch.tensor(self.obs_normalizer.normalize(next_states_np), dtype=torch.float32, device=self.device)
 
         # Scale rewards by a fixed constant to keep Q-values in a reasonable range.
         # This replaces the broken RunningRewardNormalizer which poisoned off-policy
@@ -365,6 +385,13 @@ class AbstractAgent(ABC):
                 self.optimizers[name].load_state_dict(optim_state)
             else:
                 logging.warning(f"Optimizer '{name}' not found in the current agent. Skipping loading its state.")
+        # Restore observation normalizer state if available
+        obs_norm_state = getattr(checkpoint, "obs_normalizer_state", None)
+        if obs_norm_state is not None:
+            self.obs_normalizer.load_state_dict(obs_norm_state)
+            logging.info(f"Restored obs normalizer state (count={self.obs_normalizer.count})")
+        else:
+            logging.info("No obs normalizer state in checkpoint, starting fresh")
 
     def eval(self, step: int, seeds: list[int], prefix: Literal["eval", "test"] = "eval") -> tuple[float, float]:
         """Evaluate the model for step k.
@@ -489,12 +516,18 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
             np.ndarray: batch of next actions.
         """
         if self.networks["policy"].training:
+            # Update running observation statistics with this fresh observation
+            self.obs_normalizer.update(state)
+            # Normalize observation before feeding to policy
+            state = self.obs_normalizer.normalize(state)
             actions, log_probs = self._select_action_train(state)
             # Ensure tensors are on CPU before converting to numpy to avoid CUDA conversion errors
             # in case for deterministic actor critic agent
             log_probs_numpy = log_probs.detach().cpu().numpy() if log_probs is not None else None
             return actions.detach().cpu().numpy(), log_probs_numpy
         else:
+            # Normalize observation (but don't update stats in eval mode)
+            state = self.obs_normalizer.normalize(state)
             actions = self._select_action_eval(state)
             return actions.detach().cpu().numpy()
 
@@ -529,7 +562,7 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
         Returns:
             torch.Tensor: batch of bellmann targets
         """
-        q_clip = getattr(self.agent_config, "q_value_clip", 20.0)
+        q_clip = getattr(self.agent_config, "q_value_clip", 200.0)
         target = rewards + self.agent_config.gamma * (1 - dones) * next_q_values
         return torch.clamp(target, -q_clip, q_clip)
 

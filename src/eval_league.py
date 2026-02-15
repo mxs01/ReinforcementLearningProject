@@ -65,6 +65,10 @@ def load_agent_from_checkpoint(config) -> AbstractAgent:
     if not agent_config:
         raise ValueError("No agent_config found in the checkpoint.")
 
+    # Handle backwards compatibility: older checkpoints may lack obs_normalizer_state
+    if "obs_normalizer_state" not in checkpoint_dict:
+        checkpoint_dict["obs_normalizer_state"] = None
+
     checkpoint = Checkpoint(**checkpoint_dict)
 
     action_dim = checkpoint_dict.pop("action_dim", None)

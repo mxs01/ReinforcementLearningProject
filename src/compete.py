@@ -28,6 +28,10 @@ class CompetitionAgentWrapper(Agent):
         if not agent_config:
             raise ValueError("Checkpoint missing 'agent_config'.")
 
+        # Handle backwards compatibility: older checkpoints may lack obs_normalizer_state
+        if "obs_normalizer_state" not in checkpoint_dict:
+            checkpoint_dict["obs_normalizer_state"] = None
+
         checkpoint = Checkpoint(**checkpoint_dict)
 
         env = gym.make("Hockey-One-v0", disable_env_checker=True)

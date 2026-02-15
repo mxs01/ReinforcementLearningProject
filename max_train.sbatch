@@ -92,7 +92,7 @@ singularity exec --nv --env-file .env \
                                     --policy_lr 0.0001 \
                                     --critic_lr 0.0003 \
         --tau 0.005 \
-        --gamma 0.96 \
+        --gamma 0.99 \
         --alpha_init 0.5 \
                                     --alpha_lr 0.0001 \
                                     --lr_warmup_steps 0 \
