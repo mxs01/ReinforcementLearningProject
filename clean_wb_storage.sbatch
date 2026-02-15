@@ -30,10 +30,10 @@
 
 
 
-#SBATCH --error=tcml_runs/job.%J.err
+#SBATCH --error=tcml_clean/job.%J.err
 # write the error output to job.*jobID*.err
 
-#SBATCH --output=tcml_runs/job.%J.out
+#SBATCH --output=tcml_clean/job.%J.out
 # write the standard output to job.*jobID*.out
 
 
@@ -43,6 +43,8 @@
 
 
 set -euo pipefail
+
+mkdir -p tcml_clean
 
 if [ ! -f .env ]; then
     echo "Error: .env file not found" >&2
