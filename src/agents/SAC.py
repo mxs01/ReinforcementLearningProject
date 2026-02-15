@@ -33,6 +33,7 @@ class ActorNetwork(nn.Module):
         prev_size = state_dim[0]
         for h in hidden_sizes:
             layers.append(nn.Linear(prev_size, h))
+            layers.append(nn.LayerNorm(h))
             layers.append(nn.ReLU())
             prev_size = h
 
@@ -78,6 +79,7 @@ class SoftQNetwork(torch.nn.Module):
         prev_size = state_dim[0] + action_dim[0]
         for h in hidden_sizes:
             layers.append(nn.Linear(prev_size, h))
+            layers.append(nn.LayerNorm(h))
             layers.append(nn.ReLU())
             prev_size = h
         layers.append(nn.Linear(prev_size, 1))

@@ -166,6 +166,9 @@ class LeagueCLIParser(TrainingCLIParser):
         self.add_argument("--eval_episodes", type=int, default=50, help="Number of episodes per baseline for evaluation.")
         self.add_argument("--eval_frequency", type=int, default=10000, help="Frequency (in steps) to run baseline evaluation.")
 
+        # Training intensity
+        self.add_argument("--utd_ratio", type=int, default=4, help="Update-to-data ratio: number of gradient updates per env step. Higher = more sample-efficient but slower per step. Typical: 1-20.")
+
         # League toggles
         self.add_argument("--enable_main_exploiter", action="store_true", default=False, help="Enable the main exploiter (disabled by default).")
         self.add_argument("--enable_league_exploiter", action="store_true", default=False, help="Enable the league exploiter (disabled by default).")

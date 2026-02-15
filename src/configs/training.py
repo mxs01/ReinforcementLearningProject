@@ -88,6 +88,9 @@ class LeagueTrainingConfig(TrainingConfig):
     eval_episodes: int
     eval_frequency: int
 
+    # Training intensity
+    utd_ratio: int  # Update-to-data ratio: gradient updates per env step
+
     # League toggles
     enable_main_exploiter: bool
     enable_league_exploiter: bool

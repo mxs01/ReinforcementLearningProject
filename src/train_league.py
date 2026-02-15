@@ -115,11 +115,12 @@ def train_league(
                 logging.info(f"Snapshot taken for agent {agent_id}")
                 wandb.log({"snapshots/count": len(orchestrator.get_opponent_pool().get_agent_ids())})
 
-            # Training steps per agent - train proportionally to episode length
-            # This matches the standard training ratio of ~1 training step per env step
+            # Training steps per agent - UTD ratio controls gradient updates per env step.
+            # UTD=4 means 4 gradient updates per env step (e.g. 500 updates for a 125-step episode).
+            # Higher UTD is more sample-efficient and critical for SAC with LayerNorm.
             train_prefix = f"train_{role_name}"  # e.g. train_main_agent, train_main_exploiter
             if agent_steps[agent_id] > config.warmup_steps:
-                num_train_steps = max(1, result["steps"] // config.train_frequency)
+                num_train_steps = max(1, result["steps"] * config.utd_ratio)
                 for _ in range(num_train_steps):
                     if config.replay_buffer.buffer_name == "PRIORITIZED":
                         batch, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
@@ -251,8 +252,10 @@ def main() -> None:
     logging.info(f"  grad_clip_norm  = {config.agent.grad_clip_norm}")
     logging.info(f"  warmup_steps    = {config.warmup_steps}")
     logging.info(f"  batch_size      = {config.batch_size}")
+    logging.info(f"  utd_ratio       = {config.utd_ratio}")
     logging.info(f"  obs_normalizer  = ENABLED (RunningMeanStd)")
     logging.info(f"  alpha_clamp     = [-5.0, 2.0]")
+    logging.info(f"  layernorm       = ENABLED (actor + critic)")
     logging.info("=" * 60)
 
     # Calculate minimum pool size needed
