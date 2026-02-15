@@ -93,6 +93,8 @@ class TD3Agent(AbstractActorCriticAgent):
         self._register_component("target_critic_1", CriticNetwork, action_dim, state_dim)
         self._register_component("target_critic_2", CriticNetwork, action_dim, state_dim)
 
+        self._initialize_target_networks()
+        
     def _select_action_train(self, state: np.ndarray) -> tuple[torch.Tensor, Optional[torch.Tensor]]:
         """Select an action using the deterministic policy with exploration noise.
 

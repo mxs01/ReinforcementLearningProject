@@ -99,38 +99,50 @@ class ATD3Agent(TD3Agent):
 
     def _update_critic_networks(self, states, actions, bellmann_target, rewards, weights=None):
         # Calculate current Q predictions
-        q_1_pred = self.networks["critic_1"](states, actions)
-        q_2_pred = self.networks["critic_2"](states, actions)
+        # q_1_pred = self.networks["critic_1"](states, actions)
+        # q_2_pred = self.networks["critic_2"](states, actions)
 
-        # --- Reward-Ratio Weighting ---
-        # We calculate the batch mean reward. For better stability, 
-        # use a running average if your framework supports it.
-        with torch.no_grad():
-            avg_reward = torch.mean(torch.abs(rewards)) + 1e-5
-            # Weight = Current Reward / Avg Reward
-            # We take abs to handle negative rewards in Hockey
-            reward_weights = torch.abs(rewards) / avg_reward
-            reward_weights = torch.clamp(reward_weights, min=0.1, max=10.0)
-            # Combine with PER weights (if any)
-            if weights is not None:
-                combined_weights = weights * reward_weights
-            else:
-                combined_weights = reward_weights
+        # # --- Reward-Ratio Weighting ---
+        # # We calculate the batch mean reward. For better stability, 
+        # # use a running average if your framework supports it.
+        # with torch.no_grad():
+        #     avg_reward = torch.mean(torch.abs(rewards)) + 1e-5
+        #     # Weight = Current Reward / Avg Reward
+        #     # We take abs to handle negative rewards in Hockey
+        #     reward_weights = torch.abs(rewards) / avg_reward
+        #     reward_weights = torch.clamp(reward_weights, min=0.1, max=10.0)
+        #     # Combine with PER weights (if any)
+        #     if weights is not None:
+        #         combined_weights = weights * reward_weights
+        #     else:
+        #         combined_weights = reward_weights
 
-        # Calculate weighted MSE loss
-        loss_q1 = (combined_weights * F.mse_loss(q_1_pred, bellmann_target, reduction="none")).mean()
-        loss_q2 = (combined_weights * F.mse_loss(q_2_pred, bellmann_target, reduction="none")).mean()
+        # # Calculate weighted MSE loss
+        # loss_q1 = (combined_weights * F.mse_loss(q_1_pred, bellmann_target, reduction="none")).mean()
+        # loss_q2 = (combined_weights * F.mse_loss(q_2_pred, bellmann_target, reduction="none")).mean()
 
-        # Optimization
-        self.optimizers["critic_1"].zero_grad()
-        loss_q1.backward()
-        self._push_gradients_and_step("critic_1")
+        # # Optimization
+        # self.optimizers["critic_1"].zero_grad()
+        # loss_q1.backward()
+        # self._push_gradients_and_step("critic_1")
 
-        self.optimizers["critic_2"].zero_grad()
-        loss_q2.backward()
-        self._push_gradients_and_step("critic_2")
+        # self.optimizers["critic_2"].zero_grad()
+        # loss_q2.backward()
+        # self._push_gradients_and_step("critic_2")
 
-        return loss_q1, loss_q2
+        # return loss_q1, loss_q2
+        
+        losses = []
+        for name in ["critic_1", "critic_2"]:
+            q_pred = self.networks[name](states, actions)
+            loss = F.mse_loss(q_pred, bellmann_target) if weights is None else \
+                   (weights * F.mse_loss(q_pred, bellmann_target, reduction="none")).mean()
+            
+            self.optimizers[name].zero_grad()
+            loss.backward()
+            self._push_gradients_and_step(name)
+            losses.append(loss)
+        return losses[0], losses[1]
 
     def _train(self, states, actions, rewards, next_states, dones, weights=None):
         self.count += 1
