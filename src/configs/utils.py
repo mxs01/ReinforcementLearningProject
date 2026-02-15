@@ -26,6 +26,9 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             alpha_init=args.pop("alpha_init", 0.2),
             alpha_lr=args.pop("alpha_lr", 3e-4),
             target_entropy=args.pop("target_entropy", None),
+            grad_clip_norm=args.pop("grad_clip_norm", 1.0),
+            alpha_min=args.pop("alpha_min", 0.01),
+            reward_clip=args.pop("reward_clip", 10.0),
         )
     elif agent_type == "TD3":
         # Pop SAC-specific args that may have been added by the CLI parser
@@ -34,6 +37,9 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
         args.pop("alpha_init", None)
         args.pop("alpha_lr", None)
         args.pop("target_entropy", None)
+        args.pop("grad_clip_norm", None)
+        args.pop("alpha_min", None)
+        args.pop("reward_clip", None)
         return TD3AgentConfig(
             agent_mode="TD3",
             agent_filename=args.get("agent_filename", "default_td3_agent"),

@@ -159,6 +159,17 @@ def train_league(
                 main_agent = orchestrator.get_opponent_pool().get_opponent(main_agent_id)
                 agent.copy_weights_from(main_agent)
                 worker.reset_exploiter_stats()
+                # Clear the exploiter's replay buffer to avoid training on
+                # stale transitions collected under the old policy/Q-networks.
+                # Using old data against new weights causes large Bellman error spikes.
+                if agent_id in replay_buffers:
+                    old_buffer = replay_buffers[agent_id]
+                    replay_buffers[agent_id] = init_replay_buffer(config.replay_buffer)
+                    logging.info(
+                        f"Cleared replay buffer for exploiter {agent_id} "
+                        f"(had {len(old_buffer)} experiences)")
+                # Reset agent step counter so warmup collects fresh data
+                agent_steps[agent_id] = 0
                 # Update evaluator with new exploiter weights
                 if evaluator is not None:
                     evaluator.update_exploiter(agent)

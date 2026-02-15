@@ -299,6 +299,11 @@ class AbstractAgent(ABC):
         next_states = torch.tensor(np.vstack(next_states), dtype=torch.float32, device=self.device)
         dones = torch.tensor(np.vstack(dones), dtype=torch.float32, device=self.device)
 
+        # Clip rewards to prevent extreme Bellman targets from large env reward spikes
+        reward_clip = getattr(self.agent_config, "reward_clip", 0.0)
+        if reward_clip > 0:
+            rewards = torch.clamp(rewards, -reward_clip, reward_clip)
+
         training_metrics, td_errors = self._train(states=states, actions=actions, rewards=rewards, next_states=next_states, dones=dones, weights=weights)
 
         if "loss" not in training_metrics:

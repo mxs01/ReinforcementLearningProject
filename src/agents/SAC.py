@@ -123,9 +123,10 @@ class SACAgent(AbstractActorCriticAgent):
         return mu, sigma
 
     def _current_alpha(self) -> torch.Tensor:
-        """Return the current entropy temperature (learned or fixed)."""
+        """Return the current entropy temperature (learned or fixed), clamped to a minimum."""
         if self.agent_config.auto_alpha and self.log_alpha is not None:
-            return self.log_alpha.exp()
+            alpha = self.log_alpha.exp()
+            return torch.clamp(alpha, min=self.agent_config.alpha_min)
         return torch.tensor(self.agent_config.alpha, device=self.device)
 
     def _select_action_train(self, state: np.ndarray) -> tuple[torch.Tensor, torch.Tensor]:
@@ -217,6 +218,8 @@ class SACAgent(AbstractActorCriticAgent):
 
         self.optimizers["policy"].zero_grad()
         loss.backward()
+        if self.agent_config.grad_clip_norm > 0:
+            torch.nn.utils.clip_grad_norm_(self.networks["policy"].parameters(), self.agent_config.grad_clip_norm)
         self.optimizers["policy"].step()
         return loss, log_prob_action.detach()
 
@@ -248,11 +251,15 @@ class SACAgent(AbstractActorCriticAgent):
         # optimize soft q network 1
         self.optimizers["soft_qnet_1"].zero_grad()
         loss_q1.backward()
+        if self.agent_config.grad_clip_norm > 0:
+            torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_1"].parameters(), self.agent_config.grad_clip_norm)
         self.optimizers["soft_qnet_1"].step()
 
         # optimize soft q network 2
         self.optimizers["soft_qnet_2"].zero_grad()
         loss_q2.backward()
+        if self.agent_config.grad_clip_norm > 0:
+            torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_2"].parameters(), self.agent_config.grad_clip_norm)
         self.optimizers["soft_qnet_2"].step()
 
         return loss_q1, loss_q2
@@ -273,6 +280,12 @@ class SACAgent(AbstractActorCriticAgent):
         self.alpha_optimizer.zero_grad()
         alpha_loss.backward()
         self.alpha_optimizer.step()
+
+        # Clamp log_alpha to prevent it from drifting to -inf (alpha -> 0)
+        with torch.no_grad():
+            min_log_alpha = float(np.log(self.agent_config.alpha_min))
+            self.log_alpha.clamp_(min=min_log_alpha)
+
         return alpha_loss, self._current_alpha()
 
     def _train(

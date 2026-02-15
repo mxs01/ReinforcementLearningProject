@@ -51,6 +51,9 @@ class SACAgentConfig(AgentCriticConfig):
         alpha_init (float): Initial entropy temperature when auto tuning is enabled.
         alpha_lr (float): Learning rate for the temperature optimizer.
         target_entropy (Optional[float]): Target entropy. Defaults to -action_dim when None.
+        grad_clip_norm (float): Maximum gradient norm for gradient clipping. 0 disables clipping.
+        alpha_min (float): Minimum value for the entropy temperature alpha to prevent exploration collapse.
+        reward_clip (float): Maximum absolute reward value. Rewards are clipped to [-reward_clip, reward_clip]. 0 disables clipping.
     """
 
     alpha: float = 0.2
@@ -60,6 +63,9 @@ class SACAgentConfig(AgentCriticConfig):
     alpha_init: float = 0.2
     alpha_lr: float = 3e-4
     target_entropy: Optional[float] = None
+    grad_clip_norm: float = 1.0
+    alpha_min: float = 0.01
+    reward_clip: float = 10.0
 
 
 @dataclass

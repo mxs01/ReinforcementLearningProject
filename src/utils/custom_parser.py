@@ -53,6 +53,11 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--alpha_lr", type=float, default=3e-4, help="Learning rate for the alpha optimizer.")
         self.add_argument("--target_entropy", type=float, default=None, help="Target entropy for auto alpha. Defaults to -action_dim.")
 
+        # SAC numerical stability arguments
+        self.add_argument("--grad_clip_norm", type=float, default=1.0, help="Maximum gradient norm for gradient clipping. 0 disables.")
+        self.add_argument("--alpha_min", type=float, default=0.01, help="Minimum entropy temperature alpha to prevent exploration collapse.")
+        self.add_argument("--reward_clip", type=float, default=10.0, help="Clip rewards to [-reward_clip, reward_clip]. 0 disables.")
+
         self.add_argument("--warmup_steps", type=int, default=5000, help="Number of warmup steps before training starts.")
 
         self.add_argument("--timesteps", type=int, default=int(1e6), help="Total number of training timesteps.")
