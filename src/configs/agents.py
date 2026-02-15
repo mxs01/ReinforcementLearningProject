@@ -39,9 +39,10 @@ class AgentCriticConfig(AgentConfig):
     hidden_sizes: list[int] = field(default_factory=lambda: [256, 256])
     epsilon: float = 1e-6
     q_value_clip: float = 100.0
-    grad_clip_norm: float = 1.0
+    grad_clip_norm: float = 0.0  # 0 = disabled (standard SAC uses no gradient clipping)
     normalize_rewards: bool = True
-    lr_warmup_steps: int = 1000
+    reward_scale: float = 10.0  # Fixed reward divisor (replaces broken RunningRewardNormalizer)
+    lr_warmup_steps: int = 0  # 0 = disabled (no LR warmup)
 
 
 @dataclass

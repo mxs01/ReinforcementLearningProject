@@ -264,7 +264,8 @@ class SACAgent(AbstractActorCriticAgent):
 
         self.optimizers["policy"].zero_grad()
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(self.networks["policy"].parameters(), max_norm=self.agent_config.grad_clip_norm)
+        if self.agent_config.grad_clip_norm > 0:
+            torch.nn.utils.clip_grad_norm_(self.networks["policy"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["policy"].step()
         return loss, log_prob_action.detach()
 
@@ -296,13 +297,15 @@ class SACAgent(AbstractActorCriticAgent):
         # optimize soft q network 1
         self.optimizers["soft_qnet_1"].zero_grad()
         loss_q1.backward()
-        torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_1"].parameters(), max_norm=self.agent_config.grad_clip_norm)
+        if self.agent_config.grad_clip_norm > 0:
+            torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_1"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["soft_qnet_1"].step()
 
         # optimize soft q network 2
         self.optimizers["soft_qnet_2"].zero_grad()
         loss_q2.backward()
-        torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_2"].parameters(), max_norm=self.agent_config.grad_clip_norm)
+        if self.agent_config.grad_clip_norm > 0:
+            torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_2"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["soft_qnet_2"].step()
 
         return loss_q1, loss_q2
@@ -324,12 +327,12 @@ class SACAgent(AbstractActorCriticAgent):
         alpha_loss.backward()
         self.alpha_optimizer.step()
         # Clamp log_alpha to prevent irreversible alpha collapse or explosion
-        # Bounds alpha to [exp(-5), exp(2)] = [0.0067, 7.39]
-        # A wide range lets the alpha optimizer find the right temperature;
-        # the previous floor of exp(-1.5)=0.223 was too tight and caused alpha
-        # to pin at the floor for the entire run, disabling entropy tuning.
+        # Bounds alpha to [exp(-2), exp(2)] = [0.135, 7.39]
+        # The tighter floor of 0.135 prevents alpha from collapsing so low
+        # that the entropy term becomes negligible (killing exploration),
+        # while still allowing the optimizer to tune alpha freely.
         with torch.no_grad():
-            self.log_alpha.data.clamp_(min=-5.0, max=2.0)
+            self.log_alpha.data.clamp_(min=-2.0, max=2.0)
         return alpha_loss, self._current_alpha()
 
     def _train(

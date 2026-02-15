@@ -95,7 +95,8 @@ singularity exec --nv --env-file .env \
                                     --gamma 0.99 \
                                     --alpha_init 0.5 \
                                     --alpha_lr 0.0001 \
-                                    --lr_warmup_steps 1000 \
+                                    --lr_warmup_steps 0 \
+                                    --reward_scale 10.0 \
                                     --warmup_steps 25000 \
                                     --update_frequency 300 \
                                     --eval_frequency 5000 \

@@ -21,7 +21,6 @@ from league.evaluation import LeagueEvaluator
 from opponents.basic_opponent_wrapper import BasicOpponentWrapper
 from replay_buffer import init_replay_buffer
 from utils import LeagueCLIParser, setup_logger
-from utils.utils import RunningRewardNormalizer
 from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, PROJECT_NAME
 from configs import LeagueTrainingConfig
 from replay_buffer import AbstractReplayBuffer
@@ -118,6 +117,7 @@ def train_league(
 
             # Training steps per agent - train proportionally to episode length
             # This matches the standard training ratio of ~1 training step per env step
+            train_prefix = f"train_{role_name}"  # e.g. train_main_agent, train_main_exploiter
             if agent_steps[agent_id] > config.warmup_steps:
                 num_train_steps = max(1, result["steps"] // config.train_frequency)
                 for _ in range(num_train_steps):
@@ -127,6 +127,7 @@ def train_league(
                             batch=batch,
                             step=agent_steps[agent_id],
                             weights=weights,
+                            log_prefix=train_prefix,
                         )
                         replay_buffer.update_priorities(
                             idxs=idxs,
@@ -137,6 +138,7 @@ def train_league(
                         loss, _ = agent.training_step(
                             batch=batch,
                             step=agent_steps[agent_id],
+                            log_prefix=train_prefix,
                         )
 
                 if _is_loggable_role(role_name):
@@ -159,8 +161,6 @@ def train_league(
                 if replay_buffer is not None:
                     replay_buffer.clear()
                     logging.info(f"Cleared replay buffer for agent {agent_id} after exploiter reset")
-                # Reset the reward normalizer so running stats don't carry over
-                agent._reward_normalizer = RunningRewardNormalizer()
                 worker.reset_exploiter_stats()
                 # Update evaluator with new exploiter weights
                 if evaluator is not None:

@@ -15,10 +15,11 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
     """
     # Parse hidden_sizes from args (may be a list of ints from CLI)
     hidden_sizes = args.pop("hidden_sizes", None)
-    lr_warmup_steps = args.pop("lr_warmup_steps", 1000)
+    lr_warmup_steps = args.pop("lr_warmup_steps", 0)
     # --no_normalize_rewards flag inverts to normalize_rewards=False
     no_normalize_rewards = args.pop("no_normalize_rewards", False)
     normalize_rewards = not no_normalize_rewards
+    reward_scale = args.pop("reward_scale", 10.0)
 
     if agent_type == "SAC":
         config = SACAgentConfig(
@@ -37,6 +38,7 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             log_upper_bound=args.pop("log_upper_bound", 2.0),
             lr_warmup_steps=lr_warmup_steps,
             normalize_rewards=normalize_rewards,
+            reward_scale=reward_scale,
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes
@@ -59,6 +61,7 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             gamma=args.pop("gamma"),
             lr_warmup_steps=lr_warmup_steps,
             normalize_rewards=normalize_rewards,
+            reward_scale=reward_scale,
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes

@@ -14,7 +14,6 @@ import torch
 import torch.nn as nn
 from dataclasses import asdict
 from configs import Checkpoint, AgentConfig
-from utils.utils import RunningRewardNormalizer
 import wandb
 
 
@@ -49,8 +48,6 @@ class AbstractAgent(ABC):
         # get the available devices
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self._eval_win_ratio = -1.0
-        # Reward normalizer to stabilize Q-value learning
-        self._reward_normalizer = RunningRewardNormalizer()
 
     @final
     def _sanity_check_networks(self) -> None:
@@ -293,7 +290,7 @@ class AbstractAgent(ABC):
         self.networks.load_state_dict(other.networks.state_dict())
         logging.info("Copied network weights from agent to current agent")
 
-    def training_step(self, batch: np.ndarray, step: int, weights: torch.Tensor = None) -> tuple[float, np.ndarray]:
+    def training_step(self, batch: np.ndarray, step: int, weights: torch.Tensor = None, log_prefix: str = "train") -> tuple[float, np.ndarray]:
         """Wrapper to ensure consistent W&B logging
 
         Args:
@@ -328,10 +325,14 @@ class AbstractAgent(ABC):
         next_states = torch.tensor(np.vstack(next_states), dtype=torch.float32, device=self.device)
         dones = torch.tensor(np.vstack(dones), dtype=torch.float32, device=self.device)
 
-        # Normalize rewards to prevent Q-value explosion from reward scale
+        # Scale rewards by a fixed constant to keep Q-values in a reasonable range.
+        # This replaces the broken RunningRewardNormalizer which poisoned off-policy
+        # replay by producing different normalized values for the same transition
+        # each time it was sampled (non-stationary targets).
         normalize_rewards = getattr(self.agent_config, "normalize_rewards", True)
         if normalize_rewards:
-            rewards = self._reward_normalizer.normalize(rewards)
+            reward_scale = getattr(self.agent_config, "reward_scale", 10.0)
+            rewards = rewards / reward_scale
 
         training_metrics, td_errors = self._train(states=states, actions=actions, rewards=rewards, next_states=next_states, dones=dones, weights=weights)
 
@@ -341,8 +342,8 @@ class AbstractAgent(ABC):
         if "loss" not in training_metrics:
             raise KeyError("Training metrics must include 'loss' key for logging.")
 
-        # log metrics to W&B with train prefix.
-        metrics = {f"train/{key}": value for key, value in training_metrics.items()}
+        # log metrics to W&B with agent-specific prefix.
+        metrics = {f"{log_prefix}/{key}": value for key, value in training_metrics.items()}
 
         logging.info(f"\n \nTraining Metrics at step {step}:")
         for key, value in metrics.items():
