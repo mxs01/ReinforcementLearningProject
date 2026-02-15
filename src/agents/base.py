@@ -529,7 +529,7 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
         Returns:
             torch.Tensor: batch of bellmann targets
         """
-        q_clip = getattr(self.agent_config, "q_value_clip", 100.0)
+        q_clip = getattr(self.agent_config, "q_value_clip", 20.0)
         target = rewards + self.agent_config.gamma * (1 - dones) * next_q_values
         return torch.clamp(target, -q_clip, q_clip)
 

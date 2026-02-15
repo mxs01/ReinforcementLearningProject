@@ -327,12 +327,12 @@ class SACAgent(AbstractActorCriticAgent):
         alpha_loss.backward()
         self.alpha_optimizer.step()
         # Clamp log_alpha to prevent irreversible alpha collapse or explosion
-        # Bounds alpha to [exp(-2), exp(2)] = [0.135, 7.39]
-        # The tighter floor of 0.135 prevents alpha from collapsing so low
-        # that the entropy term becomes negligible (killing exploration),
-        # while still allowing the optimizer to tune alpha freely.
+        # Bounds alpha to [exp(-1.4), exp(2)] = [0.247, 7.39]
+        # The floor of 0.247 prevents alpha from collapsing so low
+        # that the entropy term becomes negligible (killing exploration).
+        # For a 4D action space, alpha >= 0.25 maintains meaningful entropy.
         with torch.no_grad():
-            self.log_alpha.data.clamp_(min=-2.0, max=2.0)
+            self.log_alpha.data.clamp_(min=-1.4, max=2.0)
         return alpha_loss, self._current_alpha()
 
     def _train(
