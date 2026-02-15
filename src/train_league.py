@@ -8,7 +8,7 @@ population-based training with PFSP (Prioritized Fictitious Self-Play).
 import logging
 from typing import Optional
 
-from hockey.hockey_env import HockeyEnv_BasicOpponent
+from hockey.hockey_env import HockeyEnv
 import gymnasium as gym
 import wandb
 
@@ -275,8 +275,12 @@ def main() -> None:
     logging.info(f"  Strong opponent added with ID {strong_id} (never_delete=True)")
 
     # Setup the Hockey environment for two-player league play
-    # Direct interaction to ignore OrderEnforcing wrapper
-    train_env = HockeyEnv_BasicOpponent()
+    # Use raw HockeyEnv (not HockeyEnv_BasicOpponent) because LeagueWorker
+    # constructs the 8D combined action itself via np.hstack([4D, 4D]).
+    # Using HockeyEnv_BasicOpponent would cause it to internally append
+    # another 4D action from its built-in opponent, creating a 12D action
+    # where the extra dimensions are silently ignored.
+    train_env = HockeyEnv()
     state_shape = train_env.observation_space.shape
 
     # Each agent controls ONE player with 4D actions (fx, fy, torque, shoot).
@@ -326,7 +330,7 @@ def main() -> None:
         logging.info("Main Exploiter disabled (use --enable_main_exploiter or --enable_exploiters to enable).")
     else:
         logging.info("Initializing Main Exploiter...")
-        exploiter_env = HockeyEnv_BasicOpponent()
+        exploiter_env = HockeyEnv()
         main_exploiter = init_agent(
             agent_config=config.agent,
             state_dim=state_shape,
@@ -360,7 +364,7 @@ def main() -> None:
         logging.info("League Exploiter disabled (use --enable_league_exploiter or --enable_exploiters to enable).")
     else:
         logging.info("Initializing League Exploiter...")
-        le_env = HockeyEnv_BasicOpponent()
+        le_env = HockeyEnv()
         league_exploiter = init_agent(
             agent_config=config.agent,
             state_dim=state_shape,
