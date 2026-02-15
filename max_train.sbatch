@@ -97,7 +97,8 @@ singularity exec --nv --env-file .env \
                                     --update_frequency 300 \
                                     --eval_frequency 5000 \
                                     --action_repeats 2 \
-                                    --opponent_pool_size 3 \
+                                    --opponent_pool_size 4 \
+                                    --enable_main_exploiter \
                                     --agent_mode SAC
 
 echo DONE!
