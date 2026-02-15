@@ -121,10 +121,12 @@ class SACAgent(AbstractActorCriticAgent):
         self._register_component("target_soft_qnet_2", SoftQNetwork, action_dim, state_dim, hidden_sizes=hidden_sizes)
 
         # temperature (alpha) handling
-        # Default target entropy: -0.3 * action_dim (relaxed from -0.5 * action_dim
-        # because entropy consistently fell below -0.5*dim=-2.0, causing alpha to
-        # pin at floor for 50%+ of training. -0.3*dim=-1.2 is more achievable.)
-        self.target_entropy = torch.tensor(agent_config.target_entropy if agent_config.target_entropy is not None else -0.3 * float(action_dim[0]), device=self.device)
+        # Default target entropy: -0.5 * action_dim (standard SAC heuristic).
+        # The full convention is -action_dim but -0.5*dim is a common relaxation
+        # for environments where fully deterministic policies are not needed.
+        # With the widened alpha clamp range [exp(-5), exp(2)], the optimizer
+        # can now freely adjust alpha to achieve this target.
+        self.target_entropy = torch.tensor(agent_config.target_entropy if agent_config.target_entropy is not None else -0.5 * float(action_dim[0]), device=self.device)
         if agent_config.auto_alpha:
             init_log_alpha = float(np.log(agent_config.alpha_init))
             self.log_alpha = torch.tensor(init_log_alpha, dtype=torch.float32, device=self.device, requires_grad=True)
@@ -322,12 +324,12 @@ class SACAgent(AbstractActorCriticAgent):
         alpha_loss.backward()
         self.alpha_optimizer.step()
         # Clamp log_alpha to prevent irreversible alpha collapse or explosion
-        # Bounds alpha to [exp(-1.5), exp(2)] = [0.223, 7.39]
-        # The floor at 0.223 maintains sufficient exploration pressure;
-        # exp(-2)=0.135 was too low — alpha pinned at floor for 50%+ of training,
-        # causing steady entropy decline and wasted exploration budget.
+        # Bounds alpha to [exp(-5), exp(2)] = [0.0067, 7.39]
+        # A wide range lets the alpha optimizer find the right temperature;
+        # the previous floor of exp(-1.5)=0.223 was too tight and caused alpha
+        # to pin at the floor for the entire run, disabling entropy tuning.
         with torch.no_grad():
-            self.log_alpha.data.clamp_(min=-1.5, max=2.0)
+            self.log_alpha.data.clamp_(min=-5.0, max=2.0)
         return alpha_loss, self._current_alpha()
 
     def _train(

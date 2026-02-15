@@ -3,7 +3,7 @@ import wandb
 import pyperclip
 
 api = wandb.Api()
-run = api.run("/reinforcement_learningws25/HockeyRLAgent/runs/mqlic9z2")
+run = api.run("/reinforcement_learningws25/HockeyRLAgent/runs/mwf3uscu")
 
 history = run.history()
 df = pd.DataFrame(history)
