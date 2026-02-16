@@ -49,11 +49,7 @@ class ClassicMatchmaker(AbstractMatchmaker):
         # Opponent stickiness: with some probability, keep the same opponent
         # to reduce non-stationarity shocks from abrupt opponent switches
         last_opp = self._last_opponent_by_caller.get(caller_id)
-        if (
-            last_opp is not None
-            and self.opponent_sticky_prob > 0.0
-            and random.random() < self.opponent_sticky_prob
-        ):
+        if last_opp is not None and self.opponent_sticky_prob > 0.0 and random.random() < self.opponent_sticky_prob:
             return caller_id, last_opp
 
         sampled = random.random()

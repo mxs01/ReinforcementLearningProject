@@ -10,6 +10,10 @@ from typing import Optional, final
 import numpy as np
 
 from agents.base import AbstractAgent
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from league.matchmaking import PayoffMatrix
 
 
 class OpponentPool:
@@ -42,7 +46,7 @@ class OpponentPool:
         opponent: AbstractAgent,
         is_milestone: bool = False,
         never_delete: bool = False,
-        payoff_matrix=None,
+        payoff_matrix: Optional[PayoffMatrix] = None,
     ) -> tuple[int, bool]:
         """Add an opponent to the OpponentPool
 
@@ -72,7 +76,7 @@ class OpponentPool:
         return new_agent_id, clean_payoff_matrix_and_elo
 
     @final
-    def _prune_opponents(self, payoff_matrix=None) -> int:
+    def _prune_opponents(self, payoff_matrix: Optional[PayoffMatrix] = None) -> int:
         """Prune opponents from the pool using redundancy-based selection.
 
         When a payoff matrix is available, computes cosine similarity of
@@ -96,24 +100,13 @@ class OpponentPool:
             RuntimeError: If all agents are marked as never_delete.
         """
         # First try: non-milestone, non-never_delete agents
-        candidates = [
-            agent_id
-            for agent_id in self._agents_ids
-            if agent_id not in self.milestones and agent_id not in self.never_delete
-        ]
+        candidates = [agent_id for agent_id in self._agents_ids if agent_id not in self.milestones and agent_id not in self.never_delete]
 
         if not candidates:
             # Second try: milestone agents (but not never_delete)
-            candidates = [
-                agent_id
-                for agent_id in self._agents_ids
-                if agent_id in self.milestones and agent_id not in self.never_delete
-            ]
+            candidates = [agent_id for agent_id in self._agents_ids if agent_id in self.milestones and agent_id not in self.never_delete]
             if not candidates:
-                raise RuntimeError(
-                    "Cannot prune opponent pool: all agents are marked as never_delete. "
-                    "Increase max_pool_size or reduce never_delete agents."
-                )
+                raise RuntimeError("Cannot prune opponent pool: all agents are marked as never_delete. " "Increase max_pool_size or reduce never_delete agents.")
 
         deleted_agent_id = self._select_most_redundant(candidates, payoff_matrix)
 
@@ -136,7 +129,7 @@ class OpponentPool:
             return 0.0
         return float(dot / (norm_a * norm_b))
 
-    def _select_most_redundant(self, candidates: list[int], payoff_matrix) -> int:
+    def _select_most_redundant(self, candidates: list[int], payoff_matrix: Optional[PayoffMatrix]) -> int:
         """Among candidates, pick the most redundant agent using payoff matrix
         cosine similarity. Falls back to oldest (first in list) if payoff
         matrix is unavailable or there is only one candidate."""

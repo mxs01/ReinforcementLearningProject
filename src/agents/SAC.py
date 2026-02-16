@@ -3,6 +3,7 @@
 @fileoverview: This module contains the training logic and the arguments parser for the training script.
 """
 
+from typing import Optional
 import gymnasium as gym
 import numpy as np
 import torch
@@ -14,7 +15,7 @@ from configs import SACAgentConfig
 
 
 class ActorNetwork(nn.Module):
-    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: list[int] = None) -> None:
+    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: Optional[list[int]] = None) -> None:
         """Implementation of a Actor Network as descibed in Soft Actor-Critic Algorithms and Applications (Haarnoja et al 2019)
 
         Args:
@@ -60,7 +61,7 @@ class ActorNetwork(nn.Module):
 
 
 class SoftQNetwork(torch.nn.Module):
-    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: list[int] = None) -> None:
+    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: Optional[list[int]] = None) -> None:
         """Implementation of a SoftQNetwork used as a Critic in SAC v2
 
         Args:

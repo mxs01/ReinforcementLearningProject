@@ -83,7 +83,7 @@ class AbstractAgent(ABC):
             raise RuntimeError("A policy network has to exist for sampling the next actions")
 
     @final
-    def _register_component(self, name: str, network: type[nn.Module], action_dim: tuple, state_dim: tuple, lr: Optional[float] = None, **kwargs) -> None:
+    def _register_component(self, name: str, network: type[nn.Module], action_dim: tuple, state_dim: tuple, lr: Optional[float] = None, **kwargs: object) -> None:
         """Registration method to add networks and optimizers to the registries
 
         Args:
@@ -121,7 +121,8 @@ class AbstractAgent(ABC):
             return
 
         for name, optimizer in self.optimizers.items():
-            def lr_lambda(step: int, warmup=warmup_steps) -> float:
+
+            def lr_lambda(step: int, warmup: int = warmup_steps) -> float:
                 return min(1.0, (step + 1) / warmup)
 
             self._lr_schedulers[name] = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)

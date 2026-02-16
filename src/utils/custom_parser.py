@@ -87,7 +87,9 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--buffer_size", type=int, default=1000000, help="Replay buffer size.")
 
         # reward normalization
-        self.add_argument("--no_normalize_rewards", action="store_true", default=False, help="Disable running reward normalization (useful in league training with rotating opponents).")
+        self.add_argument(
+            "--no_normalize_rewards", action="store_true", default=False, help="Disable running reward normalization (useful in league training with rotating opponents)."
+        )
 
         # optimizer arguments
         # TODO: integrate optuna optimization

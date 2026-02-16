@@ -60,12 +60,12 @@ class RunningRewardNormalizer:
         new_mean = self._mean + delta * batch_count / max(new_count, 1)
         m_a = self._var * self._count
         m_b = batch_var * batch_count
-        m2 = m_a + m_b + delta ** 2 * self._count * batch_count / max(new_count, 1)
+        m2 = m_a + m_b + delta**2 * self._count * batch_count / max(new_count, 1)
         new_var = m2 / max(new_count, 1)
 
         self._mean = new_mean
         self._var = new_var
         self._count = new_count
 
-        std = (self._var ** 0.5) + self._epsilon
+        std = (self._var**0.5) + self._epsilon
         return (rewards - self._mean) / std

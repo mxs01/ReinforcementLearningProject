@@ -63,8 +63,7 @@ def test_run_episode_returns_transitions(league_worker_main: LeagueWorker, mock_
     assert isinstance(result, dict)
     transitions = result["transitions"]
     assert isinstance(transitions, list)
-    assert all(hasattr(t, "state") and hasattr(t, "action") and hasattr(
-        t, "reward") and hasattr(t, "next_state") and hasattr(t, "done") for t in transitions)
+    assert all(hasattr(t, "state") and hasattr(t, "action") and hasattr(t, "reward") and hasattr(t, "next_state") and hasattr(t, "done") for t in transitions)
     assert len(transitions) == 2
 
 
@@ -76,8 +75,7 @@ def test_run_episode_returns_transitions_exploiter(league_worker_exploiter: Leag
     assert isinstance(result, dict)
     transitions = result["transitions"]
     assert isinstance(transitions, list)
-    assert all(hasattr(t, "state") and hasattr(t, "action") and hasattr(
-        t, "reward") and hasattr(t, "next_state") and hasattr(t, "done") for t in transitions)
+    assert all(hasattr(t, "state") and hasattr(t, "action") and hasattr(t, "reward") and hasattr(t, "next_state") and hasattr(t, "done") for t in transitions)
     assert len(transitions) == 2
 
 
@@ -89,8 +87,7 @@ def test_run_episode_returns_transitions_league_exploiter(league_worker_exploite
     assert isinstance(result, dict)
     transitions = result["transitions"]
     assert isinstance(transitions, list)
-    assert all(hasattr(t, "state") and hasattr(t, "action") and hasattr(
-        t, "reward") and hasattr(t, "next_state") and hasattr(t, "done") for t in transitions)
+    assert all(hasattr(t, "state") and hasattr(t, "action") and hasattr(t, "reward") and hasattr(t, "next_state") and hasattr(t, "done") for t in transitions)
     assert len(transitions) == 2
 
 
@@ -101,8 +98,7 @@ def test_run_episode_triggers_snapshot_main(league_worker_main: LeagueWorker, mo
 
     league_worker_main.run_episode(agent_id=1)
 
-    mock_orchestrator.snapshot.assert_called_once_with(
-        league_worker_main.get_role().agent_id)
+    mock_orchestrator.snapshot.assert_called_once_with(league_worker_main.get_role().agent_id)
 
 
 def test_score_accumulation(league_worker_main: LeagueWorker, mock_orchestrator: MagicMock) -> None:
@@ -200,8 +196,7 @@ def test_run_episode_contract_main(league_worker_main: LeagueWorker, mock_orches
     assert len(transitions) == 2
     assert transitions[-1].done is True
 
-    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(
-        role.role)
+    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(role.role)
     assert mock_orchestrator.get_opponent_pool.return_value.get_opponent.call_count == 2
     mock_orchestrator._process_game_result.assert_called_once_with(
         main_agent_id=1,
@@ -238,8 +233,7 @@ def test_run_episode_contract_main_exploiter(league_worker_main_exploiter: Leagu
     assert len(transitions) == 2
     assert transitions[-1].done is True
 
-    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(
-        role.role)
+    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(role.role)
     assert mock_orchestrator.get_opponent_pool.return_value.get_opponent.call_count == 2
     mock_orchestrator._process_game_result.assert_called_once_with(
         main_agent_id=1,
@@ -276,8 +270,7 @@ def test_run_episode_contract_league_exploiter(league_worker_exploiter: LeagueWo
     assert len(transitions) == 2
     assert transitions[-1].done is True
 
-    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(
-        role.role)
+    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(role.role)
     assert mock_orchestrator.get_opponent_pool.return_value.get_opponent.call_count == 2
     mock_orchestrator._process_game_result.assert_called_once_with(
         main_agent_id=1,
@@ -290,20 +283,19 @@ def test_run_episode_with_truncated(mocker: MockerFixture) -> None:
     """Test that episode ends correctly when truncated=True instead of done=True.
 
     With action_repeats=2, each action results in 2 env.step() calls.
-    We want 2 transitions, so we need 4 step() calls (2 actions × 2 repeats).
+    We want 2 transitions, so we need 4 step() calls (2 actions x 2 repeats).
     The episode ends via truncation on the 4th step call.
     """
     opponent_pool = OpponentPool(max_pool_size=5)
     main_agent_id = 1
-    classic_matchmaker = ClassicMatchmaker(main_agent_id=main_agent_id, scorer=EloScorer(
-    ), payoff_matrix=PayOffMatrix(opponent_pool_size=5), epsilon_pfsp=0)
+    classic_matchmaker = ClassicMatchmaker(main_agent_id=main_agent_id, scorer=EloScorer(), payoff_matrix=PayOffMatrix(opponent_pool_size=5), epsilon_pfsp=0)
 
     mock_env = mocker.MagicMock()
     mock_env.reset.return_value = (np.zeros((10,)), {})
     mock_env.obs_agent_two.return_value = np.zeros((10,))
     mock_env.get_reward_agent_two.return_value = 0.0
     mock_env.get_info_agent_two.return_value = None
-    # Episode ends via truncation on the 4th step (2 actions × 2 repeats)
+    # Episode ends via truncation on the 4th step (2 actions x 2 repeats)
     mock_env.step.side_effect = [
         (np.zeros((10,)), 0.5, False, False, {}),  # action 1, repeat 1
         (np.zeros((10,)), 0.5, False, False, {}),  # action 1, repeat 2
@@ -324,10 +316,8 @@ def test_run_episode_with_truncated(mocker: MockerFixture) -> None:
     agent_opp._set_model_to_eval.return_value = None
 
     mock_orchestrator = mocker.MagicMock()
-    mock_orchestrator.get_matchmaker.return_value.sample_opponent.return_value = (
-        1, 2)
-    mock_orchestrator.get_opponent_pool.return_value.get_opponent.side_effect = [
-        agent_main, agent_opp]
+    mock_orchestrator.get_matchmaker.return_value.sample_opponent.return_value = (1, 2)
+    mock_orchestrator.get_opponent_pool.return_value.get_opponent.side_effect = [agent_main, agent_opp]
     mock_orchestrator._process_game_result = mocker.MagicMock()
     league_worker._orchestrator = mock_orchestrator
 
@@ -346,15 +336,14 @@ def test_run_episode_with_negative_rewards(mocker: MockerFixture) -> None:
     """
     opponent_pool = OpponentPool(max_pool_size=5)
     main_agent_id = 1
-    classic_matchmaker = ClassicMatchmaker(main_agent_id=main_agent_id, scorer=EloScorer(
-    ), payoff_matrix=PayOffMatrix(opponent_pool_size=5), epsilon_pfsp=0)
+    classic_matchmaker = ClassicMatchmaker(main_agent_id=main_agent_id, scorer=EloScorer(), payoff_matrix=PayOffMatrix(opponent_pool_size=5), epsilon_pfsp=0)
 
     mock_env = mocker.MagicMock()
     mock_env.reset.return_value = (np.zeros((10,)), {})
     mock_env.obs_agent_two.return_value = np.zeros((10,))
     mock_env.get_reward_agent_two.return_value = 1.0  # Opponent gets +1 per step
     mock_env.get_info_agent_two.return_value = None
-    # 4 step calls for 2 actions × 2 repeats, each with -0.5 reward
+    # 4 step calls for 2 actions x 2 repeats, each with -0.5 reward
     mock_env.step.side_effect = [
         (np.zeros((10,)), -0.5, False, False, {}),  # action 1, repeat 1
         (np.zeros((10,)), -0.5, False, False, {}),  # action 1, repeat 2
@@ -375,10 +364,8 @@ def test_run_episode_with_negative_rewards(mocker: MockerFixture) -> None:
     agent_opp._set_model_to_eval.return_value = None
 
     mock_orchestrator = mocker.MagicMock()
-    mock_orchestrator.get_matchmaker.return_value.sample_opponent.return_value = (
-        1, 2)
-    mock_orchestrator.get_opponent_pool.return_value.get_opponent.side_effect = [
-        agent_main, agent_opp]
+    mock_orchestrator.get_matchmaker.return_value.sample_opponent.return_value = (1, 2)
+    mock_orchestrator.get_opponent_pool.return_value.get_opponent.side_effect = [agent_main, agent_opp]
     mock_orchestrator._process_game_result = mocker.MagicMock()
     league_worker._orchestrator = mock_orchestrator
 

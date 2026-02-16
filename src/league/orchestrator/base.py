@@ -72,9 +72,7 @@ class Orchestrator:
         agent._set_model_to_eval()
         # add the agent to the opponent pool and get the new id
         payoff_matrix = self.get_matchmaker().get_payoff_matrix()
-        new_opponent_id, clean_payoff_and_elo = self.get_opponent_pool().add_agent(
-            agent, payoff_matrix=payoff_matrix
-        )
+        new_opponent_id, clean_payoff_and_elo = self.get_opponent_pool().add_agent(agent, payoff_matrix=payoff_matrix)
 
         # get the current elo for the snapshot agent
         current_elo = self.get_matchmaker().get_elo_scorer().get_elo_score(agent_id)

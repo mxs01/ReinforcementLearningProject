@@ -9,7 +9,6 @@ import logging
 from typing import Optional
 
 from hockey.hockey_env import HockeyEnv_BasicOpponent
-import gymnasium as gym
 import wandb
 
 from agents import init_agent

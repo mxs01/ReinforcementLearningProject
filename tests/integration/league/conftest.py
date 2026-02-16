@@ -98,11 +98,11 @@ def mock_hockey_env(mocker: MockerFixture) -> MagicMock:
     mock_env.obs_agent_two.return_value = np.zeros((18,))
     mock_env.get_reward_agent_two.return_value = 0.0
     mock_env.get_info_agent_two.return_value = None
-    # 4 step calls: 2 actions × 2 action_repeats
+    # 4 step calls: 2 actions x 2 action_repeats
     mock_env.step.side_effect = [
-        (np.zeros((18,)), 0.5, False, False, {}),    # action 1, repeat 1
-        (np.zeros((18,)), 0.5, False, False, {}),    # action 1, repeat 2
-        (np.zeros((18,)), 0.5, False, False, {}),    # action 2, repeat 1
+        (np.zeros((18,)), 0.5, False, False, {}),  # action 1, repeat 1
+        (np.zeros((18,)), 0.5, False, False, {}),  # action 1, repeat 2
+        (np.zeros((18,)), 0.5, False, False, {}),  # action 2, repeat 1
         # action 2, repeat 2 (terminal)
         (np.zeros((18,)), 0.5, True, False, {"winner": 1}),
     ]

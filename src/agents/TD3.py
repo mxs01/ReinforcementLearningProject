@@ -15,7 +15,7 @@ from configs.agents import TD3AgentConfig
 
 
 class ActorNetwork(nn.Module):
-    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: list[int] = None) -> None:
+    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: Optional[list[int]] = None) -> None:
         """Implementation of an Actor Network as descibed in Addressing Function Approximation Error in Actor-Critic Methods (Fujimoto et al., 2018)
 
         Args:
@@ -53,7 +53,7 @@ class ActorNetwork(nn.Module):
 
 
 class CriticNetwork(torch.nn.Module):
-    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: list[int] = None) -> None:
+    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: Optional[list[int]] = None) -> None:
         """Implementation of a Critic Network as descibed in Addressing Function Approximation Error in Actor-Critic Methods (Fujimoto et al., 2018)
 
         Args:
