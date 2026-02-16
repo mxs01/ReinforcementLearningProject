@@ -6,9 +6,9 @@
 # --- Configuration ---
 THRESHOLD_TIME_WINDOW=600  
 THRESHOLD=10               
-MODEL_FILENAME="SAC_selfplay"
+MODEL_FILENAME="A_TD3"
 MODEL_DIR="./competition"
-LOG_FILE="logs/competition_agent.log"
+LOG_FILE="logs/a_td3_competition_agent.log"
 
 
 mkdir -p "logs/competition"
@@ -20,15 +20,23 @@ if [ ! -f "${LOG_FILE}" ]; then
 fi
 
 # --- 1. Load Environment Variables ---
-if [ -f .env ]; then
-    echo "[$(date +'%T')] Loading .env configuration..."
-    set -a
-    source .env
-    set +a
-else
-    echo "Error: .env file not found."
+# if [ -d "venv" ]; then
+#     echo "[$(date +'%T')] Loading virtual env..."
+#     source venv/bin/activate
+# else
+#     echo "Error: venv directory not found."
+#     exit 1
+# fi
+
+if [ -z "$CONDA_PREFIX" ] && [ -z "$VIRTUAL_ENV" ]; then
+    echo "[$(date +'%T')] ERROR: No virtual environment (Conda or Venv) detected!"
+    echo "Please run 'conda activate rl_project' before running this script."
     exit 1
 fi
+
+# Show which one we found
+ACTIVE_ENV="${CONDA_PREFIX:-$VIRTUAL_ENV}"
+echo "[$(date +'%T')] Using active environment: $ACTIVE_ENV"
 
 # --- 2. Validation (Matching your .env: COMPRL_ACCESS_TOKEN) ---
 if [ -z "${COMPRL_SERVER_URL:-}" ] || [ -z "${COMPRL_SERVER_PORT:-}" ] || [ -z "${COMPRL_ACCESS_TOKEN:-}" ]; then
