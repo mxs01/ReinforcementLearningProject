@@ -337,13 +337,16 @@ class AbstractAgent(ABC):
         next_states = torch.tensor(np.vstack(next_states), dtype=torch.float32, device=self.device)
         dones = torch.tensor(np.vstack(dones), dtype=torch.float32, device=self.device)
 
-        # Normalize observations using running statistics.
-        # Stats are NOT updated here (off-policy replay data); they are only
-        # updated with fresh observations in select_action() during data collection.
-        states_np = states.cpu().numpy()
-        next_states_np = next_states.cpu().numpy()
-        states = torch.tensor(self.obs_normalizer.normalize(states_np), dtype=torch.float32, device=self.device)
-        next_states = torch.tensor(self.obs_normalizer.normalize(next_states_np), dtype=torch.float32, device=self.device)
+        # Normalize observations using running statistics if enabled.
+        # When disabled (default), LayerNorm in the networks handles input
+        # normalization without the non-stationarity that comes from drifting
+        # normalizer statistics applied to off-policy replay data.
+        normalize_obs = getattr(self.agent_config, "normalize_observations", False)
+        if normalize_obs:
+            states_np = states.cpu().numpy()
+            next_states_np = next_states.cpu().numpy()
+            states = torch.tensor(self.obs_normalizer.normalize(states_np), dtype=torch.float32, device=self.device)
+            next_states = torch.tensor(self.obs_normalizer.normalize(next_states_np), dtype=torch.float32, device=self.device)
 
         # Scale rewards by a fixed constant to keep Q-values in a reasonable range.
         # This replaces the broken RunningRewardNormalizer which poisoned off-policy
@@ -369,7 +372,7 @@ class AbstractAgent(ABC):
         for key, value in metrics.items():
             logging.info(f"{key:<20}: {value:>8.2f}")
 
-        wandb.log(metrics)
+        wandb.log(metrics, step=step)
         return training_metrics["loss"], td_errors
 
     def load_checkpoint(self, checkpoint: Checkpoint) -> None:
@@ -516,18 +519,22 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
             np.ndarray: batch of next actions.
         """
         if self.networks["policy"].training:
-            # Update running observation statistics with this fresh observation
-            self.obs_normalizer.update(state)
-            # Normalize observation before feeding to policy
-            state = self.obs_normalizer.normalize(state)
+            normalize_obs = getattr(self.agent_config, "normalize_observations", False)
+            if normalize_obs:
+                # Update running observation statistics with this fresh observation
+                self.obs_normalizer.update(state)
+                # Normalize observation before feeding to policy
+                state = self.obs_normalizer.normalize(state)
             actions, log_probs = self._select_action_train(state)
             # Ensure tensors are on CPU before converting to numpy to avoid CUDA conversion errors
             # in case for deterministic actor critic agent
             log_probs_numpy = log_probs.detach().cpu().numpy() if log_probs is not None else None
             return actions.detach().cpu().numpy(), log_probs_numpy
         else:
-            # Normalize observation (but don't update stats in eval mode)
-            state = self.obs_normalizer.normalize(state)
+            normalize_obs = getattr(self.agent_config, "normalize_observations", False)
+            if normalize_obs:
+                # Normalize observation (but don't update stats in eval mode)
+                state = self.obs_normalizer.normalize(state)
             actions = self._select_action_eval(state)
             return actions.detach().cpu().numpy()
 

@@ -106,14 +106,13 @@ def train_league(
                         f"{role_name}/opponent_score": result["score_opponent"],
                         f"{role_name}/episode_steps": result["steps"],
                         f"{role_name}/win_rate": worker.get_role().win_rate,
-                        "total_steps": total_steps,
-                        "total_episodes": total_episodes,
-                    }
+                    },
+                    step=total_steps,
                 )
 
             if result["snapshot_taken"]:
                 logging.info(f"Snapshot taken for agent {agent_id}")
-                wandb.log({"snapshots/count": len(orchestrator.get_opponent_pool().get_agent_ids())})
+                wandb.log({"snapshots/count": len(orchestrator.get_opponent_pool().get_agent_ids())}, step=total_steps)
 
             # Training steps per agent - UTD ratio controls gradient updates per env step.
             # UTD=4 means 4 gradient updates per env step (e.g. 500 updates for a 125-step episode).
@@ -147,8 +146,8 @@ def train_league(
                         {
                             f"{role_name}/loss": loss,
                             f"{role_name}/train_steps_per_episode": num_train_steps,
-                            "total_steps": total_steps,
-                        }
+                        },
+                        step=total_steps,
                     )
 
             # Check for MainExploiter reset
@@ -186,7 +185,7 @@ def train_league(
                 for key, value in entropy_diag.items():
                     eval_metrics[f"eval/entropy/{key}"] = value
 
-            wandb.log(eval_metrics)
+            wandb.log(eval_metrics, step=total_steps)
 
             # Track best model based on strong opponent win rate
             strong_win_rate = eval_metrics.get("eval/strong/win_rate", 0.0)
@@ -217,7 +216,7 @@ def train_league(
                 else:
                     elo_scores[f"elo/agent_{aid}"] = orchestrator.get_matchmaker().get_elo_scorer().get_elo_score(aid)
 
-            wandb.log(elo_scores)
+            wandb.log(elo_scores, step=total_steps)
 
     logging.info(f"Training completed after {total_steps} steps and {total_episodes} episodes")
 
@@ -253,7 +252,7 @@ def main() -> None:
     logging.info(f"  warmup_steps    = {config.warmup_steps}")
     logging.info(f"  batch_size      = {config.batch_size}")
     logging.info(f"  utd_ratio       = {config.utd_ratio}")
-    logging.info(f"  obs_normalizer  = ENABLED (RunningMeanStd)")
+    logging.info(f"  obs_normalizer  = {'ENABLED (RunningMeanStd)' if getattr(config.agent, 'normalize_observations', False) else 'DISABLED (relying on LayerNorm)'}")
     logging.info(f"  alpha_clamp     = [-5.0, 2.0]")
     logging.info(f"  layernorm       = ENABLED (actor + critic)")
     logging.info("=" * 60)

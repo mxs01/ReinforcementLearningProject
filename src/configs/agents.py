@@ -38,10 +38,11 @@ class AgentCriticConfig(AgentConfig):
     tau: float
     hidden_sizes: list[int] = field(default_factory=lambda: [256, 256])
     epsilon: float = 1e-6
-    q_value_clip: float = 200.0
+    q_value_clip: float = 50.0  # With reward_scale=10, rewards in [-1,1], max Q ≈ 1/(1-gamma)=100; clip conservatively
     grad_clip_norm: float = 0.0  # 0 = disabled (standard SAC uses no gradient clipping)
     normalize_rewards: bool = True
     reward_scale: float = 10.0  # Fixed reward divisor (replaces broken RunningRewardNormalizer)
+    normalize_observations: bool = False  # Disabled: LayerNorm in actor/critic handles this without non-stationarity
     lr_warmup_steps: int = 0  # 0 = disabled (no LR warmup)
 
 

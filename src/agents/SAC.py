@@ -123,12 +123,12 @@ class SACAgent(AbstractActorCriticAgent):
         self._register_component("target_soft_qnet_2", SoftQNetwork, action_dim, state_dim, hidden_sizes=hidden_sizes)
 
         # temperature (alpha) handling
-        # Default target entropy: -0.5 * action_dim (standard SAC heuristic).
-        # The full convention is -action_dim but -0.5*dim is a common relaxation
-        # for environments where fully deterministic policies are not needed.
-        # With the widened alpha clamp range [exp(-5), exp(2)], the optimizer
-        # can now freely adjust alpha to achieve this target.
-        self.target_entropy = torch.tensor(agent_config.target_entropy if agent_config.target_entropy is not None else -0.5 * float(action_dim[0]), device=self.device)
+        # Default target entropy: -action_dim (standard SAC heuristic from
+        # Haarnoja et al. 2018). This encourages sufficient exploration.
+        # The previous -0.5*dim caused premature entropy collapse.
+        # With the alpha clamp range [exp(-5), exp(2)], the optimizer
+        # can freely adjust alpha to achieve this target.
+        self.target_entropy = torch.tensor(agent_config.target_entropy if agent_config.target_entropy is not None else -1.0 * float(action_dim[0]), device=self.device)
         if agent_config.auto_alpha:
             init_log_alpha = float(np.log(agent_config.alpha_init))
             self.log_alpha = torch.tensor(init_log_alpha, dtype=torch.float32, device=self.device, requires_grad=True)

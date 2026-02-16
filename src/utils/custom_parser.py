@@ -51,7 +51,7 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--no_auto_alpha", action="store_false", dest="auto_alpha", help="Disable automatic entropy temperature tuning.")
         self.add_argument("--alpha_init", type=float, default=0.5, help="Initial alpha value for automatic tuning.")
         self.add_argument("--alpha_lr", type=float, default=1e-4, help="Learning rate for the alpha optimizer.")
-        self.add_argument("--target_entropy", type=float, default=None, help="Target entropy for auto alpha. Defaults to -0.5 * action_dim.")
+        self.add_argument("--target_entropy", type=float, default=None, help="Target entropy for auto alpha. Defaults to -action_dim (standard SAC heuristic).")
         self.add_argument("--log_lower_bound", type=float, default=-5.0, help="Lower bound for log standard deviation.")
         self.add_argument("--log_upper_bound", type=float, default=2.0, help="Upper bound for log standard deviation.")
 
@@ -89,6 +89,9 @@ class TrainingCLIParser(BaseCLIParser):
         # reward normalization / scaling
         self.add_argument("--no_normalize_rewards", action="store_true", default=False, help="Disable reward scaling entirely (raw rewards used as-is).")
         self.add_argument("--reward_scale", type=float, default=10.0, help="Fixed divisor for reward scaling. Hockey rewards are in [-10, 10], so 10.0 normalizes to [-1, 1].")
+
+        # observation normalization (disabled by default; LayerNorm handles this)
+        self.add_argument("--normalize_observations", action="store_true", default=False, help="Enable RunningMeanStd observation normalization. Disabled by default since LayerNorm in actor/critic handles input normalization without non-stationarity.")
 
         # optimizer arguments
         # TODO: integrate optuna optimization
@@ -167,7 +170,7 @@ class LeagueCLIParser(TrainingCLIParser):
         self.add_argument("--eval_frequency", type=int, default=10000, help="Frequency (in steps) to run baseline evaluation.")
 
         # Training intensity
-        self.add_argument("--utd_ratio", type=int, default=4, help="Update-to-data ratio: number of gradient updates per env step. Higher = more sample-efficient but slower per step. Typical: 1-20.")
+        self.add_argument("--utd_ratio", type=int, default=1, help="Update-to-data ratio: number of gradient updates per env step. Default 1 (1:1 updates). Higher = more sample-efficient but risks overfitting on non-stationary data.")
 
         # League toggles
         self.add_argument("--enable_main_exploiter", action="store_true", default=False, help="Enable the main exploiter (disabled by default).")

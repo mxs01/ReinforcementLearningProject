@@ -43,7 +43,7 @@ class DummyAgent:
         self.name = name
         self.trained_batches: list[str] = []
 
-    def training_step(self, batch: DummyBatch, step: int, weights: Sequence[float] | None = None) -> tuple[float, None]:
+    def training_step(self, batch: DummyBatch, step: int, weights: Sequence[float] | None = None, log_prefix: str = "train") -> tuple[float, None]:
         self.trained_batches.append(batch["buffer_id"])
         return 1.0, None
 
@@ -163,6 +163,7 @@ def _make_config(timesteps: int) -> LeagueTrainingConfig:
         enable_main_exploiter=True,
         enable_league_exploiter=True,
         disable_snapshots=True,
+        utd_ratio=1,
     )
 
 
