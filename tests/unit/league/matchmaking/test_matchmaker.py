@@ -56,7 +56,7 @@ def test_update_matchmaking(matchmaker: ClassicMatchmaker) -> None:
     initial_elo_main = matchmaker.scorer.get_elo_score(matchmaker.main_agent_id)
     initial_elo_opponent = matchmaker.scorer.get_elo_score(opponent_id)
 
-    matchmaker.update_matchmaking(opponent_id, matrix_result, elo_result)
+    matchmaker.update_matchmaking(matchmaker.main_agent_id, opponent_id, matrix_result, elo_result)
 
     updated_payoff = matchmaker.payoff_matrix.get_win_ratio(matchmaker.main_agent_id, opponent_id)
     updated_elo_main = matchmaker.scorer.get_elo_score(matchmaker.main_agent_id)
@@ -80,7 +80,7 @@ def test_update_matchmaking_draw() -> None:
     initial_elo_opp = elo_scorer.get_elo_score(2)
 
     # Draw result
-    matchmaker.update_matchmaking(opponent_id=2, matrix_result=0.0, elo_result=0.5)
+    matchmaker.update_matchmaking(agent_id=1, opponent_id=2, matrix_result=0.0, elo_result=0.5)
 
     # ELO should stay approximately the same for equal-rated players
     assert elo_scorer.get_elo_score(1) == pytest.approx(initial_elo_main, abs=1.0)

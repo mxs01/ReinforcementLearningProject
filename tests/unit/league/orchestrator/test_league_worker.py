@@ -196,7 +196,7 @@ def test_run_episode_contract_main(league_worker_main: LeagueWorker, mock_orches
     assert len(transitions) == 2
     assert transitions[-1].done is True
 
-    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(role.role)
+    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(role.role, agent_id=1)
     assert mock_orchestrator.get_opponent_pool.return_value.get_opponent.call_count == 2
     mock_orchestrator._process_game_result.assert_called_once_with(
         main_agent_id=1,
@@ -233,7 +233,7 @@ def test_run_episode_contract_main_exploiter(league_worker_main_exploiter: Leagu
     assert len(transitions) == 2
     assert transitions[-1].done is True
 
-    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(role.role)
+    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(role.role, agent_id=1)
     assert mock_orchestrator.get_opponent_pool.return_value.get_opponent.call_count == 2
     mock_orchestrator._process_game_result.assert_called_once_with(
         main_agent_id=1,
@@ -270,7 +270,7 @@ def test_run_episode_contract_league_exploiter(league_worker_exploiter: LeagueWo
     assert len(transitions) == 2
     assert transitions[-1].done is True
 
-    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(role.role)
+    mock_orchestrator.get_matchmaker.return_value.sample_opponent.assert_called_once_with(role.role, agent_id=1)
     assert mock_orchestrator.get_opponent_pool.return_value.get_opponent.call_count == 2
     mock_orchestrator._process_game_result.assert_called_once_with(
         main_agent_id=1,

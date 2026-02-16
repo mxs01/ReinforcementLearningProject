@@ -12,7 +12,7 @@ def test_evaluate_returns_result(matchmaker: ClassicMatchmaker) -> None:
     matrix_result = 1.0  # Main agent wins
     elo_result = 1.0  # Main agent wins
 
-    matchmaker.update_matchmaking(opponent_id=opponent_id, matrix_result=matrix_result, elo_result=elo_result)
+    matchmaker.update_matchmaking(agent_id=matchmaker.main_agent_id, opponent_id=opponent_id, matrix_result=matrix_result, elo_result=elo_result)
 
     updated_payoff = matchmaker.payoff_matrix.get_win_ratio(matchmaker.main_agent_id, opponent_id)
     updated_elo_main = matchmaker.scorer.get_elo_score(matchmaker.main_agent_id)
