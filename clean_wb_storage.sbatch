@@ -66,10 +66,9 @@ singularity exec --nv --env-file .env \
                                 -B "$project_dir":/workspace \
                                 --pwd /workspace \
                                 rl_project.simg \
-                                python3 "/workspace/remove_wb_artifacts.py"  artifacts \
-													--name-pattern "^SAC_selfplay$" \
-													--delete-collection \
-													--batch-size 1000
+                                python3 "/workspace/remove_runs_from_w&B.py" runs \
+													--failed-only \
+													--delete-artifacts
 
 
 echo DONE!
