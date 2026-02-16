@@ -407,6 +407,7 @@ def delete_runs(
     failed_only: bool = False,
     dry_run: bool = False,
     max_workers: int = _DEFAULT_MAX_WORKERS,
+    batch_size: int = 100,
 ) -> DeletionResult:
     """Delete runs from a W&B project using multiple threads.
 
@@ -435,6 +436,7 @@ def delete_runs(
             ``"crashed"``.  Pushed to the server as a filter when possible.
         dry_run: Log what would be deleted without actually deleting.
         max_workers: Number of threads for parallel deletion.
+        batch_size: Number of runs to delete per batch (default 100).
 
     Returns:
         A ``DeletionResult`` summarising deleted / skipped / failed items.
@@ -510,15 +512,25 @@ def delete_runs(
             logging.info(f"[DRY RUN] Would delete run {label}")
         return result
 
-    with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        futures = {pool.submit(_delete_single_run, r, delete_artifacts_too): r for r in runs}
-        for future in as_completed(futures):
-            run_id, success, msg = future.result()
-            if success:
-                result.deleted.append(run_id)
-                logging.info(f"Deleted run {run_id}")
-            else:
-                result.failed.append((run_id, msg))
-                logging.warning(f"Failed to delete run {run_id}: {msg}")
+    # Delete in batches to avoid overloading the W&B API
+    total_deleted = 0
+    for batch_start in range(0, len(runs), batch_size):
+        batch = runs[batch_start : batch_start + batch_size]
+        batch_num = batch_start // batch_size + 1
+        logging.info(f"Deleting batch {batch_num} ({len(batch)} runs, {total_deleted}/{len(runs)} done so far) ...")
+
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            futures = {pool.submit(_delete_single_run, r, delete_artifacts_too): r for r in batch}
+            for future in as_completed(futures):
+                run_id, success, msg = future.result()
+                if success:
+                    result.deleted.append(run_id)
+                    total_deleted += 1
+                    logging.info(f"Deleted run {run_id}")
+                else:
+                    result.failed.append((run_id, msg))
+                    logging.warning(f"Failed to delete run {run_id}: {msg}")
+
+        logging.info(f"Batch {batch_num} done — {total_deleted}/{len(runs)} runs deleted so far.")
 
     return result

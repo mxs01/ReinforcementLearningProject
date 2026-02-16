@@ -94,6 +94,7 @@ def main() -> None:
     run_parser.add_argument("--artifact-name", default=None, help="Only delete runs that logged an artifact containing this name (e.g. sac_selfplay)")
     run_parser.add_argument("--delete-artifacts", action="store_true", help="Also delete artifacts logged by each run")
     run_parser.add_argument("--failed-only", action="store_true", help="Only delete runs with state 'failed' or 'crashed'")
+    run_parser.add_argument("--batch-size", type=int, default=100, help="Number of runs to delete per batch (default: 100)")
 
     # --- all sub-command ---
     all_parser = subparsers.add_parser("all", help="Delete both artifacts and runs")
@@ -147,6 +148,7 @@ def main() -> None:
             failed_only=getattr(args, "failed_only", False),
             dry_run=args.dry_run,
             max_workers=args.workers,
+            batch_size=getattr(args, "batch_size", 100),
         )
         _print_summary("Run Deletion", run_result)
 

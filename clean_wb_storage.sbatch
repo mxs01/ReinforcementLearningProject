@@ -68,7 +68,8 @@ singularity exec --nv --env-file .env \
                                 rl_project.simg \
                                 python3 "/workspace/remove_runs_from_w&B.py" runs \
 													--failed-only \
-													--delete-artifacts
+													--delete-artifacts \
+													--batch-size 1000
 
 
 echo DONE!
