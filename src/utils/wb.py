@@ -509,7 +509,7 @@ def delete_runs(
     Returns:
         A ``DeletionResult`` summarising deleted / skipped / failed items.
     """
-    api: WandbApi = wandb.Api(timeout=60)
+    api: WandbApi = wandb.Api(timeout=300)
     result = DeletionResult()
 
     compiled_pattern = re.compile(name_pattern) if name_pattern else None
@@ -540,7 +540,12 @@ def delete_runs(
             # W&B server-side filter: "$or" matches multiple state values.
             filters["$or"] = [{"state": s} for s in sorted(_FAILED_STATES)]
         logging.info(f"Fetching runs from {entity}/{project}" + (f" (user={user})" if user else "") + (" (failed/crashed only)" if failed_only else "") + " ...")
-        runs = list(api.runs(f"{entity}/{project}", filters=filters or None))
+        runs_iter = api.runs(f"{entity}/{project}", filters=filters or None, per_page=1000)
+        runs = []
+        for r in runs_iter:
+            runs.append(r)
+            if len(runs) % 500 == 0:
+                logging.info(f"  fetched {len(runs)} runs so far ...")
         logging.info(f"Fetched {len(runs)} run(s).")
 
     # -- Client-side name filter ------------------------------------------------
