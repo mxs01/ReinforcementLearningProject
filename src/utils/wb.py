@@ -370,14 +370,82 @@ def delete_artifacts(
 def _delete_single_run(run: "wandb.apis.public.Run", delete_artifacts_too: bool) -> tuple[str, bool, str]:
     """Delete a single W&B run. Intended to run inside a thread.
 
+    When ``delete_artifacts_too`` is ``False`` we pass that straight through to
+    ``run.delete()``.  When it is ``True`` the caller is expected to have
+    already removed the artifacts externally (see ``_purge_run_artifacts``)
+    so we always call ``run.delete(delete_artifacts=False)`` to avoid the
+    server-side timeout that occurs when the API tries to cascade-delete
+    many artifact versions in a single request.
+
     Args:
         run: A W&B ``Run`` object.
-        delete_artifacts_too: Whether to also delete artifacts logged by this run.
+        delete_artifacts_too: Legacy flag — kept for signature compatibility
+            but the actual artifact deletion is handled separately.
 
     Returns:
         Tuple of ``(run_id, success, message)``.
     """
-    return _delete_with_retry(lambda: run.delete(delete_artifacts=delete_artifacts_too), run.id)
+    return _delete_with_retry(lambda: run.delete(delete_artifacts=False), run.id)
+
+
+def _purge_run_artifacts(
+    run: "wandb.apis.public.Run",
+    *,
+    max_workers: int = _DEFAULT_MAX_WORKERS,
+    batch_size: int = 100,
+    dry_run: bool = False,
+) -> DeletionResult:
+    """Delete all artifact versions logged by a single run in batches.
+
+    This avoids the W&B server-side ``context deadline exceeded`` error that
+    occurs when ``run.delete(delete_artifacts=True)`` tries to cascade-delete
+    many artifact versions in one API call.
+
+    Args:
+        run: A W&B ``Run`` object.
+        max_workers: Number of threads for parallel deletion.
+        batch_size: Artifact versions deleted per batch.
+        dry_run: If ``True``, only log what *would* be deleted.
+
+    Returns:
+        A ``DeletionResult`` for the artifact versions of this run.
+    """
+    result = DeletionResult()
+    try:
+        artifacts = list(run.logged_artifacts())
+    except Exception as exc:
+        logging.warning(f"Could not fetch artifacts for run {run.id}: {exc}")
+        return result
+
+    if not artifacts:
+        return result
+
+    logging.info(f"Purging {len(artifacts)} artifact version(s) for run {run.id} ...")
+
+    for batch_start in range(0, len(artifacts), batch_size):
+        batch = artifacts[batch_start : batch_start + batch_size]
+        batch_num = batch_start // batch_size + 1
+
+        if dry_run:
+            for v in batch:
+                label = f"{v.name} (v{v.version})"
+                result.deleted.append(label)
+                logging.info(f"[DRY RUN] Would delete artifact {label} (run {run.id})")
+            continue
+
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            futures = {pool.submit(_delete_single_artifact_version, v): v for v in batch}
+            for future in as_completed(futures):
+                qualified, success, msg = future.result()
+                if success:
+                    result.deleted.append(qualified)
+                else:
+                    result.failed.append((qualified, msg))
+                    logging.warning(f"Failed to delete artifact {qualified}: {msg}")
+
+        logging.info(f"  Run {run.id} artifact batch {batch_num} done ({len(result.deleted)} deleted so far).")
+
+    return result
 
 
 def _run_has_artifact(run: "wandb.apis.public.Run", artifact_name: str) -> tuple[str, bool]:
@@ -519,8 +587,21 @@ def delete_runs(
         batch_num = batch_start // batch_size + 1
         logging.info(f"Deleting batch {batch_num} ({len(batch)} runs, {total_deleted}/{len(runs)} done so far) ...")
 
+        # Step 1: If artifacts should be removed, purge them first per-run
+        # to avoid the server-side "context deadline exceeded" timeout.
+        if delete_artifacts_too:
+            for r in batch:
+                art_result = _purge_run_artifacts(
+                    r, max_workers=max_workers, batch_size=batch_size, dry_run=False,
+                )
+                if art_result.deleted:
+                    logging.info(f"  Purged {len(art_result.deleted)} artifact(s) for run {r.id}.")
+                if art_result.failed:
+                    logging.warning(f"  {len(art_result.failed)} artifact deletion(s) failed for run {r.id}.")
+
+        # Step 2: Delete the runs themselves (artifacts already removed above).
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
-            futures = {pool.submit(_delete_single_run, r, delete_artifacts_too): r for r in batch}
+            futures = {pool.submit(_delete_single_run, r, False): r for r in batch}
             for future in as_completed(futures):
                 run_id, success, msg = future.result()
                 if success:
