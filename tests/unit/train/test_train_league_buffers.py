@@ -138,6 +138,7 @@ def _make_config(timesteps: int) -> LeagueTrainingConfig:
         train_frequency=1,
         checkpoint_frequency=1000,
         action_repeats=1,
+        num_workers=1,
         agent_filename="agent",
         no_display=True,
         log_level="INFO",
