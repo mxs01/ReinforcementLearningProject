@@ -118,7 +118,7 @@ class TD3Agent(AbstractActorCriticAgent):
         self._initialize_target_networks()
 
         # Initialize learning rate warmup schedulers for all optimizers
-        self._init_lr_schedulers()
+        # self._init_lr_schedulers() # not in combination with A-TD3
 
         self._initialize_target_networks()
 

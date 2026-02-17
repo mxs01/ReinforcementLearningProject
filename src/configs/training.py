@@ -24,7 +24,6 @@ class BaseConfig:
     opponent_model_dir: str
     opponent_model_filename: str
     apply_custom_opponent: bool
-    num_workers: int = 1
 
 
 @dataclass
@@ -41,6 +40,7 @@ class TrainingConfig(BaseConfig):
             train_frequency (int): Frequency of training steps.
             checkpoint_frequency (int): Frequency to save model checkpoints.
             action_repeats (int): Number of times to repeat each action in the environment.
+            num_workers (int): Number of parallel workers for training.
     """
 
     agent: AgentConfig
@@ -53,6 +53,7 @@ class TrainingConfig(BaseConfig):
     train_frequency: int
     checkpoint_frequency: int
     action_repeats: int
+    num_workers: int
 
 
 @dataclass

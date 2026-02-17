@@ -29,6 +29,10 @@ def train_worker(rank: int, config: TrainingConfig, global_network: TD3Agent, st
     if rank_0_worker and ENABLE_WANDB_LOGGING:  # only worker 0 logs
         wandb.init(project=PROJECT_NAME, entity=ENTITY_NAME, config=vars(config), job_type="training", reinit=True, settings=wandb.Settings(init_timeout=120))
         logging.info(f"Rank 0: WandB initialized with run-id {wandb.run.id}")
+        wandb.define_metric("train/reward", summary="max")
+        wandb.define_metric("eval/mean_reward", summary="max")
+        wandb.define_metric("eval/win_rate", summary="max")
+        wandb.define_metric("train/loss", summary="min")
     else:
         os.environ["WANDB_MODE"] = "disabled"  # disable logging for other workers
 
@@ -55,11 +59,6 @@ def main() -> None:
     """Entry point for training RL Agent"""
     config = TrainingCLIParser().parse_to_dataclass()
     setup_logger(config.log_level, config.file_logging)
-
-    wandb.define_metric("train/reward", summary="max")
-    wandb.define_metric("eval/mean_reward", summary="max")
-    wandb.define_metric("eval/win_rate", summary="max")
-    wandb.define_metric("train/loss", summary="min")
 
     for key, value in vars(config).items():
         logging.info(f"{key:<15}: {value!s:>10}")
@@ -108,6 +107,10 @@ def main() -> None:
 
     else:
         wandb.init(project=PROJECT_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING, config=vars(config), job_type="training")
+        wandb.define_metric("train/reward", summary="max")
+        wandb.define_metric("eval/mean_reward", summary="max")
+        wandb.define_metric("eval/win_rate", summary="max")
+        wandb.define_metric("train/loss", summary="min")
         logging.info("Initializing agents")
         agent = init_agent(agent_config=config.agent, train_env=train_env, eval_env=eval_env, state_dim=state_shape, action_dim=(action_dim,))
 

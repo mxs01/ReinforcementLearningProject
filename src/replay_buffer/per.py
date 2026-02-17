@@ -8,12 +8,12 @@ from replay_buffer import AbstractReplayBuffer
 
 
 class PERBuffer(AbstractReplayBuffer):
-    def __init__(self, buffer_size: int, state_dim: tuple, action_dim: tuple, alpha: float = 0.6, seq_length: int = 1):
+    def __init__(self, buffer_size: int, state_dim: tuple, action_dim: tuple, alpha_buffer: float = 0.6, seq_length: int = 1):
         super().__init__(buffer_size)
 
         self.current_size = 0
         self.next_idx = 0
-        self.alpha = alpha  # how much prioritization is used
+        self.alpha_buffer = alpha_buffer  # how much prioritization is used
         self.seq_length = seq_length  # sequence length sampled from the buffer
 
         self.action_dim = action_dim if isinstance(action_dim, tuple) else (action_dim,)
@@ -44,7 +44,7 @@ class PERBuffer(AbstractReplayBuffer):
             raise ValueError("Not enough samples in the replay buffer.")
 
         # Compute probabilities of sampling transitions
-        # probabilities = self.priorities[:(self.current_size-self.seq_length)] ** self.alpha
+        # probabilities = self.priorities[:(self.current_size-self.seq_length)] ** self.alpha_buffer
 
         # zero_prob_mask = np.arange(self.next_idx - self.seq_length + 1, self.next_idx + 1) % self.buffer_size
         # probabilities[zero_prob_mask] = 0
@@ -52,7 +52,7 @@ class PERBuffer(AbstractReplayBuffer):
         # probabilities /= probabilities.sum()
 
         valid_sampling_range = self.current_size - self.seq_length
-        probabilities = self.priorities[:valid_sampling_range] ** self.alpha
+        probabilities = self.priorities[:valid_sampling_range] ** self.alpha_buffer
 
         # 2. Identify the 'Danger Zone' (transitions bridging old and new data).
         # The transitions starting within seq_length steps before next_idx are 'broken'.
