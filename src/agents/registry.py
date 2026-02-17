@@ -60,7 +60,9 @@ def transform_dict_to_agent_config(agent_dict: dict) -> AgentConfig:
         return AgentConfig(**agent_dict)
 
 
-def init_agent(agent_config: AgentConfig | dict, state_dim: tuple, action_dim: tuple, train_env: Optional[gym.Env], eval_env: Optional[gym.Env], checkpoint: Checkpoint=None) -> AbstractAgent:
+def init_agent(
+    agent_config: AgentConfig | dict, state_dim: tuple, action_dim: tuple, train_env: Optional[gym.Env], eval_env: Optional[gym.Env], checkpoint: Checkpoint = None
+) -> AbstractAgent:
     """Dynamic Initialization for RL Agent based on string
 
     Args:
@@ -84,10 +86,8 @@ def init_agent(agent_config: AgentConfig | dict, state_dim: tuple, action_dim: t
     try:
         agent_class: type[AbstractAgent] = AGENT_REGISTRY[mode]
     except KeyError:
-        raise ValueError(
-            f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
-    agent = agent_class(agent_config=agent_config, state_dim=state_dim, action_dim=action_dim,
-                        train_env=train_env, eval_env=eval_env)
+        raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
+    agent = agent_class(agent_config=agent_config, state_dim=state_dim, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
     if checkpoint is not None:
         agent.load_checkpoint(checkpoint)
     return agent

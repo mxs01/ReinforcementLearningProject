@@ -11,7 +11,7 @@ def load_checkpoint(filepath: str) -> dict:
     Returns:
             dict: Loaded checkpoint data.
     """
-    checkpoint = torch.load(filepath, map_location=torch.device('cpu'))
+    checkpoint = torch.load(filepath, map_location=torch.device("cpu"))
     # Remove step if present, not needed for loading
     checkpoint.pop("step", None)
     return Checkpoint(**checkpoint)

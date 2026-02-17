@@ -6,19 +6,13 @@ from configs import TrainingConfig
 import logging
 
 
-def train(
-    train_env: gym.Env,
-    replay_buffer: AbstractReplayBuffer,
-    agent: AbstractAgent,
-    config: TrainingConfig,
-    logging_enabled: bool = True
-) -> AbstractAgent:
+def train(train_env: gym.Env, replay_buffer: AbstractReplayBuffer, agent: AbstractAgent, config: TrainingConfig, logging_enabled: bool = True) -> AbstractAgent:
     logging.info("Starting training loop...")
 
     # reset the environment to get the initial state
     state, _ = train_env.reset()
     rewards = [0.0]
-    
+
     for step in range(config.timesteps):
         action, _ = agent.select_action(state=state)
         total_reward_for_action = 0.0
@@ -59,7 +53,7 @@ def train(
                 batch = replay_buffer.sample_batch(batch_size=config.batch_size)
                 # train the policy network
                 loss, _ = agent.training_step(batch=batch, step=step)
-                    
+
         if step % config.checkpoint_frequency == 0 and step > 0 and logging_enabled:
             agent.save_checkpoint(artifact_name=config.agent.agent_mode, step=step, seeds=TRAINING_SEEDS)
 

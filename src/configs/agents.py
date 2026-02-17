@@ -71,6 +71,7 @@ class SACAgentConfig(AgentCriticConfig):
     alpha_lr: float = 1e-4
     target_entropy: Optional[float] = None
 
+
 @dataclass
 class TD3AgentConfig(AgentCriticConfig):
     """Configuration dataclass for TD3 Agent
@@ -86,7 +87,7 @@ class TD3AgentConfig(AgentCriticConfig):
     policy_noise: float = 0.2
     noise_clip: float = 0.5
     policy_update_freq: int = 2
-    
+
 
 @dataclass
 class A_TD3AgentConfig(AgentCriticConfig):

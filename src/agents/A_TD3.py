@@ -24,8 +24,16 @@ def _truncate_weights(ratio: float, param1: float, param2: float) -> float:
 
 
 class ATD3Agent(TD3Agent):
-    def __init__(self, agent_config: TD3AgentConfig, state_dim: tuple, action_dim: tuple,
-                 train_env: gym.Env, eval_env: gym.Env, global_network=None, logging_enabled: bool = False) -> None:
+    def __init__(
+        self,
+        agent_config: TD3AgentConfig,
+        state_dim: tuple,
+        action_dim: tuple,
+        train_env: gym.Env,
+        eval_env: gym.Env,
+        global_network: TD3Agent = None,
+        logging_enabled: bool = False,
+    ) -> None:
         super().__init__(agent_config, state_dim, action_dim, train_env, eval_env)
         """Constructor for an A-TD3 Agent
 
@@ -40,7 +48,7 @@ class ATD3Agent(TD3Agent):
         """
         self.global_network = global_network
         self.logging_enabled = logging_enabled  # only log one worker
-        
+
         # check if agent use adaptive weights for actor
         self._adaptive_weights_actor = bool(self.agent_config.adaptive_weights_actor)
         if self._adaptive_weights_actor:
@@ -61,21 +69,21 @@ class ATD3Agent(TD3Agent):
             netw (str): name of the network to push
         """
         if self.global_network is None:
-            self.optimizers[netw].step() # do local step
+            self.optimizers[netw].step()  # do local step
             return
         else:
             for local_params, global_params in zip(self.networks[netw].parameters(), self.global_network.networks[netw].parameters()):
                 if local_params.grad is not None:
-                    global_params._grad = local_params.grad.clone().to(global_params.device) # copy local gradients in global one
-                
-            self.global_network.optimizers[netw].step() # do global step
-            
+                    global_params._grad = local_params.grad.clone().to(global_params.device)  # copy local gradients in global one
+
+            self.global_network.optimizers[netw].step()  # do global step
+
             with torch.no_grad():
-                self.networks[netw].load_state_dict(self.global_network.networks[netw].state_dict()) # update local network with global one
+                self.networks[netw].load_state_dict(self.global_network.networks[netw].state_dict())  # update local network with global one
 
     def _update_reward_actor(self, R_t: float) -> None:
         """Update the global weighted average reward value of the actor.
-        
+
         Args:
             R_t (float): reward value at time t
         """
@@ -85,30 +93,30 @@ class ATD3Agent(TD3Agent):
 
     def _compute_adaptive_actor_weight(self, R_t: float) -> float:
         """Return the adaptive actor weights.
-        
+
         Args:
             R_t (float): reward value at t
-            
+
         Returns:
             float: adaptive weights for actor update
         """
         if self._reward_actor_idx == 0:
             return 1.0
-        correction_bias = 1.0 - (self.agent_config.smoothing_coeff_beta_actor ** self._reward_actor_idx)
+        correction_bias = 1.0 - (self.agent_config.smoothing_coeff_beta_actor**self._reward_actor_idx)
         if correction_bias <= 0:
             return 1.0
         R_n = self._reward_actor / correction_bias
-        
+
         if math.isfinite(R_n) and R_n != 0:
             ratio = R_t / R_n
         else:
             ratio = 1.0
-            
+
         return _truncate_weights(ratio, self.agent_config.actor_weight_xi1, self.agent_config.actor_weight_xi2)
 
     def _update_tderrors_critics(self, L_t1: float, L_t2: float) -> None:
         """Update the TD errors for both critics.
-        
+
         Args:
             L_t1 (float): TD error for critic 1 at t
             L_t2 (float): TD error for critic 2 at t
@@ -119,17 +127,17 @@ class ATD3Agent(TD3Agent):
 
     def _compute_adaptive_critics_weight(self, L_t1: float, L_t2: float) -> tuple[float, float]:
         """Return the adaptive weights for both critics.
-        
+
         Args:
             L_t1 (float): TD error for critic 1 at t
             L_t2 (float): TD error for critic 2 at t
-            
+
         Returns:
             tuple[float, float]: adaptive weights for critic 1 and critic 2 updates
         """
         if self._tderror_critic_idx == 0:
             return 1.0, 1.0
-        correction_bias = 1.0 - (self.agent_config.smoothing_coeff_beta_critic ** self._tderror_critic_idx)
+        correction_bias = 1.0 - (self.agent_config.smoothing_coeff_beta_critic**self._tderror_critic_idx)
         if correction_bias <= 0:
             return 1.0, 1.0
         L_t_1 = self._tderror_critic_1 / correction_bias
@@ -142,8 +150,10 @@ class ATD3Agent(TD3Agent):
             ratio_L_t_2 = L_t2 / L_t_2
         else:
             ratio_L_t_2 = 1.0
-            
-        return _truncate_weights(ratio_L_t_1, self.agent_config.critic_weight_eta1, self.agent_config.critic_weight_eta2), _truncate_weights(ratio_L_t_2, self.agent_config.critic_weight_eta1, self.agent_config.critic_weight_eta2)
+
+        return _truncate_weights(ratio_L_t_1, self.agent_config.critic_weight_eta1, self.agent_config.critic_weight_eta2), _truncate_weights(
+            ratio_L_t_2, self.agent_config.critic_weight_eta1, self.agent_config.critic_weight_eta2
+        )
 
     def _update_policy_network(self, states: torch.Tensor, weights_actor: float = 1.0) -> torch.Tensor:
         """Policy network update step.
@@ -156,17 +166,17 @@ class ATD3Agent(TD3Agent):
             torch.Tensor: policy network loss
         """
         q = self.networks["critic_1"](states, self.networks["policy"](states))
-        loss = -(weights_actor * q.mean()) # if no adaptive actor weighting, then we just multiply by 1
+        loss = -(weights_actor * q.mean())  # if no adaptive actor weighting, then we just multiply by 1
         self.optimizers["policy"].zero_grad()
         loss.backward()
         self._push_to_global("policy")
         return loss
-    
+
     def _update_critic_networks(
         self, states: torch.Tensor, actions: torch.Tensor, bellmann_target: torch.Tensor, weights: torch.Tensor = None
     ) -> tuple[torch.Tensor, torch.Tensor, float | None, float | None]:
         """Update the two critic networks.
-        
+
         Args:
             states (torch.Tensor): batch of current states
             actions (torch.Tensor): batch of current actions
@@ -208,17 +218,16 @@ class ATD3Agent(TD3Agent):
         weights_critic_1 = weights_critic_1 if self._adaptive_weights_critic else None
         weights_critic_2 = weights_critic_2 if self._adaptive_weights_critic else None
         return loss_q1, loss_q2, weights_critic_1, weights_critic_2
-    
+
     def _update_global_target_network(self) -> None:
-        """Update the target networks from the global network with soft updates
-        """
+        """Update the target networks from the global network with soft updates"""
         if self.global_network is not None:
             networks = [("target_policy", "policy"), ("target_critic_1", "critic_1"), ("target_critic_2", "critic_2")]
             for target_netw, global_netw in networks:
                 with torch.no_grad():
                     for local_params, global_params in zip(self.networks[target_netw].parameters(), self.global_network.networks[global_netw].parameters()):
-                        local_params.data.copy_(self.agent_config.tau * global_params.data + (1 - self.agent_config.tau) * local_params.data) # soft update
-           
+                        local_params.data.copy_(self.agent_config.tau * global_params.data + (1 - self.agent_config.tau) * local_params.data)  # soft update
+
     def _train(
         self, states: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_states: torch.Tensor, dones: torch.Tensor, weights: torch.Tensor = None
     ) -> tuple[dict, np.ndarray]:
@@ -253,9 +262,7 @@ class ATD3Agent(TD3Agent):
             avg_q_value = target_q_min.mean().item()
 
         # update the critic networks
-        loss_q1, loss_q2, weights_critic_1, weights_critic_2 = self._update_critic_networks(
-            states, actions, bellmann_target, weights=weights
-        )
+        loss_q1, loss_q2, weights_critic_1, weights_critic_2 = self._update_critic_networks(states, actions, bellmann_target, weights=weights)
 
         if self._adaptive_weights_actor:
             self._update_reward_actor(rewards.mean().item())
@@ -287,7 +294,7 @@ class ATD3Agent(TD3Agent):
             metrics["loss"] = (loss_q1 + loss_q2).item()
 
         return metrics, td_errors
-    
+
     def training_step(self, batch: np.ndarray, step: int, weights: torch.Tensor = None) -> tuple[float, np.ndarray]:
         """Wrapper to ensure consistent W&B logging
 

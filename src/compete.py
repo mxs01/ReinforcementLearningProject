@@ -20,13 +20,11 @@ load_dotenv()
 class CompetitionAgentWrapper(Agent):
     def __init__(self, path_downloaded_models_dir: str, model_filename: str):
         super().__init__()
-        self.device = torch.device(
-            "cuda" if torch.cuda.is_available() else "cpu")
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.model_file = f"{model_filename}.pth"
         model_path = os.path.join(path_downloaded_models_dir, self.model_file)
 
-        checkpoint_dict = torch.load(
-            model_path, map_location=self.device, weights_only=False)
+        checkpoint_dict = torch.load(model_path, map_location=self.device, weights_only=False)
 
         checkpoint_dict.pop("step", None)
 
@@ -64,8 +62,7 @@ class CompetitionAgentWrapper(Agent):
 
     def on_end_game(self, result: bool, stats: list[float]) -> None:
         text_result = "won" if result else "lost"
-        print(
-            f"Game ended: {text_result} with my score: {stats[0]} against the opponent with score: {stats[1]}")
+        print(f"Game ended: {text_result} with my score: {stats[0]} against the opponent with score: {stats[1]}")
 
 
 # Function to initialize the agent.  This function is used with `launch_client` below,
@@ -93,14 +90,11 @@ def main() -> None:
     PORT = os.environ.get("COMPRL_SERVER_PORT", None)
     HOST = os.environ.get("COMPRL_SERVER_URL", None)
     if not HOST:
-        raise ValueError(
-            "COMPRL_SERVER_URL environment variable not set. Please set it to the competition server URL.")
+        raise ValueError("COMPRL_SERVER_URL environment variable not set. Please set it to the competition server URL.")
     if not PORT:
-        raise ValueError(
-            "COMPRL_SERVER_PORT environment variable not set. Please set it to the competition server port.")
+        raise ValueError("COMPRL_SERVER_PORT environment variable not set. Please set it to the competition server port.")
     if not TOKEN:
-        raise ValueError(
-            "COMPRL_TOKEN environment variable not set. Please set it to your competition access token.")
+        raise ValueError("COMPRL_TOKEN environment variable not set. Please set it to your competition access token.")
     launch_client(initialize_agent)
 
 

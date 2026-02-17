@@ -9,7 +9,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from agents.base import AbstractActorCriticAgent
-from typing import Optional, Dict
+from typing import Optional
 
 from configs.agents import TD3AgentConfig
 
@@ -90,6 +90,7 @@ class CriticNetwork(torch.nn.Module):
         state_action = torch.cat([state, action], dim=-1)
         return self.mlp(state_action)
 
+
 class TD3Agent(AbstractActorCriticAgent):
     def __init__(self, agent_config: TD3AgentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
         """Constructor for a TD3 Agent
@@ -120,7 +121,7 @@ class TD3Agent(AbstractActorCriticAgent):
         self._init_lr_schedulers()
 
         self._initialize_target_networks()
-        
+
     def _select_action_train(self, state: np.ndarray) -> tuple[torch.Tensor, Optional[torch.Tensor]]:
         """Select an action using the deterministic policy with exploration noise.
 
@@ -154,7 +155,7 @@ class TD3Agent(AbstractActorCriticAgent):
         action = action.clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
 
         return action
-    
+
     def _update_policy_network(self, states: torch.Tensor) -> torch.Tensor:
         """Policy network update step
 
@@ -164,14 +165,14 @@ class TD3Agent(AbstractActorCriticAgent):
         Returns:
             torch.Tensor: policy network loss
         """
-        
+
         loss = -self.networks["critic_1"](states, self.networks["policy"](states)).mean()
 
         self.optimizers["policy"].zero_grad()
         loss.backward()
         torch.nn.utils.clip_grad_norm_(self.networks["policy"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["policy"].step()
-    
+
         return loss
 
     def _update_critic_networks(

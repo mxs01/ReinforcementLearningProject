@@ -27,8 +27,7 @@ os.makedirs(COMPETITION_DIR, exist_ok=True)
 # offline: log to disk only
 # disabled: no logging
 # shared: for use in shared environments like Colab -> don't use this
-ENABLE_WANDB_LOGGING: Literal["online",
-                              "offline", "disabled", "shared"] = "online"
+ENABLE_WANDB_LOGGING: Literal["online", "offline", "disabled", "shared"] = "online"
 ARTIFACT_NAME = "agent"
 ################################ DON'T CHANGE THESE ######################################
 ENTITY_NAME = "reinforcement_learningws25"
@@ -86,8 +85,7 @@ SEEDS_DIR.mkdir(parents=True, exist_ok=True)
 #     3185374687,
 # ]
 
-TRAINING_SEEDS = np.loadtxt(
-    SEEDS_DIR / "evaluation_seeds_training.txt", dtype=np.uint32).astype(np.uint32).tolist()
+TRAINING_SEEDS = np.loadtxt(SEEDS_DIR / "evaluation_seeds_training.txt", dtype=np.uint32).astype(np.uint32).tolist()
 ##########################################################################################
 
 ################################ Evaluation Constants ######################################
