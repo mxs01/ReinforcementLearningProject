@@ -15,24 +15,30 @@ from configs.agents import TD3AgentConfig
 
 
 class ActorNetwork(nn.Module):
-    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray) -> None:
+    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: Optional[list[int]] = None) -> None:
         """Implementation of an Actor Network as descibed in Addressing Function Approximation Error in Actor-Critic Methods (Fujimoto et al., 2018)
 
         Args:
             state_dim (np.ndarray): State dimension of the environment
             action_dim (np.ndarray): Continuous action dimension of the environment
+            hidden_sizes (list[int]): List of hidden layer sizes. Defaults to [400, 300].
 
         """
         super(ActorNetwork, self).__init__()
 
-        self.mlp = nn.Sequential(
-            nn.Linear(state_dim[0], 400),
-            nn.ReLU(),
-            nn.Linear(400, 300),
-            nn.ReLU(),
-            nn.Linear(300, action_dim[0]),
-            nn.Tanh(),
-        )
+        if hidden_sizes is None:
+            hidden_sizes = [400, 300]
+
+        layers = []
+        prev_size = state_dim[0]
+        for h in hidden_sizes:
+            layers.append(nn.Linear(prev_size, h))
+            layers.append(nn.ReLU())
+            prev_size = h
+        layers.append(nn.Linear(prev_size, action_dim[0]))
+        layers.append(nn.Tanh())
+
+        self.mlp = nn.Sequential(*layers)
 
     def forward(self, states: torch.Tensor) -> torch.Tensor:
         """Forward pass.
@@ -47,17 +53,29 @@ class ActorNetwork(nn.Module):
 
 
 class CriticNetwork(torch.nn.Module):
-    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray) -> None:
+    def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: Optional[list[int]] = None) -> None:
         """Implementation of a Critic Network as descibed in Addressing Function Approximation Error in Actor-Critic Methods (Fujimoto et al., 2018)
 
         Args:
             state_dim (np.ndarray): State dimension of the environment
             action_dim (np.ndarray): Continuous action dimension of the environment
+            hidden_sizes (list[int]): List of hidden layer sizes. Defaults to [400, 300].
 
         """
         super(CriticNetwork, self).__init__()
-        # Placeholder for actual network layers
-        self.mlp = nn.Sequential(nn.Linear(state_dim[0] + action_dim[0], 400), nn.ReLU(), nn.Linear(400, 300), nn.ReLU(), nn.Linear(300, 1))
+
+        if hidden_sizes is None:
+            hidden_sizes = [400, 300]
+
+        layers = []
+        prev_size = state_dim[0] + action_dim[0]
+        for h in hidden_sizes:
+            layers.append(nn.Linear(prev_size, h))
+            layers.append(nn.ReLU())
+            prev_size = h
+        layers.append(nn.Linear(prev_size, 1))
+
+        self.mlp = nn.Sequential(*layers)
 
     def forward(self, state: torch.Tensor, action: torch.Tensor) -> torch.Tensor:
         """Forward pass of q network
@@ -86,13 +104,21 @@ class TD3Agent(AbstractActorCriticAgent):
 
         self.count = 0
 
+        hidden_sizes = getattr(agent_config, "hidden_sizes", [400, 300])
+
         # fill the registry with the networks and their optimizers
-        self._register_component("policy", ActorNetwork, action_dim, state_dim, agent_config.policy_lr)
-        self._register_component("target_policy", ActorNetwork, action_dim, state_dim)
-        self._register_component("critic_1", CriticNetwork, action_dim, state_dim, agent_config.critic_lr)
-        self._register_component("critic_2", CriticNetwork, action_dim, state_dim, agent_config.critic_lr)
-        self._register_component("target_critic_1", CriticNetwork, action_dim, state_dim)
-        self._register_component("target_critic_2", CriticNetwork, action_dim, state_dim)
+        self._register_component("policy", ActorNetwork, action_dim, state_dim, agent_config.policy_lr, hidden_sizes=hidden_sizes)
+        self._register_component("target_policy", ActorNetwork, action_dim, state_dim, hidden_sizes=hidden_sizes)
+        self._register_component("critic_1", CriticNetwork, action_dim, state_dim, agent_config.critic_lr, hidden_sizes=hidden_sizes)
+        self._register_component("critic_2", CriticNetwork, action_dim, state_dim, agent_config.critic_lr, hidden_sizes=hidden_sizes)
+        self._register_component("target_critic_1", CriticNetwork, action_dim, state_dim, hidden_sizes=hidden_sizes)
+        self._register_component("target_critic_2", CriticNetwork, action_dim, state_dim, hidden_sizes=hidden_sizes)
+
+        # Synchronize target networks with online networks at initialization
+        self._initialize_target_networks()
+
+        # Initialize learning rate warmup schedulers for all optimizers
+        self._init_lr_schedulers()
 
     def _select_action_train(self, state: np.ndarray) -> tuple[torch.Tensor, Optional[torch.Tensor]]:
         """Select an action using the deterministic policy with exploration noise.
@@ -141,6 +167,7 @@ class TD3Agent(AbstractActorCriticAgent):
 
         self.optimizers["policy"].zero_grad()
         loss.backward()
+        torch.nn.utils.clip_grad_norm_(self.networks["policy"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["policy"].step()
         return loss
 
@@ -172,11 +199,13 @@ class TD3Agent(AbstractActorCriticAgent):
         # optimize soft q network 1
         self.optimizers["critic_1"].zero_grad()
         loss_q1.backward()
+        torch.nn.utils.clip_grad_norm_(self.networks["critic_1"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["critic_1"].step()
 
         # optimize soft q network 2
         self.optimizers["critic_2"].zero_grad()
         loss_q2.backward()
+        torch.nn.utils.clip_grad_norm_(self.networks["critic_2"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["critic_2"].step()
 
         return loss_q1, loss_q2

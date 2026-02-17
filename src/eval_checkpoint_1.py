@@ -8,7 +8,8 @@ from gymnasium.wrappers import RescaleAction
 import torch
 from agents import init_agent
 from utils.constants import ENTITY_NAME, EVALUATION_SEEDS, CHECKPOINT1_NAME
-from utils.custom_parser import AgentConfig, EvalCLIParser
+from configs import AgentConfig
+from utils.custom_parser import EvalCLIParser
 from utils.logger import setup_logger
 from utils.wb import download_model_artifact
 from configs.agents import Checkpoint

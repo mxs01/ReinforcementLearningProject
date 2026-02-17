@@ -1,6 +1,7 @@
 from .agents import AgentConfig, SACAgentConfig, TD3AgentConfig, Checkpoint
-from .training import TrainingConfig, EvalConfig
+from .training import TrainingConfig, EvalConfig, LeagueTrainingConfig
 from .replay_buffer import ReplayBufferConfig
+from .utils import create_agent_config
 
 __all__ = [
     "AgentConfig",
@@ -10,4 +11,6 @@ __all__ = [
     "TrainingConfig",
     "EvalConfig",
     "ReplayBufferConfig",
+    "LeagueTrainingConfig",
+    "create_agent_config",
 ]

@@ -8,7 +8,7 @@ from typing import Optional
 
 import gymnasium as gym
 import torch.nn as nn
-from utils.custom_parser import AgentConfig, SACAgentConfig, TD3AgentConfig
+from configs import AgentConfig, SACAgentConfig, TD3AgentConfig
 
 from agents import AbstractAgent
 from agents import __path__ as agents_path
