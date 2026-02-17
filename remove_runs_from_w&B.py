@@ -33,6 +33,7 @@ Delete all failed/crashed runs for a specific user:
 import argparse
 import logging
 import sys
+from datetime import datetime
 from pathlib import Path
 
 # Allow imports from src/
@@ -94,6 +95,7 @@ def main() -> None:
     run_parser.add_argument("--artifact-name", default=None, help="Only delete runs that logged an artifact containing this name (e.g. sac_selfplay)")
     run_parser.add_argument("--delete-artifacts", action="store_true", help="Also delete artifacts logged by each run")
     run_parser.add_argument("--failed-only", action="store_true", help="Only delete runs with state 'failed' or 'crashed'")
+    run_parser.add_argument("--created-before", default=None, help="Only delete runs created before this date (format: YYYY-MM-DD, e.g. 2026-01-10)")
 
     # --- all sub-command ---
     all_parser = subparsers.add_parser("all", help="Delete both artifacts and runs")
@@ -102,6 +104,7 @@ def main() -> None:
     all_parser.add_argument("--artifact-name", default=None, help="Only delete runs that logged an artifact containing this name")
     all_parser.add_argument("--keep-aliases", nargs="*", default=None, help="Aliases whose artifact versions should be preserved")
     all_parser.add_argument("--failed-only", action="store_true", help="Only delete runs with state 'failed' or 'crashed'")
+    all_parser.add_argument("--created-before", default=None, help="Only delete runs created before this date (format: YYYY-MM-DD, e.g. 2026-01-10)")
     all_parser.add_argument(
         "--delete-collection",
         action="store_true",
@@ -136,6 +139,9 @@ def main() -> None:
         _print_summary("Artifact Deletion", art_result)
 
     if args.command in ("runs", "all"):
+        created_before = None
+        if getattr(args, "created_before", None):
+            created_before = datetime.strptime(args.created_before, "%Y-%m-%d")
         run_result = delete_runs(
             entity=args.entity,
             project=args.project,
@@ -145,6 +151,7 @@ def main() -> None:
             artifact_name=getattr(args, "artifact_name", None),
             delete_artifacts_too=getattr(args, "delete_artifacts", False) or args.command == "all",
             failed_only=getattr(args, "failed_only", False),
+            created_before=created_before,
             dry_run=args.dry_run,
             max_workers=args.workers,
         )
