@@ -1,183 +1,290 @@
 """
 @author: Selina Mail
-@fileoverview: This module contains the training logic and the arguments parser for the training script.
+@fileoverview: This module contains the training logic and the arguments parser for the training script with an A_TD3 agent.
 """
+
 import gymnasium as gym
 import numpy as np
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
-from typing import Optional, Dict
 from agents.TD3 import TD3Agent
 from configs.agents import TD3AgentConfig
 import logging
 import wandb
+import math
 
-# --- Asynchronous ATD3 Agent ---
+
+def _truncate_weights(ratio: float, param1: float, param2: float) -> float:
+    """Truncate the weights."""
+    if not math.isfinite(ratio) or ratio <= 0:
+        return 1.0
+    if ratio < 1:
+        return max(param1, float(ratio))
+    return min(2.0 / (1.0 + math.exp(-ratio / 2.0)), param2)
+
 
 class ATD3Agent(TD3Agent):
-    def __init__(self, agent_config: TD3AgentConfig, state_dim: tuple, action_dim: tuple, 
-                 train_env: gym.Env, eval_env: gym.Env, global_agent=None, logging_enabled: bool = False) -> None:
+    def __init__(self, agent_config: TD3AgentConfig, state_dim: tuple, action_dim: tuple,
+                 train_env: gym.Env, eval_env: gym.Env, global_network=None, logging_enabled: bool = False) -> None:
         super().__init__(agent_config, state_dim, action_dim, train_env, eval_env)
-        self.global_agent = global_agent
-        self.logging_enabled = logging_enabled
+        """Constructor for an A-TD3 Agent
+
+        Args:
+            agent_config (TD3AgentConfig): configuration of the agent itself
+            state_dim (tuple): dimension of the state space
+            action_dim (tuple): dimension of the action space
+            train_env (gym.Env): the training gymnasium environment
+            eval_env (gym.Env): the evaluation gymnasium environment
+            global_network (Optional[TD3Agent]): reference to shared global network
+            logging_enabled (bool): whether to log training metrics to W&B
+        """
+        self.global_network = global_network
+        self.logging_enabled = logging_enabled  # only log one worker
         
-    def _soft_update(self, target_net: nn.Module, source_net: nn.Module, tau: float):
-        """
-        Implements the math for Lines 22 & 23:
-        target = tau * source + (1 - tau) * target
-        """
-        with torch.no_grad():
-            for target_p, source_p in zip(target_net.parameters(), source_net.parameters()):
-                # source_p.data is moved to target_p.device to avoid CUDA/CPU mismatches
-                target_p.data.copy_(
-                    tau * source_p.data.to(target_p.device) + (1.0 - tau) * target_p.data
-                )
+        # check if agent use adaptive weights for actor
+        self._adaptive_weights_actor = bool(self.agent_config.adaptive_weights_actor)
+        if self._adaptive_weights_actor:
+            self._reward_actor: float = 0.0
+            self._reward_actor_idx: int = 0
 
-    def _push_gradients_and_step(self, component_name: str):
+        # check if agent use adaptive weights for critic
+        self._adaptive_weights_critic = bool(self.agent_config.adaptive_weights_actor)
+        if self._adaptive_weights_critic:
+            self._tderror_critic_1: float = 0.0
+            self._tderror_critic_2: float = 0.0
+            self._tderror_critic_idx: int = 0
+
+    def _push_to_global(self, netw: str) -> None:
+        """Push local network parameters to the global network, do a global optimization step, and update local network with global one
+
+        Args:
+            netw (str): name of the network to push
         """
-        Refined for A-TD3: 
-        1. Local gradients -> Global Network.
-        2. Global Optimizer step.
-        3. Global Parameters --(Soft Update)--> Local Network.
-        """
-        if self.global_agent is None:
-            self.optimizers[component_name].step()
+        if self.global_network is None:
+            self.optimizers[netw].step() # do local step
             return
-
-        local_net = self.networks[component_name]
-        global_net = self.global_agent.networks[component_name]
-        global_opt = self.global_agent.optimizers[component_name]
-
-        # Step 1: Transfer gradients to global
-        for local_p, global_p in zip(local_net.parameters(), global_net.parameters()):
-            if local_p.grad is not None:
-                # Match device (CUDA/CPU) and clone grad
-                global_p._grad = local_p.grad.clone().to(global_p.device)
-
-        # Step 2: Update global parameters asynchronously
-        global_opt.step()
-
-        # --- LINE 16 / 21: Update local parameters (HARD UPDATE) ---
-        # The worker discards its local weights and copies the new global weights
-        with torch.no_grad():
-            local_net.load_state_dict(global_net.state_dict())
+        else:
+            for local_params, global_params in zip(self.networks[netw].parameters(), self.global_network.networks[netw].parameters()):
+                if local_params.grad is not None:
+                    global_params._grad = local_params.grad.clone().to(global_params.device) # copy local gradients in global one
+                
+            self.global_network.optimizers[netw].step() # do global step
             
-    def _update_target_networks(self):
-        """
-        Implements Lines 22-23 of the pseudocode.
-        Only the Global Agent needs to maintain these targets.
-        """
-        if self.global_agent is not None:
-            # The worker triggers the update on the global agent
-            tau = self.agent_config.tau
-            
-            # Line 22: Update Target Actor
-            self._soft_update(
-                self.global_agent.networks["target_policy"], 
-                self.global_agent.networks["policy"], 
-                tau
-            )
-            # Line 23: Update Target Critics
-            self._soft_update(
-                self.global_agent.networks["target_critic_1"], 
-                self.global_agent.networks["critic_1"], 
-                tau
-            )
-            self._soft_update(
-                self.global_agent.networks["target_critic_2"], 
-                self.global_agent.networks["critic_2"], 
-                tau
-            )
+            with torch.no_grad():
+                self.networks[netw].load_state_dict(self.global_network.networks[netw].state_dict()) # update local network with global one
 
-    def _update_policy_network(self, states: torch.Tensor) -> torch.Tensor:
-        loss = -self.networks["critic_1"](states, self.networks["policy"](states)).mean()
+    def _update_reward_actor(self, R_t: float) -> None:
+        """Update the global weighted average reward value of the actor.
+        
+        Args:
+            R_t (float): reward value at time t
+        """
+        beta = self.agent_config.smoothing_coeff_beta_actor
+        self._reward_actor = beta * self._reward_actor + (1.0 - beta) * R_t
+        self._reward_actor_idx += 1
+
+    def _compute_adaptive_actor_weight(self, R_t: float) -> float:
+        """Return the adaptive actor weights.
+        
+        Args:
+            R_t (float): reward value at t
+            
+        Returns:
+            float: adaptive weights for actor update
+        """
+        if self._reward_actor_idx == 0:
+            return 1.0
+        correction_bias = 1.0 - (self.agent_config.smoothing_coeff_beta_actor ** self._reward_actor_idx)
+        if correction_bias <= 0:
+            return 1.0
+        R_n = self._reward_actor / correction_bias
+        
+        if math.isfinite(R_n) and R_n != 0:
+            ratio = R_t / R_n
+        else:
+            ratio = 1.0
+            
+        return _truncate_weights(ratio, self.agent_config.actor_weight_xi1, self.agent_config.actor_weight_xi2)
+
+    def _update_tderrors_critics(self, L_t1: float, L_t2: float) -> None:
+        """Update the TD errors for both critics.
+        
+        Args:
+            L_t1 (float): TD error for critic 1 at t
+            L_t2 (float): TD error for critic 2 at t
+        """
+        self._tderror_critic_1 = self.agent_config.smoothing_coeff_beta_critic * self._tderror_critic_1 + (1.0 - self.agent_config.smoothing_coeff_beta_critic) * L_t1
+        self._tderror_critic_2 = self.agent_config.smoothing_coeff_beta_critic * self._tderror_critic_2 + (1.0 - self.agent_config.smoothing_coeff_beta_critic) * L_t2
+        self._tderror_critic_idx += 1
+
+    def _compute_adaptive_critics_weight(self, L_t1: float, L_t2: float) -> tuple[float, float]:
+        """Return the adaptive weights for both critics.
+        
+        Args:
+            L_t1 (float): TD error for critic 1 at t
+            L_t2 (float): TD error for critic 2 at t
+            
+        Returns:
+            tuple[float, float]: adaptive weights for critic 1 and critic 2 updates
+        """
+        if self._tderror_critic_idx == 0:
+            return 1.0, 1.0
+        correction_bias = 1.0 - (self.agent_config.smoothing_coeff_beta_critic ** self._tderror_critic_idx)
+        if correction_bias <= 0:
+            return 1.0, 1.0
+        L_t_1 = self._tderror_critic_1 / correction_bias
+        L_t_2 = self._tderror_critic_2 / correction_bias
+        if math.isfinite(L_t_1) and L_t_1 != 0:
+            ratio_L_t_1 = L_t1 / L_t_1
+        else:
+            ratio_L_t_1 = 1.0
+        if math.isfinite(L_t_2) and L_t_2 != 0:
+            ratio_L_t_2 = L_t2 / L_t_2
+        else:
+            ratio_L_t_2 = 1.0
+            
+        return _truncate_weights(ratio_L_t_1, self.agent_config.critic_weight_eta1, self.agent_config.critic_weight_eta2), _truncate_weights(ratio_L_t_2, self.agent_config.critic_weight_eta1, self.agent_config.critic_weight_eta2)
+
+    def _update_policy_network(self, states: torch.Tensor, weights_actor: float = 1.0) -> torch.Tensor:
+        """Policy network update step.
+
+        Args:
+            states (torch.Tensor): batch of current states
+            weights_actor (float): optional weights for actor loss.
+
+        Returns:
+            torch.Tensor: policy network loss
+        """
+        q = self.networks["critic_1"](states, self.networks["policy"](states))
+        loss = -(weights_actor * q.mean()) # if no adaptive actor weighting, then we just multiply by 1
         self.optimizers["policy"].zero_grad()
         loss.backward()
-        self._push_gradients_and_step("policy")
+        self._push_to_global("policy")
         return loss
-
-    def _update_critic_networks(self, states, actions, bellmann_target, rewards, weights=None):
-        # Calculate current Q predictions
-        # q_1_pred = self.networks["critic_1"](states, actions)
-        # q_2_pred = self.networks["critic_2"](states, actions)
-
-        # # --- Reward-Ratio Weighting ---
-        # # We calculate the batch mean reward. For better stability, 
-        # # use a running average if your framework supports it.
-        # with torch.no_grad():
-        #     avg_reward = torch.mean(torch.abs(rewards)) + 1e-5
-        #     # Weight = Current Reward / Avg Reward
-        #     # We take abs to handle negative rewards in Hockey
-        #     reward_weights = torch.abs(rewards) / avg_reward
-        #     reward_weights = torch.clamp(reward_weights, min=0.1, max=10.0)
-        #     # Combine with PER weights (if any)
-        #     if weights is not None:
-        #         combined_weights = weights * reward_weights
-        #     else:
-        #         combined_weights = reward_weights
-
-        # # Calculate weighted MSE loss
-        # loss_q1 = (combined_weights * F.mse_loss(q_1_pred, bellmann_target, reduction="none")).mean()
-        # loss_q2 = (combined_weights * F.mse_loss(q_2_pred, bellmann_target, reduction="none")).mean()
-
-        # # Optimization
-        # self.optimizers["critic_1"].zero_grad()
-        # loss_q1.backward()
-        # self._push_gradients_and_step("critic_1")
-
-        # self.optimizers["critic_2"].zero_grad()
-        # loss_q2.backward()
-        # self._push_gradients_and_step("critic_2")
-
-        # return loss_q1, loss_q2
+    
+    def _update_critic_networks(
+        self, states: torch.Tensor, actions: torch.Tensor, bellmann_target: torch.Tensor, weights: torch.Tensor = None
+    ) -> tuple[torch.Tensor, torch.Tensor, float | None, float | None]:
+        """Update the two critic networks.
         
-        losses = []
-        for name in ["critic_1", "critic_2"]:
-            q_pred = self.networks[name](states, actions)
-            loss = F.mse_loss(q_pred, bellmann_target) if weights is None else \
-                   (weights * F.mse_loss(q_pred, bellmann_target, reduction="none")).mean()
-            
-            self.optimizers[name].zero_grad()
-            loss.backward()
-            self._push_gradients_and_step(name)
-            losses.append(loss)
-        return losses[0], losses[1]
+        Args:
+            states (torch.Tensor): batch of current states
+            actions (torch.Tensor): batch of current actions
+            bellmann_target (torch.Tensor): batch of bellmann targets
+            weights (torch.Tensor, optional): importance sampling weights for prioritized experience replay
 
-    def _train(self, states, actions, rewards, next_states, dones, weights=None):
-        self.count += 1
-        
-        # 1. Compute Bellman Target (standard TD3)
+        Returns:
+            tuple[torch.Tensor, torch.Tensor, float|None, float|None]: loss_q1, loss_q2, weights_critic_1, weights_critic_2.
+        """
+        q_1_pred = self.networks["critic_1"](states, actions)
+        q_2_pred = self.networks["critic_2"](states, actions)
         with torch.no_grad():
-            noise = (torch.randn_like(actions) * self.agent_config.policy_noise).clamp(
-                -self.agent_config.noise_clip, self.agent_config.noise_clip)
-            next_actions = (self.networks["target_policy"](next_states) + noise).clamp(-1, 1)
+            L_t1 = torch.abs(q_1_pred - bellmann_target).mean().item()
+            L_t2 = torch.abs(q_2_pred - bellmann_target).mean().item()
 
-            target_q = torch.min(
-                self.networks["target_critic_1"](next_states, next_actions),
-                self.networks["target_critic_2"](next_states, next_actions)
-            )
-            bellmann_target = self._compute_bellmann_target(rewards, dones, target_q)
+        weights_critic_1 = 1.0
+        weights_critic_2 = 1.0
+        if self._adaptive_weights_critic:
+            weights_critic_1, weights_critic_2 = self._compute_adaptive_critics_weight(L_t1, L_t2)
+            self._update_tderrors_critics(L_t1, L_t2)
 
-        # 2. Update Critics Asynchronously
-        loss_q1, loss_q2 = self._update_critic_networks(states, actions, bellmann_target, rewards, weights)
+        if weights is None:
+            loss_q1 = F.mse_loss(q_1_pred, bellmann_target)
+            loss_q2 = F.mse_loss(q_2_pred, bellmann_target)
+        else:
+            loss_q1 = (weights * F.mse_loss(q_1_pred, bellmann_target, reduction="none")).mean()
+            loss_q2 = (weights * F.mse_loss(q_2_pred, bellmann_target, reduction="none")).mean()
+
+        loss_q1 = weights_critic_1 * loss_q1
+        loss_q2 = weights_critic_2 * loss_q2
+
+        self.optimizers["critic_1"].zero_grad()
+        loss_q1.backward()
+        self._push_to_global("critic_1")
+        self.optimizers["critic_2"].zero_grad()
+        loss_q2.backward()
+        self._push_to_global("critic_2")
+
+        weights_critic_1 = weights_critic_1 if self._adaptive_weights_critic else None
+        weights_critic_2 = weights_critic_2 if self._adaptive_weights_critic else None
+        return loss_q1, loss_q2, weights_critic_1, weights_critic_2
+    
+    def _update_global_target_network(self) -> None:
+        """Update the target networks from the global network with soft updates
+        """
+        if self.global_network is not None:
+            networks = [("target_policy", "policy"), ("target_critic_1", "critic_1"), ("target_critic_2", "critic_2")]
+            for target_netw, global_netw in networks:
+                with torch.no_grad():
+                    for local_params, global_params in zip(self.networks[target_netw].parameters(), self.global_network.networks[global_netw].parameters()):
+                        local_params.data.copy_(self.agent_config.tau * global_params.data + (1 - self.agent_config.tau) * local_params.data) # soft update
+           
+    def _train(
+        self, states: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_states: torch.Tensor, dones: torch.Tensor, weights: torch.Tensor = None
+    ) -> tuple[dict, np.ndarray]:
+        """Training loop of the TD3 Network
+
+        Args:
+            states (torch.Tensor): batch of states
+            actions (torch.Tensor): batch of actions
+            rewards (torch.Tensor): batch of rewards
+            next_states (torch.Tensor): batch of next states
+            dones (torch.Tensor): batch of done flags
+            weights (torch.Tensor, optional): importance sampling weights for prioritized experience replay
+
+        Returns:
+            dict: training metrics to log to W&B
+        """
+
+        self.count += 1
+
+        with torch.no_grad():
+            # target policy smoothing
+            noise = (torch.randn_like(actions) * self.agent_config.policy_noise).clamp(-self.agent_config.noise_clip, self.agent_config.noise_clip)
+            next_actions = (self.networks["target_policy"](next_states) + noise).clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
+
+            # clipped double q-learning
+            target_q1 = self.networks["target_critic_1"](next_states, next_actions)
+            target_q2 = self.networks["target_critic_2"](next_states, next_actions)
+            target_q_min = torch.min(target_q1, target_q2)
+
+            # compute bellmann target with min of the two target q networks
+            bellmann_target = self._compute_bellmann_target(rewards, dones, target_q_min)
+            avg_q_value = target_q_min.mean().item()
+
+        # update the critic networks
+        loss_q1, loss_q2, weights_critic_1, weights_critic_2 = self._update_critic_networks(
+            states, actions, bellmann_target, weights=weights
+        )
+
+        if self._adaptive_weights_actor:
+            self._update_reward_actor(rewards.mean().item())
 
         metrics = {
             "loss_q1": loss_q1.item(),
             "loss_q2": loss_q2.item(),
-            "avg_q_value": target_q.mean().item(),
+            "avg_q_value": avg_q_value,
         }
-        # 3. Delayed Policy & Target Updates (Step 17)
+        if weights_critic_2 is not None and weights_critic_2 is not None:
+            metrics["critic_weights_1"] = weights_critic_2
+            metrics["critic_weights_2"] = weights_critic_1
+
+        with torch.no_grad():
+            td_errors = torch.abs(self.networks["critic_1"](states, actions) - bellmann_target).detach().cpu().numpy()
+
+        # delayed update of the policy and target network
         if self.count % self.agent_config.update_frequency == 0:
-            loss_p = self._update_policy_network(states)
-            self._update_target_networks() # Step 22-23
+            if self._adaptive_weights_actor:
+                weights_actor = self._compute_adaptive_actor_weight(rewards.mean().item())
+                metrics["actor_weights"] = weights_actor
+            else:
+                weights_actor = 1.0
+            loss_p = self._update_policy_network(states, weights_actor=weights_actor)
+            self._update_target_networks()
             metrics["loss_policy"] = loss_p.item()
             metrics["loss"] = (loss_q1 + loss_q2 + loss_p).item()
         else:
             metrics["loss"] = (loss_q1 + loss_q2).item()
-
-        with torch.no_grad():
-            td_errors = torch.abs(self.networks["critic_1"](states, actions) - bellmann_target).cpu().numpy()
 
         return metrics, td_errors
     

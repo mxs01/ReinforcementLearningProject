@@ -66,7 +66,6 @@ class SACAgentConfig(AgentCriticConfig):
     alpha_lr: float = 3e-4
     target_entropy: Optional[float] = None
 
-# Todo delete
 @dataclass
 class TD3AgentConfig(AgentCriticConfig):
     """Configuration dataclass for TD3 Agent
@@ -76,71 +75,45 @@ class TD3AgentConfig(AgentCriticConfig):
         policy_noise (float): Standard deviation of the noise added to the actions.
         noise_clip (float): Maximum value to clip the target policy noise.
         policy_update_freq (int): Frequency to update the policy network and the target networks.
-        alpha_bc (float): Scaling factor for BC.
-        eps_ppo (float): threshold for PPO.
     """
 
     exploration_noise: float = 0.1
     policy_noise: float = 0.2
     noise_clip: float = 0.5
     policy_update_freq: int = 2
-    alpha_bc: float = 2.5
-    eps_ppo: float = 0.2
-    alpha_entropy: float = 0.01
-    
-@dataclass
-class PL_TD3AgentConfig(AgentCriticConfig):
-    """Configuration dataclass for TD3 Agent
-
-    Attributes:
-        update_frequency(int): Frequency of target network updates.
-        exploration_noise (float): Standard deviation for the Gaussian exploration noise.
-        policy_noise (float): Standard deviation of noise added to actions from target policy.
-        noise_clip (float): Maximum noise value added to actions to actions from target policy.
-    """
-
-    update_frequency: int = 30
-    exploration_noise: float = 0.1
-    policy_noise: float = 0.2
-    noise_clip: float = 0.5
     
 
 @dataclass
 class A_TD3AgentConfig(AgentCriticConfig):
-    """Configuration dataclass for TD3 Agent
+    """Configuration dataclass for A-TD3 Agent
 
     Attributes:
         update_frequency(int): Frequency of target network updates.
         exploration_noise (float): Standard deviation for the Gaussian exploration noise.
         policy_noise (float): Standard deviation of noise added to actions from target policy.
         noise_clip (float): Maximum noise value added to actions to actions from target policy.
+        adaptive_weights_actor (bool): Bool to enable adaptive weights for actor updates.
+        smoothing_coeff_beta_actor (float): Smoothing coefficient of exponentially weighted average for actor updates in A-TD3.
+        actor_weight_xi1 (float): Truncation factor (min) for actor updates in A-TD3.
+        actor_weight_xi2 (float): Truncation factor (max) for actor updates in A-TD3.
+        adaptive_weights_critic (bool): Bool to enable adaptive weights for critic updates for A-TD3.
+        smoothing_coeff_beta_critic (float): Smoothing coefficient of exponentially weighted average for critic updates in A-TD3.
+        critic_weight_eta1 (float): Truncation factor (min) for critic updates in A-TD3.
+        critic_weight_eta2 (float): Truncation factor (max) for critic updates in A-TD3.
     """
 
     update_frequency: int = 30
     exploration_noise: float = 0.1
     policy_noise: float = 0.2
     noise_clip: float = 0.5
-    
-# Todo delete
-@dataclass
-class TD3_BC_PPO_LOSS_AgentConfig(AgentCriticConfig):
-    """Configuration dataclass for TD3_BC_PPO_LOSS Agent
-
-    Attributes:
-        exploration_noise (float): Standard deviation for the Gaussian exploration noise.
-        policy_noise (float): Standard deviation of the noise added to the actions.
-        noise_clip (float): Maximum value to clip the target policy noise.
-        policy_update_freq (int): Frequency to update the policy network and the target networks.
-        alpha_bc (float): Scaling factor for BC.
-        eps_ppo (float): threshold for PPO.
-    """
-
-    exploration_noise: float = 0.1
-    policy_noise: float = 0.2
-    noise_clip: float = 0.5
-    policy_update_freq: int = 2
-    alpha_bc: float = 2.5
-    eps_ppo: float = 0.2
+    adaptive_weights_actor: bool = False
+    smoothing_coeff_beta_actor: float = 0.99
+    actor_weight_xi1: float = 0.5
+    actor_weight_xi2: float = 1.5
+    adaptive_weights_critic: bool = False
+    smoothing_coeff_beta_critic: float = 0.99
+    critic_weight_eta1: float = 0.5
+    critic_weight_eta2: float = 1.5
 
 
 @dataclass

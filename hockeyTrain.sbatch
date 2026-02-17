@@ -56,7 +56,7 @@ fi
 ####
 singularity exec --nv --env WANDB_API_KEY=$WANDB_API_KEY --env WANDB_MODE=$WANDB_MODE --env WANDB_DIR=$WANDB_DIR rl_project.simg $VENV_PYTHON src/train_checkpoint_2.py --no_display \
                             --timesteps 2500000 \
-                            --agent_mode PL_TD3 \
+                            --agent_mode A_TD3 \
                             --batch_size 256 \
                             --replay_buffer PER \
                             --warmup_steps 30000 \

@@ -62,6 +62,7 @@ def main() -> None:
         replay_buffer=replay_buffer,
         agent=agent,
         config=config,
+        logging_enabled=True
     )
 
 

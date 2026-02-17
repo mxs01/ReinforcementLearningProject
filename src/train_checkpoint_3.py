@@ -79,6 +79,7 @@ def main() -> None:
         replay_buffer=replay_buffer,
         agent=agent,
         config=config,
+        logging_enabled=True
     )
 
     logging.info("Training completed. Start final excessive evaluation.")

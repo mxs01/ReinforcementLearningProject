@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 import logging
 from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS, OPPONENTS_MODEL_DIR
-from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig, TD3_BC_PPO_LOSS_AgentConfig, PL_TD3AgentConfig, A_TD3AgentConfig
+from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig
 from utils.constants import COMPETITION_DIR
 from dataclasses import fields
 
@@ -100,6 +100,23 @@ class TrainingCLIParser(BaseCLIParser):
         
         self.add_argument("--noise_clip", type=float, default=0.5,
                           help="Maximum noise value added to actions to actions from target policy.")
+
+        self.add_argument("--adaptive_weights_actor", action="store_true", default=False,
+                          help="Bool to enable adaptive weights for actor updates for A-TD3.")
+        self.add_argument("--smoothing_coeff_beta_actor", type=float, default=0.99,
+                          help="Smoothing coefficient of exponentially weighted average for actor updates in A-TD3.")
+        self.add_argument("--actor_weight_xi1", type=float, default=0.5,
+                          help="Truncation factor (min) for actor updates in A-TD3.")
+        self.add_argument("--actor_weight_xi2", type=float, default=1.5,
+                          help="Truncation factor (max) for actor updates in A-TD3.")
+        self.add_argument("--adaptive_weights_critic", action="store_true", default=False,
+                          help="Bool to enable adaptive weights for critic updates for A-TD3.")
+        self.add_argument("--smoothing_coeff_beta_critic", type=float, default=0.99,
+                          help="Smoothing coefficient of exponentially weighted average for critic updates in A-TD3.")
+        self.add_argument("--critic_weight_eta1", type=float, default=0.5,
+                          help="Truncation factor (min) for critic updates in A-TD3.")
+        self.add_argument("--critic_weight_eta2", type=float, default=1.5,
+                          help="Truncation factor (max) for critic updates in A-TD3.")
          
         # replay buffer arguments
         self.add_argument(
@@ -167,30 +184,6 @@ class TrainingCLIParser(BaseCLIParser):
                 tau=args.pop("tau"),
                 eval_frequency=args.pop("eval_frequency"),
             )
-        elif agent_mode == "TD3_BC_PPO_LOSS": #todo
-            agent_config = TD3_BC_PPO_LOSS_AgentConfig(
-                agent_mode=agent_mode,
-                agent_filename=args["agent_filename"],
-                policy_lr=args.pop("policy_lr"),
-                critic_lr=args.pop("critic_lr"),
-                gamma=args.pop("gamma"),
-                tau=args.pop("tau"),
-                eval_frequency=args.pop("eval_frequency"),
-            )
-        elif agent_mode == "PL_TD3":
-            agent_config = PL_TD3AgentConfig(
-                agent_mode=agent_mode,
-                agent_filename=args["agent_filename"],
-                policy_lr=args.pop("policy_lr"),
-                critic_lr=args.pop("critic_lr"),
-                gamma=args.pop("gamma"),
-                tau=args.pop("tau"),
-                eval_frequency=args.pop("eval_frequency"),
-                update_frequency=args.pop("update_frequency"),
-                exploration_noise=args.pop("exploration_noise"),
-                policy_noise=args.pop("policy_noise"),
-                noise_clip=args.pop("noise_clip"),
-            )
         elif agent_mode == "A_TD3":
             agent_config = A_TD3AgentConfig(
                 agent_mode=agent_mode,
@@ -204,22 +197,22 @@ class TrainingCLIParser(BaseCLIParser):
                 exploration_noise=args.pop("exploration_noise"),
                 policy_noise=args.pop("policy_noise"),
                 noise_clip=args.pop("noise_clip"),
+                adaptive_weights_actor=args.pop("adaptive_weights_actor"),
+                smoothing_coeff_beta_actor=args.pop("smoothing_coeff_beta_actor"),
+                actor_weight_xi1=args.pop("actor_weight_xi1"),
+                actor_weight_xi2=args.pop("actor_weight_xi2"),
+                adaptive_weights_critic=args.pop("adaptive_weights_critic"),
+                smoothing_coeff_beta_critic=args.pop("smoothing_coeff_beta_critic"),
+                critic_weight_eta1=args.pop("critic_weight_eta1"),
+                critic_weight_eta2=args.pop("critic_weight_eta2"),
             )
         else:
             agent_config = AgentConfig(agent_mode=args.pop(
                 "agent_mode"), agent_filename=args["agent_filename"])
-        buffer_name = args.pop("replay_buffer")
-        if buffer_name == "PRIORITIZED_LOGS":
-            kwargs = {
-                "alpha": args.pop("alpha", None),
-                "seq_length": args.pop("seq_length", None),
-            }
-        else:
-            kwargs = {}
         replay_buffer_config = ReplayBufferConfig(
-            buffer_name=buffer_name,
+            buffer_name=args.pop("replay_buffer"),
             buffer_size=args.pop("buffer_size"),
-            kwargs=kwargs
+            kwargs={}
         )
 
         unused_keys = set(args.keys() - {f.name for f in fields(TrainingConfig)})

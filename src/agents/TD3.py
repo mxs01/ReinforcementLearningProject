@@ -41,7 +41,7 @@ class ActorNetwork(nn.Module):
             states (torch.Tensor): input states
 
         Returns:
-            torch.Tensor: todo
+            torch.Tensor: selected actions
         """
         return self.mlp(states)
 
@@ -78,6 +78,8 @@ class TD3Agent(AbstractActorCriticAgent):
 
         Args:
             agent_config (TD3AgentConfig): configuration of the agent itself
+            state_dim (tuple): dimension of the state space
+            action_dim (tuple): dimension of the action space
             train_env (gym.Env): the training gymnasium environment
             eval_env (gym.Env): the evaluation gymnasium environment
         """
@@ -129,53 +131,22 @@ class TD3Agent(AbstractActorCriticAgent):
 
         return action
     
-    # todo
     def _update_policy_network(self, states: torch.Tensor) -> torch.Tensor:
-    # def _update_policy_network(self, states: torch.Tensor, buffer_actions: torch.Tensor) -> Dict[str, torch.Tensor]:
         """Policy network update step
 
         Args:
             states (torch.Tensor): batch of current states
 
         Returns:
-            #Dict[str, torch.Tensor]: policy loss, bc loss, policy difference
             torch.Tensor: policy network loss
         """
-        # todo
-        # actions = self.networks["policy"](states)
-        # q_vals = self.networks["critic_1"](states, actions)
-        
-        # # Calculate behavior cloning loss
-        # loss_bc = F.mse_loss(actions, buffer_actions)
-        
-        # with torch.no_grad():
-        #     old_actions = self.networks["target_policy"](states)
-
-        # # Trust Region Penalty
-        # policy_diff = torch.norm(actions - old_actions, p=2, dim=-1).mean()
-        # # Calculate ppo loss
-        # loss_trust_region = torch.clamp(policy_diff - self.agent_config.eps_ppo, min=0.0)
-        
-        # alpha = self.agent_config.alpha_bc /q_vals.abs().mean().detach()
-        
-        # loss = - alpha * q_vals.mean() + loss_bc + loss_trust_region
-        
-        # actions_pred = self.networks["policy"](states)
-        # q_vals = self.networks["critic_1"](states, actions_pred.unsqueeze(1).repeat(1, states.size(1), 1))
-        # loss = -q_vals.mean()
         
         loss = -self.networks["critic_1"](states, self.networks["policy"](states)).mean()
 
-        
         self.optimizers["policy"].zero_grad()
         loss.backward()
         self.optimizers["policy"].step()
-        
-        # return {
-        #     "loss_policy": loss,
-        #     "loss_bc": loss_bc.detach(),
-        #     "trust_region_diff": policy_diff.detach()
-        # }
+    
         return loss
 
     def _update_critic_networks(
