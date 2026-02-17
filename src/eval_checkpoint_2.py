@@ -7,7 +7,8 @@ import torch
 from agents import init_agent
 from opponents.utils import load_opponent_model
 from utils.constants import ENTITY_NAME, EVALUATION_SEEDS, PROJECT_NAME
-from utils.custom_parser import AgentConfig, EvalCLIParser
+from configs import AgentConfig
+from utils.custom_parser import EvalCLIParser
 from utils.logger import setup_logger
 from utils.wb import download_model_artifact
 from configs.agents import Checkpoint
@@ -20,17 +21,17 @@ from typing import Optional
 
 def main(prefix: Literal["eval", "test"] = "eval", agent: Optional[AbstractAgent] = None) -> None:
     """Main logic for the model evaluation"""
-    
+
     run_path_provided = "--run_path" in sys.argv
-    
+
     if agent is None and not run_path_provided:
         raise ValueError("You must provide an agent or a run path.")
-    
+
     config = EvalCLIParser().parse_to_dataclass()
     setup_logger(config.log_level, config.file_logging)
 
     eval_env = load_opponent_model(model_filename=config.opponent_model_filename, apply_custom_opponent=config.apply_custom_opponent)
-    
+
     if agent is None:
         logging.info(f"No agent provided. Downloading model from the run_path: {config.run_path}")
         artifact_dir = download_model_artifact(
@@ -65,8 +66,12 @@ def main(prefix: Literal["eval", "test"] = "eval", agent: Optional[AbstractAgent
             logging.error(f"State shape from checkpoint {state_shape} does not match eval env {eval_env.observation_space.shape}. Using eval env shape.")
             raise ValueError("State shape mismatch between checkpoint and eval environment.")
 
-        if action_dim != eval_env.action_space.shape and action_dim != eval_env.action_space.n:
-            logging.error(f"Action dim from checkpoint {action_dim} does not match eval env {eval_env.action_space.shape} or {eval_env.action_space.n}. Using eval env action dim.")
+        # Compare action_dim from checkpoint with eval env action space
+        # Box spaces have .shape, Discrete spaces have .n
+        env_action_shape = eval_env.action_space.shape
+        env_action_n = getattr(eval_env.action_space, "n", None)
+        if action_dim != env_action_shape and action_dim != env_action_n:
+            logging.error(f"Action dim from checkpoint {action_dim} does not match eval env {env_action_shape} or {env_action_n}. Using eval env action dim.")
             raise ValueError("Action dim mismatch between checkpoint and eval environment.")
 
         logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")
@@ -86,7 +91,7 @@ def main(prefix: Literal["eval", "test"] = "eval", agent: Optional[AbstractAgent
         )
 
         agent.load_checkpoint(checkpoint=checkpoint)
-    
+
     else:
         logging.info("Using passed agent for evaluation.")
 

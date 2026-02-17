@@ -1,0 +1,197 @@
+from typing import final, Optional, Literal, TypedDict
+from hockey.hockey_env import HockeyEnv
+import numpy as np
+from dataclasses import dataclass
+from league.orchestrator.base import Orchestrator
+from league.orchestrator.role_wrapper import RoleWrapper, MainExploiterRole
+
+# Default action repeats to match standard training behavior
+DEFAULT_ACTION_REPEATS = 2
+
+
+class EpisodeResult(TypedDict):
+    winner: Optional[int]
+    score_main: float
+    score_opponent: float
+    steps: int
+    transitions: list["TransitionState"]
+    snapshot_taken: bool
+    main_id: int
+    opponent_id: int
+
+
+@dataclass(frozen=True)
+class TransitionState:
+    state: np.ndarray
+    action: np.ndarray
+    reward: float
+    next_state: np.ndarray
+    done: bool
+
+
+class LeagueWorker:
+    def __init__(
+        self,
+        env: HockeyEnv,
+        orchestrator: Orchestrator,
+        role: Optional[RoleWrapper] = None,
+        action_repeats: int = DEFAULT_ACTION_REPEATS,
+    ) -> None:
+        self._env = env
+        self._orchestrator = orchestrator
+        self._transition: list[TransitionState] = []
+        self._role = role
+        self._action_repeats = action_repeats
+
+    def _determine_outcome(self, winner: Optional[int]) -> Literal["win", "draw", "loss"]:
+        """Determine game outcome based on the environment's winner flag.
+
+        Args:
+            winner: Integer from info["winner"]. 1 = player 1 wins,
+                    -1 = player 2 wins, 0 = draw, None = draw (fallback).
+        """
+        if winner == 1:
+            return "win"
+        elif winner == -1:
+            return "loss"
+        return "draw"
+
+    def _reset_transitions(self) -> None:
+        """Reset the transition list for a new episode."""
+        self._transition = []
+
+    @final
+    def run_episode(self, agent_id: int) -> EpisodeResult:
+        # Clear transitions from previous episode
+        self._reset_transitions()
+
+        # Reset returns (state, info) - state is from player 1 perspective
+        state, _ = self._env.reset()
+        done = False
+
+        # Initialize score accumulators
+        score_main = 0.0
+        score_opponent = 0.0
+        winner = None
+
+        # Sample opponent based on role or matchmaker
+        main_agent_id = agent_id
+        role_enum = self._role.role if self._role else None
+        opponent_agent_id = self.get_orchestrator().get_matchmaker().sample_opponent(role_enum, agent_id=main_agent_id)[1]
+
+        main_agent = self._orchestrator.get_opponent_pool().get_opponent(main_agent_id)
+        opponent_agent = self._orchestrator.get_opponent_pool().get_opponent(opponent_agent_id)
+
+        # Main agent stays in TRAIN mode for exploration during data collection!
+        # Only opponent is set to eval mode (deterministic behavior)
+        main_agent._set_model_to_train()
+        opponent_agent._set_model_to_eval()
+
+        steps = 0
+        while not done:
+            # Main agent (Player 1) sees the standard observation
+            obs_main = state
+
+            # Get main agent's action (frozen across action_repeats)
+            # Note: select_action returns (action, log_prob) tuple in train mode,
+            # but only action array in eval mode
+            action_main_result = main_agent.select_action(obs_main)
+
+            # Extract action array (handle both tuple and array returns)
+            action_main = action_main_result[0] if isinstance(action_main_result, tuple) else action_main_result
+
+            # Step environment with both actions combined
+            # Apply action_repeats to accumulate rewards (matching standard training)
+            # The opponent re-observes and re-acts each sub-step, matching how
+            # HockeyEnv_BasicOpponent internally re-computes opponent actions every step.
+            total_reward_for_action = 0.0
+            total_reward_opp_for_action = 0.0
+
+            for _ in range(self._action_repeats):
+                # Opponent (Player 2) re-observes the MIRRORED observation each sub-step
+                obs_opponent = self._env.obs_agent_two()
+                action_opponent_result = opponent_agent.select_action(obs_opponent)
+                action_opponent = action_opponent_result[0] if isinstance(action_opponent_result, tuple) else action_opponent_result
+
+                combined_action = np.hstack([action_main, action_opponent])
+                next_state, rewards, terminated, truncated, info = self._env.step(combined_action)
+                total_reward_for_action += rewards
+                total_reward_opp_for_action += self._env.get_reward_agent_two(self._env.get_info_agent_two())
+                done = terminated or truncated
+                if done:
+                    break
+
+            # Accumulate scores (use accumulated rewards from action_repeats)
+            score_main += total_reward_for_action
+            score_opponent += total_reward_opp_for_action
+
+            # Store transition with ACCUMULATED reward (critical for matching standard training!)
+            transition = TransitionState(state=obs_main, action=action_main, reward=total_reward_for_action, next_state=next_state, done=done)
+            self._transition.append(transition)
+
+            state = next_state
+            steps += 1
+            if done:
+                winner = info.get("winner", None)
+
+        # Update role statistics
+        if self._role is not None:
+            outcome = self._determine_outcome(winner)
+            self._role.update_stats(outcome)
+
+        self.get_orchestrator()._process_game_result(main_agent_id=main_agent_id, opponent_agent_id=opponent_agent_id, winner=winner)
+
+        # Check if snapshot should be taken based on role
+        snapshot_taken = False
+        if self._role is not None and self._role.should_snapshot():
+            self._orchestrator.snapshot(main_agent_id)
+            snapshot_taken = True
+
+        return {
+            "winner": winner,
+            "score_main": score_main,
+            "score_opponent": score_opponent,
+            "steps": steps,
+            "transitions": self._transition,
+            "snapshot_taken": snapshot_taken,
+            "main_id": main_agent_id,
+            "opponent_id": opponent_agent_id,
+        }
+
+    @final
+    def get_orchestrator(self) -> Orchestrator:
+        return self._orchestrator
+
+    @final
+    def get_env(self) -> HockeyEnv:
+        return self._env
+
+    @final
+    def get_transitions(self) -> list[TransitionState]:
+        return self._transition
+
+    @final
+    def get_role(self) -> Optional[RoleWrapper]:
+        return self._role
+
+    @final
+    def set_role(self, role: RoleWrapper) -> None:
+        self._role = role
+
+    def check_exploiter_reset(self) -> bool:
+        """Check if MainExploiter should reset to main agent weights."""
+        if self._role is None:
+            return False
+        if not isinstance(self._role, MainExploiterRole):
+            return False
+        return self._role.should_reset_to_main()
+
+    def reset_exploiter_stats(self) -> None:
+        """Reset exploiter stats after weight copy."""
+        if isinstance(self._role, MainExploiterRole):
+            self._role.reset_stats()
+
+    def close(self) -> None:
+        """Clean up environment."""
+        if self._env is not None:
+            self._env.close()

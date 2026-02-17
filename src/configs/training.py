@@ -67,3 +67,34 @@ class EvalConfig(BaseConfig):
     run_path: str
     download_dir: str
     tag: str
+
+
+@dataclass
+class LeagueTrainingConfig(TrainingConfig):
+    """Configuration for league-based training with AlphaStar-inspired architecture."""
+
+    # League structure
+    opponent_pool_size: int
+    initial_elo: float
+    k_factor: float
+    pfsp_epsilon: float
+    main_agent_snapshot_frequency: int
+
+    main_agent_id: int
+
+    # Main Exploiter settings
+    main_exploiter_reset_win_rate_threshold: float
+    main_exploiter_min_games_before_reset: int
+
+    # League Exploiter settings
+    league_exploiter_snapshot_win_rate_threshold: float
+    league_exploiter_min_games_before_snapshot: int
+
+    # Baseline evaluation settings (Hockey-One-v0)
+    eval_episodes: int
+    eval_frequency: int
+
+    # League toggles
+    enable_main_exploiter: bool
+    enable_league_exploiter: bool
+    disable_snapshots: bool

@@ -57,7 +57,7 @@ def main() -> None:
     # # Start the training loop with the provided configurations
     # raise NotImplementedError("Training loop is not implemented yet.")
 
-    train(
+    _ = train(
         train_env=train_env,
         replay_buffer=replay_buffer,
         agent=agent,

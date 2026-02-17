@@ -19,6 +19,7 @@ class PrioritizedReplayBuffer(AbstractReplayBuffer):
         self.max_priority = 1.0
 
     def add_experience(self, state: np.ndarray, action: np.ndarray, reward: float, next_state: np.ndarray, done: bool) -> None:
+        idx = self.next_idx  # capture index BEFORE super() increments it
         super().add_experience(state, action, reward, next_state, done)
         self.priorities[self.next_idx] = self.max_priority
         
@@ -46,3 +47,9 @@ class PrioritizedReplayBuffer(AbstractReplayBuffer):
         for idx, priority in zip(idxs, new_priorities):
             self.priorities[idx] = priority
             self.max_priority = max(self.max_priority, priority)
+
+    def clear(self) -> None:
+        """Reset buffer and priority arrays to initial empty state."""
+        super().clear()
+        self.priorities = np.zeros((self.buffer_size,), dtype=np.float32)
+        self.max_priority = 1.0

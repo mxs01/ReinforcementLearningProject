@@ -54,14 +54,10 @@ class CompetitionAgentWrapper(Agent):
 
     def get_step(self, obv: list[float]) -> list[float]:
         obs = np.array(obv, dtype=np.float32)
-        obs_tensor = torch.tensor(
-            obs, dtype=torch.float32, device=self.device).unsqueeze(0)
-        with torch.no_grad():
-            action = self.model.select_action(state=obs_tensor)
-
-        if isinstance(action, np.ndarray):
-            return action.flatten().tolist()
-        return action.detach().cpu().flatten().tolist()
+        # select_action in eval mode returns a plain numpy array (not a tuple),
+        # and internally handles unsqueeze, so pass the raw 1D observation.
+        action = self.model.select_action(state=obs)
+        return action.tolist()
 
     def on_start_game(self, game_id: int) -> None:
         print(f"Starting game {game_id}")

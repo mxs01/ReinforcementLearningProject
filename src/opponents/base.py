@@ -39,7 +39,7 @@ class TrainedOpponent:
         # policy_network returns (mu, log_std) tuple for SAC; use mu as deterministic action
         output = self.policy_network(x)
         if isinstance(output, tuple):
-            action = output[0].cpu().numpy()[0]  # mu is the first element
+            action = torch.tanh(output[0]).cpu().numpy()[0]  # mu is the first element
         else:
             action = output.cpu().numpy()[0]
         return np.clip(action, -1, 1)

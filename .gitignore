@@ -229,5 +229,5 @@ container/*
 
 
 tcml_runs/
-tcml_evals/
+tcml_evals/*
 *.out

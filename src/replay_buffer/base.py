@@ -81,3 +81,8 @@ class AbstractReplayBuffer(ABC):
             np.ndarray: Batch of sampled experiences
         """
         raise NotImplementedError("sample_batch method must be implemented in subclasses.")
+
+    def clear(self) -> None:
+        """Reset the buffer to its initial empty state."""
+        self.storage = [None] * self.buffer_size
+        self.next_idx = 0

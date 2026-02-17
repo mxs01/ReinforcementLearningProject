@@ -14,6 +14,7 @@ import torch
 import torch.nn as nn
 from dataclasses import asdict
 from configs import Checkpoint, AgentConfig
+from utils.utils import RunningRewardNormalizer
 import wandb
 
 
@@ -42,10 +43,14 @@ class AbstractAgent(ABC):
         self.networks = nn.ModuleDict()
         # optimizer registry
         self.optimizers = {}
+        # learning rate scheduler registry
+        self._lr_schedulers = {}
 
         # get the available devices
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self._eval_win_ratio = -1.0
+        # Reward normalizer to stabilize Q-value learning
+        self._reward_normalizer = RunningRewardNormalizer()
 
     @final
     def _sanity_check_networks(self) -> None:
@@ -78,7 +83,7 @@ class AbstractAgent(ABC):
             raise RuntimeError("A policy network has to exist for sampling the next actions")
 
     @final
-    def _register_component(self, name: str, network: type[nn.Module], action_dim: tuple, state_dim: tuple, lr: Optional[float] = None) -> None:
+    def _register_component(self, name: str, network: type[nn.Module], action_dim: tuple, state_dim: tuple, lr: Optional[float] = None, **kwargs: object) -> None:
         """Registration method to add networks and optimizers to the registries
 
         Args:
@@ -87,10 +92,10 @@ class AbstractAgent(ABC):
             action_dim (tuple): action dimension
             state_dim (tuple): state dimension
             lr (Optional[float], optional): learning rate. Defaults to None.
-            is_target (bool, optional): Flag which indicates if the network is target network. Defaults to False.
+            **kwargs: Additional keyword arguments passed to the network constructor.
         """
         # store model in networks registry with correct device
-        model = network(state_dim=state_dim, action_dim=action_dim).to(self.device)
+        model = network(state_dim=state_dim, action_dim=action_dim, **kwargs).to(self.device)
         self.networks[name] = model
 
         if lr is not None:
@@ -99,10 +104,35 @@ class AbstractAgent(ABC):
 
             # if we have found trainable parameters then we create an optimizer for those
             if params:
-                self.optimizers[name] = torch.optim.AdamW(params=params, lr=lr)
+                self.optimizers[name] = torch.optim.Adam(params=params, lr=lr)
                 logging.info(f"Added optimizer for network {name}")
             else:
                 logging.warning("No trainable parameters found")
+
+    @final
+    def _init_lr_schedulers(self) -> None:
+        """Initialize linear warmup LR schedulers for all registered optimizers.
+
+        Call this after all components are registered (i.e. at end of subclass __init__).
+        Warmup linearly ramps LR from 0 to the base LR over ``lr_warmup_steps`` training steps.
+        """
+        warmup_steps = getattr(self.agent_config, "lr_warmup_steps", 0)
+        if warmup_steps <= 0:
+            return
+
+        for name, optimizer in self.optimizers.items():
+
+            def lr_lambda(step: int, warmup: int = warmup_steps) -> float:
+                return min(1.0, (step + 1) / warmup)
+
+            self._lr_schedulers[name] = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+            logging.info(f"Added linear warmup scheduler ({warmup_steps} steps) for optimizer '{name}'")
+
+    @final
+    def _step_lr_schedulers(self) -> None:
+        """Step all registered LR schedulers (call once per training step)."""
+        for scheduler in self._lr_schedulers.values():
+            scheduler.step()
 
     @final
     def _initialize_target_networks(self) -> None:
@@ -191,6 +221,59 @@ class AbstractAgent(ABC):
         finally:
             self._set_model_to_train()
 
+    @final
+    def save_checkpoint_without_eval(
+        self,
+        artifact_name: str,
+        step: int,
+        avg_eval_reward: float = 0.0,
+        avg_eval_win_ratio: float = 0.0,
+    ) -> None:
+        """Save model and optimizer states as a W&B artifact without internal evaluation.
+
+        Use this when evaluation is handled externally (e.g., via LeagueEvaluator).
+
+        Args:
+            artifact_name (str): Name of the model artifact.
+            step (int): Training step number associated with checkpoint.
+            avg_eval_reward (float): Pre-computed average evaluation reward.
+            avg_eval_win_ratio (float): Pre-computed average win ratio.
+        """
+        try:
+            aliases = [f"step_{step}", "latest"]
+
+            is_best_model = avg_eval_win_ratio > self._eval_win_ratio
+
+            if is_best_model:
+                self._eval_win_ratio = avg_eval_win_ratio
+                aliases.append("best")
+
+            logging.info(f"Saving checkpoint at step {step}...")
+            with tempfile.TemporaryDirectory() as tmpdir:
+                model_name = f"{artifact_name}.pth"
+                unique_artifact_name = f"{artifact_name}-{wandb.run.id}.pth"
+
+                out_file = os.path.join(tmpdir, model_name)
+
+                checkpoint = {"step": step, **asdict(self._get_checkpoint_data())}
+
+                torch.save(checkpoint, out_file)
+
+                checkpoint_artifact = wandb.Artifact(
+                    name=unique_artifact_name,
+                    type="model",
+                    description="Trained RL Agent Model",
+                    metadata={"step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
+                )
+
+                checkpoint_artifact.add_file(out_file, name=model_name)
+
+                wandb.log_artifact(checkpoint_artifact, aliases=aliases)
+
+        except Exception as e:
+            logging.error(f"Failed to save checkpoint for step {step}: {e}")
+            raise RuntimeError(f"Failed to save checkpoint for step {step}: {e}")
+
     def _get_checkpoint_data(self) -> Checkpoint:
         """Create training checkpoint config
 
@@ -204,6 +287,18 @@ class AbstractAgent(ABC):
             networks_state_dict=self.networks.state_dict(),
             optimizers_state_dict={name: optim.state_dict() for name, optim in self.optimizers.items()},
         )
+
+    @final
+    def copy_weights_from(self, other: "AbstractAgent") -> None:
+        """Copy network weights from another agent.
+
+        This is used in league training to reset exploiters to the main agent's weights.
+
+        Args:
+            other (AbstractAgent): The agent to copy weights from.
+        """
+        self.networks.load_state_dict(other.networks.state_dict())
+        logging.info("Copied network weights from agent to current agent")
 
     def training_step(self, batch: np.ndarray, step: int, weights: torch.Tensor = None) -> tuple[float, np.ndarray]:
         """Wrapper to ensure consistent W&B logging
@@ -240,7 +335,15 @@ class AbstractAgent(ABC):
         next_states = torch.tensor(np.vstack(next_states), dtype=torch.float32, device=self.device)
         dones = torch.tensor(np.vstack(dones), dtype=torch.float32, device=self.device)
 
+        # Normalize rewards to prevent Q-value explosion from reward scale
+        normalize_rewards = getattr(self.agent_config, "normalize_rewards", True)
+        if normalize_rewards:
+            rewards = self._reward_normalizer.normalize(rewards)
+
         training_metrics, td_errors = self._train(states=states, actions=actions, rewards=rewards, next_states=next_states, dones=dones, weights=weights)
+
+        # Step learning rate warmup schedulers
+        self._step_lr_schedulers()
 
         if "loss" not in training_metrics:
             raise KeyError("Training metrics must include 'loss' key for logging.")
@@ -252,7 +355,7 @@ class AbstractAgent(ABC):
         for key, value in metrics.items():
             logging.info(f"{key:<20}: {value:>8.2f}")
 
-        wandb.log(metrics, step=step)
+        wandb.log(metrics)
         return training_metrics["loss"], td_errors
 
     def load_checkpoint(self, checkpoint: Checkpoint) -> None:
@@ -299,6 +402,7 @@ class AbstractAgent(ABC):
                 while True:
                     # rendering
                     # self._eval_env.render()
+                
                     action = self.select_action(state)
                     # swapped the actions here for right player
                     next_state, reward, terminated, truncated, info = self._eval_env.step(action)
@@ -426,7 +530,7 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
 
     @final
     def _compute_bellmann_target(self, rewards: torch.Tensor, dones: torch.Tensor, next_q_values: torch.Tensor) -> torch.Tensor:
-        """Compute the bellmann target
+        """Compute the bellmann target with Q-value clamping to prevent divergence.
 
         Args:
             rewards (torch.Tensor): batch of rewards
@@ -436,11 +540,15 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
         Returns:
             torch.Tensor: batch of bellmann targets
         """
-        return rewards + self.agent_config.gamma * (1 - dones) * next_q_values
+        q_clip = getattr(self.agent_config, "q_value_clip", 100.0)
+        target = rewards + self.agent_config.gamma * (1 - dones) * next_q_values
+        return torch.clamp(target, -q_clip, q_clip)
 
-    @final
     def _compute_soft_bellmann_target(self, rewards: torch.Tensor, dones: torch.Tensor, min_q_target: torch.Tensor, log_prob_next_actions: torch.Tensor) -> torch.Tensor:
-        """Compute the soft bellmann target
+        """Compute the soft bellmann target.
+
+        Subclasses (e.g. SAC) may override this to use a learned alpha instead
+        of the fixed ``agent_config.alpha``.
 
         Args:
             rewards (torch.Tensor): batch of rewards

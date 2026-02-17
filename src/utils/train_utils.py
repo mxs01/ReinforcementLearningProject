@@ -62,5 +62,5 @@ def train(
                     
         if step % config.checkpoint_frequency == 0 and step > 0 and logging_enabled:
             agent.save_checkpoint(artifact_name=config.agent.agent_mode, step=step, seeds=TRAINING_SEEDS)
-                
+
     return agent
