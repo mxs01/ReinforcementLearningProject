@@ -32,8 +32,7 @@ class OpponentPool:
     @final
     def get_opponent(self, agent_id: int) -> AbstractAgent:
         if agent_id not in self._agents_ids:
-            raise RuntimeError(
-                f"Agent id {agent_id} not found in opponent pool.")
+            raise RuntimeError(f"Agent id {agent_id} not found in opponent pool.")
         return self.agents[agent_id]
 
     @final
@@ -101,19 +100,15 @@ class OpponentPool:
             RuntimeError: If all agents are marked as never_delete.
         """
         # First try: non-milestone, non-never_delete agents
-        candidates = [
-            agent_id for agent_id in self._agents_ids if agent_id not in self.milestones and agent_id not in self.never_delete]
+        candidates = [agent_id for agent_id in self._agents_ids if agent_id not in self.milestones and agent_id not in self.never_delete]
 
         if not candidates:
             # Second try: milestone agents (but not never_delete)
-            candidates = [
-                agent_id for agent_id in self._agents_ids if agent_id in self.milestones and agent_id not in self.never_delete]
+            candidates = [agent_id for agent_id in self._agents_ids if agent_id in self.milestones and agent_id not in self.never_delete]
             if not candidates:
-                raise RuntimeError(
-                    "Cannot prune opponent pool: all agents are marked as never_delete. " "Increase max_pool_size or reduce never_delete agents.")
+                raise RuntimeError("Cannot prune opponent pool: all agents are marked as never_delete. " "Increase max_pool_size or reduce never_delete agents.")
 
-        deleted_agent_id = self._select_most_redundant(
-            candidates, payoff_matrix)
+        deleted_agent_id = self._select_most_redundant(candidates, payoff_matrix)
 
         if deleted_agent_id in self.milestones:
             self.milestones.remove(deleted_agent_id)
@@ -121,8 +116,7 @@ class OpponentPool:
         self.agents.pop(deleted_agent_id)
         self._agents_ids.remove(deleted_agent_id)
         self.available_ids.add(deleted_agent_id)
-        logging.info(
-            f"Pruned agent {deleted_agent_id} from opponent pool (redundancy-based)")
+        logging.info(f"Pruned agent {deleted_agent_id} from opponent pool (redundancy-based)")
         return deleted_agent_id
 
     @staticmethod

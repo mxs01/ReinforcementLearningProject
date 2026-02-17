@@ -500,7 +500,13 @@ def delete_runs(
             filters["$or"] = [{"state": s} for s in sorted(_FAILED_STATES)]
         if created_before:
             filters["created_at"] = {"$lt": created_before.isoformat()}
-        logging.info(f"Fetching runs from {entity}/{project}" + (f" (user={user})" if user else "") + (" (failed/crashed only)" if failed_only else "") + (f" (created before {created_before.isoformat()})" if created_before else "") + " ...")
+        logging.info(
+            f"Fetching runs from {entity}/{project}"
+            + (f" (user={user})" if user else "")
+            + (" (failed/crashed only)" if failed_only else "")
+            + (f" (created before {created_before.isoformat()})" if created_before else "")
+            + " ..."
+        )
         runs = list(api.runs(f"{entity}/{project}", filters=filters or None))
         logging.info(f"Fetched {len(runs)} run(s).")
 
