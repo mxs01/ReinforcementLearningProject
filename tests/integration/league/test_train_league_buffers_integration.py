@@ -141,6 +141,7 @@ def _make_config(timesteps: int) -> LeagueTrainingConfig:
         enable_main_exploiter=True,
         enable_league_exploiter=False,
         disable_snapshots=True,
+        num_workers=1,
     )
 
 
