@@ -214,7 +214,7 @@ class DistributionalSAC(SACAgent):
         # Element-wise Huber loss (kappa=1.0): computed directly on td_errors
         # to avoid PyTorch broadcasting warnings from smooth_l1_loss when
         # input and target have different shapes ([batch,N,1] vs [batch,1,N]).
-        abs_td = td_errors.detach().abs()
+        abs_td = td_errors.abs()
         huber_loss = torch.where(abs_td <= 1.0, 0.5 * td_errors.pow(2), abs_td - 0.5)
 
         # Quantile weights: |tau_i - 1(delta < 0)|
