@@ -260,7 +260,7 @@ class TD3Agent(AbstractActorCriticAgent):
             td_errors = torch.abs(self.networks["critic_1"](states, actions) - bellmann_target).detach().cpu().numpy()
 
         # delayed update of the policy and target network
-        if self.count % self.agent_config.policy_update_freq == 0:
+        if self.count % self.agent_config.update_frequency == 0:
             loss_p = self._update_policy_network(states)
             self._update_target_networks()
 
