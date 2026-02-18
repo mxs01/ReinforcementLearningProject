@@ -2,7 +2,7 @@
 @fileoverview: Module that contains all dataclass configurations for the agents.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 
@@ -36,7 +36,12 @@ class AgentCriticConfig(AgentConfig):
     critic_lr: float
     gamma: float
     tau: float
+    hidden_sizes: list[int] = field(default_factory=lambda: [256, 256])
     epsilon: float = 1e-6
+    q_value_clip: float = 100.0
+    grad_clip_norm: float = 1.0
+    normalize_rewards: bool = True
+    lr_warmup_steps: int = 1000
 
 
 @dataclass
@@ -54,11 +59,11 @@ class SACAgentConfig(AgentCriticConfig):
     """
 
     alpha: float = 0.2
-    log_lower_bound: float = -20.0
+    log_lower_bound: float = -5.0
     log_upper_bound: float = 2.0
     auto_alpha: bool = True
-    alpha_init: float = 0.2
-    alpha_lr: float = 3e-4
+    alpha_init: float = 0.5
+    alpha_lr: float = 1e-4
     target_entropy: Optional[float] = None
 
 

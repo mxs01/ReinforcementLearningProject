@@ -11,13 +11,15 @@ from utils.constants import DOWNLOADED_MODELS_DIR
 
 from configs import (
     ReplayBufferConfig,
-    RolloutBufferConfig,   # NEW
+    RolloutBufferConfig,
     TrainingConfig,
     EvalConfig,
     AgentConfig,
     SACAgentConfig,
     TD3AgentConfig,
-    PPOAgentConfig,        # NEW
+    PPOAgentConfig,
+    LeagueTrainingConfig,
+    create_agent_config
 )
 
 
@@ -47,10 +49,22 @@ class TrainingCLIParser(BaseCLIParser):
 
         # --- general/off-policy hyperparameters (existing) ---
         self.add_argument("--batch_size", type=int, default=128, help="Batch size for training.")
-        self.add_argument("--policy_lr", type=float, default=0.001, help="Learning rate for the policy optimizer.")
-        self.add_argument("--critic_lr", type=float, default=0.001, help="Learning rate for the critic optimizer.")
-        self.add_argument("--tau", type=float, default=0.005, help="Polyak averaging factor for target network updates.")
-        self.add_argument("--gamma", type=float, default=0.975, help="Discount factor for future rewards.")
+        self.add_argument("--policy_lr", type=float, default=1e-4, help="Learning rate for the policy optimizer (lower than critic_lr to stabilize training).")
+        self.add_argument("--critic_lr", type=float, default=3e-4, help="Learning rate for the critic optimizer.")
+        self.add_argument("--tau", type=float, default=0.002, help="Polyak averaging factor for target network updates.")
+        self.add_argument("--gamma", type=float, default=0.99, help="Discount factor for future rewards.")
+
+        # SAC entropy temperature arguments
+        self.add_argument("--alpha", type=float, default=0.2, help="Fixed entropy temperature (used when auto_alpha is off).")
+        self.add_argument("--auto_alpha", action="store_true", default=True, help="Enable automatic entropy temperature tuning.")
+        self.add_argument("--no_auto_alpha", action="store_false", dest="auto_alpha", help="Disable automatic entropy temperature tuning.")
+        self.add_argument("--alpha_init", type=float, default=0.5, help="Initial alpha value for automatic tuning.")
+        self.add_argument("--alpha_lr", type=float, default=1e-4, help="Learning rate for the alpha optimizer.")
+        self.add_argument("--target_entropy", type=float, default=None, help="Target entropy for auto alpha. Defaults to -0.5 * action_dim.")
+        self.add_argument("--log_lower_bound", type=float, default=-5.0, help="Lower bound for log standard deviation.")
+        self.add_argument("--log_upper_bound", type=float, default=2.0, help="Upper bound for log standard deviation.")
+
+        self.add_argument("--lr_warmup_steps", type=int, default=1000, help="Number of linear warmup steps for learning rate schedulers (0 to disable).")
 
         self.add_argument("--warmup_steps", type=int, default=5000, help="Number of warmup steps before training starts.")
         self.add_argument("--timesteps", type=int, default=int(1e6), help="Total number of training timesteps.")
@@ -67,7 +81,9 @@ class TrainingCLIParser(BaseCLIParser):
         # agent training arguments
         self.add_argument("--agent_mode", type=str, default="TD3", required=False, help="Mode of the agent. (filename without .py)")
 
-        # replay buffer arguments (off-policy)
+        self.add_argument("--hidden_sizes", type=int, nargs="+", default=None, help="Hidden layer sizes for actor/critic networks. E.g. --hidden_sizes 256 256")
+
+        # replay buffer arguments
         self.add_argument(
             "--replay_buffer",
             type=str,
@@ -77,6 +93,11 @@ class TrainingCLIParser(BaseCLIParser):
             help="Type of replay buffer to use.",
         )
         self.add_argument("--buffer_size", type=int, default=1000000, help="Replay buffer size.")
+
+        # reward normalization
+        self.add_argument(
+            "--no_normalize_rewards", action="store_true", default=False, help="Disable running reward normalization (useful in league training with rotating opponents)."
+        )
 
         # optimizer arguments
         self.add_argument("--optimize", action="store_true", default=False, help="Flag to enable Optuna optimization during training.")
@@ -115,123 +136,63 @@ class TrainingCLIParser(BaseCLIParser):
 
         agent_mode = args.pop("agent_mode")
 
-        if agent_mode not in AVAILABLE_AGENTS:
-            logging.error(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
-            raise ValueError(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
+        # main behavior: build agent config via factory
+        agent_config = create_agent_config(agent_mode, args)
 
-        # --- build agent_config ---
-        if agent_mode == "SAC":
-            agent_config = SACAgentConfig(
-                agent_mode=agent_mode,
-                agent_filename=args["agent_filename"],
-                policy_lr=args.pop("policy_lr"),
-                critic_lr=args.pop("critic_lr"),
-                gamma=args.pop("gamma"),
-                tau=args.pop("tau"),
-            )
-            # Remove PPO-only args so TrainingConfig(**args) doesn't see unused junk
-            args.pop("gae_lambda", None)
-            args.pop("clip_eps", None)
-            args.pop("ent_coef", None)
-            args.pop("vf_coef", None)
-            args.pop("ppo_epochs", None)
-            args.pop("minibatch_size", None)
-            args.pop("max_grad_norm", None)
-            args.pop("log_lower_bound", None)
-            args.pop("log_upper_bound", None)
-            args.pop("epsilon", None)
-            args.pop("use_tanh_squash", None)
-            args.pop("target_kl", None)
-            args.pop("rollout_buffer_name", None)
-            args.pop("rollout_len", None)
-
-            rollout_buffer_config = None
-
-        elif agent_mode == "TD3":
-            agent_config = TD3AgentConfig(
-                agent_mode=agent_mode,
-                agent_filename=args["agent_filename"],
-                policy_lr=args.pop("policy_lr"),
-                critic_lr=args.pop("critic_lr"),
-                gamma=args.pop("gamma"),
-                tau=args.pop("tau"),
-            )
-            # Remove PPO-only args
-            args.pop("gae_lambda", None)
-            args.pop("clip_eps", None)
-            args.pop("ent_coef", None)
-            args.pop("vf_coef", None)
-            args.pop("ppo_epochs", None)
-            args.pop("minibatch_size", None)
-            args.pop("max_grad_norm", None)
-            args.pop("log_lower_bound", None)
-            args.pop("log_upper_bound", None)
-            args.pop("epsilon", None)
-            args.pop("use_tanh_squash", None)
-            args.pop("target_kl", None)
-            args.pop("rollout_buffer_name", None)
-            args.pop("rollout_len", None)
-
-            rollout_buffer_config = None
-
-        elif agent_mode == "PPO":
-            # PPO does NOT need critic_lr/tau, but it DOES need policy_lr and gamma, etc.
-            agent_config = PPOAgentConfig(
-                agent_mode=agent_mode,
-                agent_filename=args["agent_filename"],
-                policy_lr=args.pop("policy_lr"),
-                gamma=args.pop("gamma"),
-                gae_lambda=args.pop("gae_lambda"),
-                clip_eps=args.pop("clip_eps"),
-                ent_coef=args.pop("ent_coef"),
-                vf_coef=args.pop("vf_coef"),
-                ppo_epochs=args.pop("ppo_epochs"),
-                minibatch_size=args.pop("minibatch_size"),
-                max_grad_norm=args.pop("max_grad_norm"),
-                log_lower_bound=args.pop("log_lower_bound"),
-                log_upper_bound=args.pop("log_upper_bound"),
-                epsilon=args.pop("epsilon"),
-                use_tanh_squash=args.pop("use_tanh_squash"),
-                target_kl=args.pop("target_kl"),
-            )
-            # TD3/SAC-only args not used by PPO
-            args.pop("critic_lr", None)
-            args.pop("tau", None)
-
-            # Rollout buffer config for PPO
+        # PPO-only: rollout buffer config 
+        rollout_buffer_config = None
+        if agent_mode == "PPO":
             rollout_buffer_config = RolloutBufferConfig(
                 buffer_name=args.pop("rollout_buffer_name"),
                 rollout_len=args.pop("rollout_len"),
                 kwargs={
-                    # keep these here so rollout buffer has exactly what it needs
-                    "gamma": agent_config.gamma,
-                    "gae_lambda": agent_config.gae_lambda,
+                    "gamma": getattr(agent_config, "gamma", args.get("gamma", 0.99)),
+                    "gae_lambda": getattr(agent_config, "gae_lambda", args.get("gae_lambda", 0.95)),
                 },
             )
-
         else:
-            # Generic fallback (should not really happen if AVAILABLE_AGENTS is correct)
-            agent_config = AgentConfig(agent_mode=agent_mode, agent_filename=args["agent_filename"])
-            rollout_buffer_config = None
+            args.pop("gae_lambda", None)
+            args.pop("clip_eps", None)
+            args.pop("ent_coef", None)
+            args.pop("vf_coef", None)
+            args.pop("ppo_epochs", None)
+            args.pop("minibatch_size", None)
+            args.pop("max_grad_norm", None)
+            args.pop("log_lower_bound", None)
+            args.pop("log_upper_bound", None)
+            args.pop("epsilon", None)
+            args.pop("use_tanh_squash", None)
+            args.pop("target_kl", None)
+            args.pop("rollout_buffer_name", None)
+            args.pop("rollout_len", None)
 
-        # --- off-policy replay buffer config (still created; PPO scripts can ignore it) ---
         replay_buffer_config = ReplayBufferConfig(
             buffer_name=args.pop("replay_buffer"),
             buffer_size=args.pop("buffer_size"),
         )
 
-        return TrainingConfig(agent=agent_config, replay_buffer=replay_buffer_config, rollout_buffer=rollout_buffer_config, **args)
+        return TrainingConfig(agent=agent_config,
+            replay_buffer=replay_buffer_config,
+            rollout_buffer=rollout_buffer_config,
+            **args,
+        )
 
 
 class EvalCLIParser(BaseCLIParser):
     def __init__(self):
         super().__init__(description="Argument Parser for the evaluation script.")
-        self.add_argument("--run_path", type=str, default="53h32nuu", required=True, help="Run path (copied from W&B) to load the trained agent.")
+        # Add evaluation specific arguments here
+        self.add_argument("--run_path", type=str, default="53h32nuu", required=False, help="Run path (copied from W&B) to load the trained agent.")
+
         self.add_argument("--download_dir", type=str, default="./downloaded_models", help="Directory to download the model artifacts.")
         self.add_argument("--tag", type=str, default="best", help="Tag of the artifact to download.")
 
     def parse_to_dataclass(self) -> EvalConfig:
-        args = vars(self.parse_args())
+        known_args, unknown_args = self.parse_known_args()
+
+        if unknown_args:
+            logging.warning(f"Unknown arguments are ignored in the eval parser: {unknown_args}")
+        args = vars(known_args)
         return EvalConfig(**args)
 
 
@@ -240,3 +201,64 @@ class CompetitionCLIParser(ArgumentParser):
         super().__init__(description="Argument Parser for the competition script.")
         self.add_argument("--path_downloaded_models_dir", type=str, default=DOWNLOADED_MODELS_DIR, help="Path to the directory containing downloaded models.")
         self.add_argument("--model_filename", type=str, default="TD3", help="Model file name to use for the competition.")
+
+
+class LeagueCLIParser(TrainingCLIParser):
+    """CLI Parser for league-based training, inherits training arguments."""
+
+    def __init__(self):
+        super().__init__()
+        self.description = "Argument Parser for the league-based training script."
+
+        # League-specific arguments
+        self.add_argument("--opponent_pool_size", type=int, default=50, help="Size of the opponent pool in the league.")
+        self.add_argument("--initial_elo", type=float, default=1000.0, help="Initial Elo rating for agents in the league.")
+        self.add_argument("--k_factor", type=float, default=32.0, help="K-factor for Elo rating updates in the league.")
+        self.add_argument("--pfsp_epsilon", type=float, default=0.8, help="Epsilon value for PFSP matchmaking in the league.")
+        self.add_argument("--main_agent_id", type=int, default=0, help="Agent ID of the main agent in the league.")
+        self.add_argument("--main_agent_snapshot_frequency", type=int, default=500, help="Frequency (in episodes) to take snapshots of the main agent.")
+
+        # Main Exploiter settings
+        self.add_argument("--main_exploiter_reset_win_rate_threshold", type=float, default=0.7, help="Win rate threshold to reset main exploiter.")
+        self.add_argument("--main_exploiter_min_games_before_reset", type=int, default=100, help="Minimum games before resetting main exploiter.")
+
+        # League Exploiter settings
+        self.add_argument("--league_exploiter_snapshot_win_rate_threshold", type=float, default=0.7, help="Win rate threshold for league exploiter snapshot.")
+        self.add_argument("--league_exploiter_min_games_before_snapshot", type=int, default=200, help="Minimum games before league exploiter snapshot.")
+
+        # Baseline evaluation settings (Hockey-One-v0)
+        self.add_argument("--eval_episodes", type=int, default=50, help="Number of episodes per baseline for evaluation.")
+        self.add_argument("--eval_frequency", type=int, default=10000, help="Frequency (in steps) to run baseline evaluation.")
+
+        # League toggles
+        self.add_argument("--enable_main_exploiter", action="store_true", default=False, help="Enable the main exploiter (disabled by default).")
+        self.add_argument("--enable_league_exploiter", action="store_true", default=False, help="Enable the league exploiter (disabled by default).")
+        self.add_argument("--enable_exploiters", action="store_true", default=False, help="Enable both exploiters (main and league).")
+        self.add_argument("--disable_snapshots", action="store_true", default=False, help="Disable main agent snapshots.")
+
+    def parse_to_dataclass(self) -> LeagueTrainingConfig:
+        args = vars(self.parse_args())
+        if "agent_mode" not in args or args["agent_mode"] is None:
+            raise ValueError("The 'agent_mode' argument is required for training.")
+
+        # Handle enable_exploiters shortcut
+        if args.get("enable_exploiters"):
+            args["enable_main_exploiter"] = True
+            args["enable_league_exploiter"] = True
+        # Remove the shortcut flag as it's not in the dataclass
+        args.pop("enable_exploiters", None)
+
+        agent_mode = args.pop("agent_mode")
+
+        if agent_mode not in AVAILABLE_AGENTS:
+            logging.error(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
+            raise ValueError(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
+
+        agent_config = create_agent_config(agent_mode, args)
+
+        replay_buffer_config = ReplayBufferConfig(
+            buffer_name=args.pop("replay_buffer"),
+            buffer_size=args.pop("buffer_size"),
+        )
+
+        return LeagueTrainingConfig(agent=agent_config, replay_buffer=replay_buffer_config, **args)

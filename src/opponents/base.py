@@ -71,10 +71,9 @@ class TrainedOpponent:
         """
         # obs is from env.obs_agent_two(): shape (18,) if keep_mode
         x = torch.tensor(obs, dtype=torch.float32, device=self.device).unsqueeze(0)
-
         out = self.policy_network(x)
 
-        # PPO: ActorCriticNetwork forward returns (mu, log_std, value)
+        # PPO: ActorCritic forward returns (mu, log_std, value)
         if self.agent_mode == "PPO":
             if not isinstance(out, (tuple, list)) or len(out) < 1:
                 raise RuntimeError(
@@ -86,12 +85,15 @@ class TrainedOpponent:
             action = a.squeeze(0).detach().cpu().numpy()
             return np.clip(action, -1, 1)
 
-        # Default: assume out is action tensor
+        # Non-PPO: SAC might return (mu, log_std), TD3 might return action tensor
         if isinstance(out, (tuple, list)):
-            out = out[0]
+            out = out[0]  # best-effort: treat first element as deterministic action / mu
 
-        action = out.squeeze(0).detach().cpu().numpy()
+        # Apply tanh only if your config expects squashing; otherwise keep as-is
+        a = torch.tanh(out) if self.use_tanh_squash else out
+        action = a.squeeze(0).detach().cpu().numpy()
         return np.clip(action, -1, 1)
+
 
 
 class HockeyEnv_TrainedOpponent(HockeyEnv):
