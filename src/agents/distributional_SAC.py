@@ -123,6 +123,24 @@ class DistributionalSAC(SACAgent):
         # Initialize learning rate warmup schedulers
         self._init_lr_schedulers()
 
+    def _compute_bellmann_target(self, rewards: torch.Tensor, dones: torch.Tensor, next_q_values: torch.Tensor) -> torch.Tensor:
+        """Compute the Bellman target WITHOUT per-quantile clipping.
+
+        The base class clamps the target to [-q_clip, q_clip] which is fine for
+        scalar Q-values but destroys the distributional structure: extreme
+        quantiles pile up at the clamp boundaries, collapsing the learned
+        distribution and corrupting the QR loss signal.
+
+        Args:
+            rewards (torch.Tensor): [batch_size, 1]
+            dones (torch.Tensor): [batch_size, 1]
+            next_q_values (torch.Tensor): [batch_size, num_quantiles]
+
+        Returns:
+            torch.Tensor: per-quantile Bellman targets [batch_size, num_quantiles]
+        """
+        return rewards + self.agent_config.gamma * (1 - dones) * next_q_values
+
     def _compute_target_q_values(self, next_states: torch.Tensor, next_actions: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute target Q-value quantiles from the target networks.
 
@@ -222,11 +240,12 @@ class DistributionalSAC(SACAgent):
         tau = self._quantile_tau.unsqueeze(2)  # [1, N, 1]
         quantile_weight = torch.abs(tau - (td_errors.detach() < 0).float())  # [batch, N, N]
 
-        # Per-sample loss: expectation over target quantiles (dim=2), sum over
-        # predicted quantiles (dim=1), following QR-DQN Eq. 10 (Dabney et al. 2018).
-        # Using .mean(dim=(1,2)) would divide by N twice, making critic gradients
-        # N-times too small relative to the actor and causing actor-critic imbalance.
-        per_sample_loss = (quantile_weight * huber_loss).mean(dim=2).sum(dim=1)
+        # Per-sample loss: mean over both predicted (dim=1) and target (dim=2)
+        # quantile dimensions. This keeps the critic loss on the same scale as
+        # the actor loss (which uses .mean() over a scalar Q-value), preventing
+        # a ~N× gradient imbalance that causes critic losses to diverge while
+        # the actor cannot keep up.
+        per_sample_loss = (quantile_weight * huber_loss).mean(dim=(1, 2))
 
         return per_sample_loss, per_sample_loss.mean()
 
@@ -314,7 +333,10 @@ class DistributionalSAC(SACAgent):
         q_target = torch.where(use_q1, target_q1, target_q2)
 
         # Per-quantile soft Bellman target: [batch, num_quantiles]
-        soft_bellmann_target = self._compute_soft_bellmann_target(rewards, dones, q_target, log_prob_next_actions)
+        # .detach() is defensive — all inputs are already gradient-free, but this
+        # guarantees no future refactor can accidentally leak gradients into the
+        # critic loss through the target.
+        soft_bellmann_target = self._compute_soft_bellmann_target(rewards, dones, q_target, log_prob_next_actions).detach()
 
         # Update critic networks and get PER priorities from the actual QR loss
         loss_q1, loss_q2, td_errors = self._update_critic_networks(states, actions, soft_bellmann_target, weights)
