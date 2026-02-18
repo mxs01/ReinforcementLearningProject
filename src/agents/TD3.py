@@ -1,6 +1,6 @@
 """
 @author: Selina Mail
-@fileoverview: This module contains the training logic and the arguments parser for the training script.
+@fileoverview: This module contains the training logic and the arguments parser for the training script with an TD3 agent. Implements the TD3 algorithm as proposed in 'Addressing Function Approximation Error in Actor-Critic Methods' by Fujimoto et al.
 """
 
 import gymnasium as gym
