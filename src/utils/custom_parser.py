@@ -26,8 +26,6 @@ class BaseCLIParser(ArgumentParser, ABC):
         self.add_argument("--opponent_model_filename", type=str, default="SAC.pth", help="Filename of the opponent model to use.")
         self.add_argument("--apply_custom_opponent", action="store_true", default=False, help="Flag to apply a custom trained opponent in the environment.")
 
-        self.add_argument("--num_workers", type=int, default=4, help="Number of workers.")
-
     @abstractmethod
     def parse_to_dataclass(self) -> Namespace:
         raise NotImplementedError("This method should be implemented in subclasses.")
@@ -40,6 +38,8 @@ class TrainingCLIParser(BaseCLIParser):
         # e.g. self.add_argument('--agent_mode', type=str, choices=AVAILABLE_AGENTS, required=False, help='Mode of the agent.')
         # Add other training specific arguments as needed
         # model specific arguments
+
+        self.add_argument("--num_workers", type=int, default=4, help="Number of workers.")
 
         # hyperparameters
         self.add_argument("--batch_size", type=int, default=128, help="Batch size for training.")
@@ -243,7 +243,8 @@ class LeagueCLIParser(TrainingCLIParser):
 
         # Baseline evaluation settings (Hockey-One-v0)
         self.add_argument("--eval_episodes", type=int, default=50, help="Number of episodes per baseline for evaluation.")
-        self.add_argument("--eval_frequency", type=int, default=10000, help="Frequency (in steps) to run baseline evaluation.")
+        # Override the default eval_frequency from TrainingCLIParser (5000 -> 10000)
+        self.set_defaults(eval_frequency=10000)
 
         # League toggles
         self.add_argument("--enable_main_exploiter", action="store_true", default=False, help="Enable the main exploiter (disabled by default).")
@@ -275,5 +276,12 @@ class LeagueCLIParser(TrainingCLIParser):
             buffer_name=args.pop("replay_buffer"),
             buffer_size=args.pop("buffer_size"),
         )
+
+        # Remove args that are not fields of LeagueTrainingConfig
+        valid_fields = {f.name for f in fields(LeagueTrainingConfig)}
+        unused_keys = set(args.keys()) - valid_fields
+        for key in unused_keys:
+            logging.warning(f"Argument '{key}' is not used in LeagueTrainingConfig and will be ignored.")
+            args.pop(key)
 
         return LeagueTrainingConfig(agent=agent_config, replay_buffer=replay_buffer_config, **args)

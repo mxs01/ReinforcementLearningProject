@@ -73,6 +73,17 @@ class SACAgentConfig(AgentCriticConfig):
 
 
 @dataclass
+class DistributionalSACAgentConfig(SACAgentConfig):
+    """Configuration dataclass for Distributional SAC Agent
+
+    Attributes:
+        num_quantiles (int): Number of quantiles to represent the return distribution.
+    """
+
+    num_quantiles: int = 32
+
+
+@dataclass
 class TD3AgentConfig(AgentCriticConfig):
     """Configuration dataclass for TD3 Agent
 

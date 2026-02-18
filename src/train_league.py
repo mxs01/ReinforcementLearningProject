@@ -90,7 +90,7 @@ def train_league(
             total_episodes += 1
 
             # Log episode results
-            logging.info(
+            logging.debug(
                 f"Episode {total_episodes} | Agent {agent_id} ({worker.get_role().role.name}) | "
                 f"Steps: {result['steps']} | Score: {result['score_main']:.2f} vs {result['score_opponent']:.2f} | "
                 f"Opponent: {result['opponent_id']}"

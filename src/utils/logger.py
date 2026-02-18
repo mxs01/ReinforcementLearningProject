@@ -18,7 +18,16 @@ def setup_logger(log_level: str, enable_file_logging: bool = True, train: bool =
     """
     logger = logging.getLogger()
     logger_level = getattr(logging, log_level, logging.INFO)
-    logging.basicConfig(level=logger_level, format=LOGGING_FORMAT, datefmt=LOGGING_DATEFMT)
+    logger.setLevel(logger_level)
+
+    # logging.basicConfig is a no-op when the root logger already has handlers
+    # (e.g. after wandb.init). Explicitly add a StreamHandler for stdout logging.
+    if not any(isinstance(h, logging.StreamHandler) and not isinstance(h, logging.FileHandler) for h in logger.handlers):
+        console_handler = logging.StreamHandler()
+        console_handler.setLevel(logger_level)
+        console_handler.setFormatter(logging.Formatter(LOGGING_FORMAT, datefmt=LOGGING_DATEFMT))
+        logger.addHandler(console_handler)
+
     if enable_file_logging:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         if train:
