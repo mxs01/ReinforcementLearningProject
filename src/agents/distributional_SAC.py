@@ -222,8 +222,11 @@ class DistributionalSAC(SACAgent):
         tau = self._quantile_tau.unsqueeze(2)  # [1, N, 1]
         quantile_weight = torch.abs(tau - (td_errors.detach() < 0).float())  # [batch, N, N]
 
-        # Per-sample loss: mean over both quantile dimensions -> [batch]
-        per_sample_loss = (quantile_weight * huber_loss).mean(dim=(1, 2))
+        # Per-sample loss: expectation over target quantiles (dim=2), sum over
+        # predicted quantiles (dim=1), following QR-DQN Eq. 10 (Dabney et al. 2018).
+        # Using .mean(dim=(1,2)) would divide by N twice, making critic gradients
+        # N-times too small relative to the actor and causing actor-critic imbalance.
+        per_sample_loss = (quantile_weight * huber_loss).mean(dim=2).sum(dim=1)
 
         return per_sample_loss, per_sample_loss.mean()
 
@@ -301,8 +304,14 @@ class DistributionalSAC(SACAgent):
         # Compute target quantile values: each [batch, num_quantiles]
         target_q1, target_q2 = self._compute_target_q_values(next_states, next_actions)
 
-        # Element-wise min across the two target networks: [batch, num_quantiles]
-        q_target = torch.min(target_q1, target_q2)
+        # Select the more pessimistic target network (lower mean Q) per sample,
+        # and use ALL its quantiles. Element-wise min would mix quantiles from
+        # both networks, destroying the distributional structure and creating
+        # a systematically downward-biased target that collapses Q-values.
+        mean_q1 = target_q1.mean(dim=-1, keepdim=True)  # [batch, 1]
+        mean_q2 = target_q2.mean(dim=-1, keepdim=True)  # [batch, 1]
+        use_q1 = (mean_q1 <= mean_q2).expand_as(target_q1)  # [batch, num_quantiles]
+        q_target = torch.where(use_q1, target_q1, target_q2)
 
         # Per-quantile soft Bellman target: [batch, num_quantiles]
         soft_bellmann_target = self._compute_soft_bellmann_target(rewards, dones, q_target, log_prob_next_actions)
