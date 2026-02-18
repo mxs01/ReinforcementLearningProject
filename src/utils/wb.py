@@ -10,7 +10,6 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import datetime
-
 from utils.constants import DOWNLOADED_MODELS_DIR
 
 import urllib3

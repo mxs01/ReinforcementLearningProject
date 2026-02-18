@@ -19,9 +19,8 @@ class PrioritizedReplayBuffer(AbstractReplayBuffer):
         self.max_priority = 1.0
 
     def add_experience(self, state: np.ndarray, action: np.ndarray, reward: float, next_state: np.ndarray, done: bool) -> None:
-        idx = self.next_idx  # capture index BEFORE super() increments it
         super().add_experience(state, action, reward, next_state, done)
-        self.priorities[idx] = self.max_priority
+        self.priorities[self.next_idx] = self.max_priority
 
     def sample_batch(self, batch_size: int) -> tuple[np.ndarray, list[int], torch.Tensor]:
         if len(self) < batch_size:

@@ -12,10 +12,15 @@ class AgentConfig:
     Attributes:
             agent_mode (str): Mode of the agent (e.g., 'SAC', 'DQN', etc.)
             agent_filename (str): Name of the file for logging purposes.
+            train_from_checkpoint (bool): Whether to train from a checkpoint (optional, for training only).
+            load_model_path (Optional[str]): Path to the checkpoint to load (optional, for training only).
     """
 
     agent_mode: str
     agent_filename: str
+    train_from_checkpoint: bool = field(default=False, kw_only=True)
+    load_model_path: Optional[str] = field(default=None, kw_only=True)
+    eval_frequency: int = field(default=1000, kw_only=True)
 
 
 @dataclass
@@ -72,15 +77,49 @@ class TD3AgentConfig(AgentCriticConfig):
     """Configuration dataclass for TD3 Agent
 
     Attributes:
-        alpha (float): Entropy regularization coefficient
-        log_lower_bound (float): Lower bound for log standard deviation
-        log_upper_bound (float): Upper bound for log standard deviation
+        exploration_noise (float): Standard deviation for the Gaussian exploration noise.
+        policy_noise (float): Standard deviation of the noise added to the actions.
+        noise_clip (float): Maximum value to clip the target policy noise.
+        policy_update_freq (int): Frequency to update the policy network and the target networks.
     """
 
     exploration_noise: float = 0.1
     policy_noise: float = 0.2
     noise_clip: float = 0.5
     policy_update_freq: int = 2
+
+
+@dataclass
+class A_TD3AgentConfig(AgentCriticConfig):
+    """Configuration dataclass for A-TD3 Agent
+
+    Attributes:
+        update_frequency(int): Frequency of target network updates.
+        exploration_noise (float): Standard deviation for the Gaussian exploration noise.
+        policy_noise (float): Standard deviation of noise added to actions from target policy.
+        noise_clip (float): Maximum noise value added to actions to actions from target policy.
+        adaptive_weights_actor (bool): Bool to enable adaptive weights for actor updates.
+        smoothing_coeff_beta_actor (float): Smoothing coefficient of exponentially weighted average for actor updates in A-TD3.
+        actor_weight_xi1 (float): Truncation factor (min) for actor updates in A-TD3.
+        actor_weight_xi2 (float): Truncation factor (max) for actor updates in A-TD3.
+        adaptive_weights_critic (bool): Bool to enable adaptive weights for critic updates for A-TD3.
+        smoothing_coeff_beta_critic (float): Smoothing coefficient of exponentially weighted average for critic updates in A-TD3.
+        critic_weight_eta1 (float): Truncation factor (min) for critic updates in A-TD3.
+        critic_weight_eta2 (float): Truncation factor (max) for critic updates in A-TD3.
+    """
+
+    update_frequency: int = 30
+    exploration_noise: float = 0.1
+    policy_noise: float = 0.2
+    noise_clip: float = 0.5
+    adaptive_weights_actor: bool = False
+    smoothing_coeff_beta_actor: float = 0.99
+    actor_weight_xi1: float = 0.5
+    actor_weight_xi2: float = 1.5
+    adaptive_weights_critic: bool = False
+    smoothing_coeff_beta_critic: float = 0.99
+    critic_weight_eta1: float = 0.5
+    critic_weight_eta2: float = 1.5
 
 
 @dataclass

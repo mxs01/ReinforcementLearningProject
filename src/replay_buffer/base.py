@@ -28,10 +28,10 @@ class AbstractReplayBuffer(ABC):
         states, actions, rewards, next_states, dones = [], [], [], [], []
         for idx in idxs:
             state, action, reward, next_state, done = self.storage[idx]
-            states.append(state)
-            actions.append(action)
+            states.append(np.array(state).squeeze())
+            actions.append(np.array(action).squeeze())
             rewards.append(reward)
-            next_states.append(next_state)
+            next_states.append(np.array(next_state).squeeze())
             dones.append(done)
 
         states = np.array(states)

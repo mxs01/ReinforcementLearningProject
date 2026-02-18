@@ -218,7 +218,7 @@ downloaded_models/
 
 
 # vscode configs
-.vscode/
+.vscode/settings.json
 
 # MacOS files
 .DS_Store

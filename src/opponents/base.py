@@ -35,12 +35,14 @@ class TrainedOpponent:
     def act(self, obs: np.ndarray) -> np.ndarray:
         # obs is from env.obs_agent_two(): shape (18,) if keep_mode
         x = torch.tensor(obs, dtype=torch.float32, device=self.device).unsqueeze(0)
-        # For SAC: out = (mu, log_std); for TD3: out = action tensor
-        out = self.policy_network(x)
-        mu = out[0] if isinstance(out, tuple) else out
-        # Apply tanh squashing for deterministic action (consistent with SAC eval)
-        action = torch.tanh(mu).cpu().numpy()[0]
-        return action
+        # expected shape (4,) with keep_mode
+        # policy_network returns (mu, log_std) tuple for SAC; use mu as deterministic action
+        output = self.policy_network(x)
+        if isinstance(output, tuple):
+            action = torch.tanh(output[0]).cpu().numpy()[0]  # mu is the first element
+        else:
+            action = output.cpu().numpy()[0]
+        return np.clip(action, -1, 1)
 
 
 class HockeyEnv_TrainedOpponent(HockeyEnv):

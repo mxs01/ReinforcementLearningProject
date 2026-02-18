@@ -18,6 +18,8 @@ from: ubuntu:24.04
         numpy==1.26.4 matplotlib box2d-py pygame gymnasium wandb \
         "hockey @ git+https://git@github.com/martius-lab/hockey-env.git"
 
+    pip install python-dotenv
+
     # Install torch after pinning NumPy so it links to the correct ABI
     pip install --no-cache-dir torch==2.2.2 torchvision==0.17.2
 
