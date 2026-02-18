@@ -104,6 +104,6 @@ singularity exec --nv --env-file .env \
                                     --checkpoint_frequency 50000 \
                                     --main_agent_snapshot_frequency 200 \
                                     --enable_main_exploiter \
-                                    --agent_mode SAC
+                                    --agent_mode DISTRIBUTIONAL_SAC
 
 echo DONE!
