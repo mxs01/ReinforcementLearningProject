@@ -120,8 +120,6 @@ class TD3Agent(AbstractActorCriticAgent):
         # Initialize learning rate warmup schedulers for all optimizers
         # self._init_lr_schedulers() # not in combination with A-TD3
 
-        self._initialize_target_networks()
-
     def _select_action_train(self, state: np.ndarray) -> tuple[torch.Tensor, Optional[torch.Tensor]]:
         """Select an action using the deterministic policy with exploration noise.
 

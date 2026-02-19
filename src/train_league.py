@@ -197,7 +197,7 @@ def train_league(
             logging.info(f"Eval: weak={eval_metrics.get('eval/weak/win_rate', 0):.2%}, " f"strong={strong_win_rate:.2%}")
 
         # Save checkpoint independently (step-based)
-        if total_steps - train_league._last_checkpoint_step >= config.checkpoint_frequency and total_steps > config.warmup_steps:
+        if total_steps - train_league._last_checkpoint_step >= config.checkpoint_frequency and total_steps > config.warmup_steps and logging_enabled:
             train_league._last_checkpoint_step = total_steps
             main_agent = orchestrator.get_opponent_pool().get_opponent(main_agent_id)
             logging.info(f"Saving checkpoint at step {total_steps}...")
