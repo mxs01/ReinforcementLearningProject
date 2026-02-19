@@ -239,14 +239,9 @@ class DistributionalSAC(SACAgent):
         huber_loss = torch.where(abs_td <= 1.0, 0.5 * td_errors.pow(2), abs_td - 0.5)
 
         # Quantile weights: |tau_i - 1(delta < 0)|
-        # self._quantile_tau is [1, N], reshape to [1, N, 1] to broadcast over target dim
         tau = self._quantile_tau.unsqueeze(2)  # [1, N, 1]
         quantile_weight = torch.abs(tau - (td_errors.detach() < 0).float())  # [batch, N, N]
 
-        # Per-sample loss: expectation over target quantiles (dim=2), sum over
-        # predicted quantiles (dim=1), following QR-DQN Eq. 10 (Dabney et al. 2018).
-        # Using .mean(dim=(1,2)) would divide by N twice, making critic gradients
-        # N-times too small relative to the actor and causing actor-critic imbalance.
         per_sample_loss = (quantile_weight * huber_loss).mean(dim=2).sum(dim=1)
 
         return per_sample_loss, per_sample_loss.mean()
