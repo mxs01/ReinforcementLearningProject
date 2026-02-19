@@ -19,7 +19,7 @@ from configs.agents import AgentConfig
 from configs.replay_buffer import ReplayBufferConfig
 from train_league import train_league
 
-from src.agents import AbstractAgent
+from agents import AbstractAgent
 
 
 # ---------------------------------------------------------------------------
