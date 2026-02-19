@@ -117,7 +117,6 @@ def _make_config(timesteps: int) -> LeagueTrainingConfig:
         warmup_steps=0,
         timesteps=timesteps,
         train_frequency=1,
-        update_frequency=1,
         checkpoint_frequency=1000,
         action_repeats=1,
         agent_filename="agent",
@@ -142,6 +141,7 @@ def _make_config(timesteps: int) -> LeagueTrainingConfig:
         enable_main_exploiter=True,
         enable_league_exploiter=False,
         disable_snapshots=True,
+        num_workers=1,
     )
 
 

@@ -5,22 +5,10 @@
 from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 import logging
-
 from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS, OPPONENTS_MODEL_DIR
+from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, LeagueTrainingConfig, create_agent_config
 from utils.constants import DOWNLOADED_MODELS_DIR
-
-from configs import (
-    ReplayBufferConfig,
-    RolloutBufferConfig,
-    TrainingConfig,
-    EvalConfig,
-    AgentConfig,
-    SACAgentConfig,
-    TD3AgentConfig,
-    PPOAgentConfig,
-    LeagueTrainingConfig,
-    create_agent_config
-)
+from dataclasses import fields
 
 
 class BaseCLIParser(ArgumentParser, ABC):
@@ -37,6 +25,8 @@ class BaseCLIParser(ArgumentParser, ABC):
         self.add_argument("--opponent_model_dir", type=str, default=OPPONENTS_MODEL_DIR, help="Path to the directory containing opponent models.")
         self.add_argument("--opponent_model_filename", type=str, default="SAC.pth", help="Filename of the opponent model to use.")
         self.add_argument("--apply_custom_opponent", action="store_true", default=False, help="Flag to apply a custom trained opponent in the environment.")
+
+        self.add_argument("--num_workers", type=int, default=4, help="Number of workers.")
 
     @abstractmethod
     def parse_to_dataclass(self) -> Namespace:
@@ -65,12 +55,11 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--log_upper_bound", type=float, default=2.0, help="Upper bound for log standard deviation.")
 
         self.add_argument("--lr_warmup_steps", type=int, default=1000, help="Number of linear warmup steps for learning rate schedulers (0 to disable).")
-
         self.add_argument("--warmup_steps", type=int, default=5000, help="Number of warmup steps before training starts.")
-        self.add_argument("--timesteps", type=int, default=int(1e6), help="Total number of training timesteps.")
+        self.add_argument("--timesteps", type=int, default=int(4e6), help="Total number of training timesteps.")
         self.add_argument("--train_frequency", type=int, default=1, help="Frequency of training steps.")
         self.add_argument("--update_frequency", type=int, default=300, help="Frequency of target network updates.")
-        self.add_argument("--checkpoint_frequency", type=int, default=500, help="Frequency (in steps) to save model checkpoints.")
+        self.add_argument("--checkpoint_frequency", type=int, default=50000, help="Frequency (in steps) to save model checkpoints.")
         self.add_argument("--action_repeats", type=int, default=2, help="Number of times to repeat each action in the environment.")
 
         self.add_argument("--eval_episodes", type=int, default=20, help="Number of evaluation episodes per evaluation call (e.g., at checkpointing).")
@@ -79,8 +68,31 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--wandb_group", type=str, default=None, help="W&B group name (e.g., PPO_PhaseA_Weak).")
         self.add_argument("--wandb_name_prefix", type=str, default=None, help="Prefix for W&B run name.")
         # agent training arguments
-        self.add_argument("--agent_mode", type=str, default="TD3", required=False, help="Mode of the agent. (filename without .py)")
+        # path to saved models
+        # self.add_argument("--load_model_path", type=str,
+        #                   default=None, help="Path to load trained models from.")
 
+        # self.add_argument("--train_from_checkpoint", action="store_true", default=False,
+        #                   help="Flag to indicate whether to train from a checkpoint.")
+
+        self.add_argument("--eval_frequency", type=int, default=5000, help="Frequency (in steps) to evaluate the agent during training.")
+
+        self.add_argument("--exploration_noise", type=float, default=0.1, help="Standard deviation of Gaussian exploration noise.")
+
+        self.add_argument("--policy_noise", type=float, default=0.2, help="Standard deviation of noise added to actions from target policy.")
+
+        self.add_argument("--noise_clip", type=float, default=0.5, help="Maximum noise value added to actions to actions from target policy.")
+
+        self.add_argument("--adaptive_weights_actor", action="store_true", default=False, help="Bool to enable adaptive weights for actor updates for A-TD3.")
+        self.add_argument("--smoothing_coeff_beta_actor", type=float, default=0.99, help="Smoothing coefficient of exponentially weighted average for actor updates in A-TD3.")
+        self.add_argument("--actor_weight_xi1", type=float, default=0.5, help="Truncation factor (min) for actor updates in A-TD3.")
+        self.add_argument("--actor_weight_xi2", type=float, default=1.5, help="Truncation factor (max) for actor updates in A-TD3.")
+        self.add_argument("--adaptive_weights_critic", action="store_true", default=False, help="Bool to enable adaptive weights for critic updates for A-TD3.")
+        self.add_argument("--smoothing_coeff_beta_critic", type=float, default=0.99, help="Smoothing coefficient of exponentially weighted average for critic updates in A-TD3.")
+        self.add_argument("--critic_weight_eta1", type=float, default=0.5, help="Truncation factor (min) for critic updates in A-TD3.")
+        self.add_argument("--critic_weight_eta2", type=float, default=1.5, help="Truncation factor (max) for critic updates in A-TD3.")
+
+        self.add_argument("--agent_mode", type=str, default="TD3", required=False, help="Mode of the agent. (filename without .py)")
         self.add_argument("--hidden_sizes", type=int, nargs="+", default=None, help="Hidden layer sizes for actor/critic networks. E.g. --hidden_sizes 256 256")
 
         # replay buffer arguments
@@ -93,6 +105,13 @@ class TrainingCLIParser(BaseCLIParser):
             help="Type of replay buffer to use.",
         )
         self.add_argument("--buffer_size", type=int, default=1000000, help="Replay buffer size.")
+
+        self.add_argument("--alpha_buffer", type=float, default=0.6, help="Alpha value for per buffer indicating how much priority is used.")
+
+        self.add_argument("--seq_length", type=int, default=1, help="Sequence length sampled from per buffer.")
+
+        # self.add_argument("--bc_pretrain_steps", type=int,
+        #                   default=1000000, help="Training steps for Behavior Cloning pre-training.")
 
         # reward normalization
         self.add_argument(
@@ -134,10 +153,80 @@ class TrainingCLIParser(BaseCLIParser):
 
         agent_mode = args.pop("agent_mode")
 
-        # main behavior: build agent config via factory
-        agent_config = create_agent_config(agent_mode, args)
+        if agent_mode not in AVAILABLE_AGENTS:
+            logging.error(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
+            raise ValueError(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
 
-        # PPO-only: rollout buffer config 
+        if agent_mode == "SAC":
+            agent_config = SACAgentConfig(
+                agent_mode=agent_mode,
+                agent_filename=args["agent_filename"],
+                policy_lr=args.pop("policy_lr"),
+                critic_lr=args.pop("critic_lr"),
+                gamma=args.pop("gamma"),
+                tau=args.pop("tau"),
+                train_from_checkpoint=args.pop("train_from_checkpoint"),
+                load_model_path=args.pop("load_model_path"),
+                eval_frequency=args.pop("eval_frequency"),
+            )
+        elif agent_mode == "TD3":
+            agent_config = TD3AgentConfig(
+                agent_mode=agent_mode,
+                agent_filename=args["agent_filename"],
+                policy_lr=args.pop("policy_lr"),
+                critic_lr=args.pop("critic_lr"),
+                gamma=args.pop("gamma"),
+                tau=args.pop("tau"),
+                eval_frequency=args.pop("eval_frequency"),
+            )
+        elif agent_mode == "A_TD3":
+            agent_config = A_TD3AgentConfig(
+                agent_mode=agent_mode,
+                agent_filename=args["agent_filename"],
+                policy_lr=args.pop("policy_lr"),
+                critic_lr=args.pop("critic_lr"),
+                gamma=args.pop("gamma"),
+                tau=args.pop("tau"),
+                eval_frequency=args.pop("eval_frequency"),
+                update_frequency=args.pop("update_frequency"),
+                exploration_noise=args.pop("exploration_noise"),
+                policy_noise=args.pop("policy_noise"),
+                noise_clip=args.pop("noise_clip"),
+                adaptive_weights_actor=args.pop("adaptive_weights_actor"),
+                smoothing_coeff_beta_actor=args.pop("smoothing_coeff_beta_actor"),
+                actor_weight_xi1=args.pop("actor_weight_xi1"),
+                actor_weight_xi2=args.pop("actor_weight_xi2"),
+                adaptive_weights_critic=args.pop("adaptive_weights_critic"),
+                smoothing_coeff_beta_critic=args.pop("smoothing_coeff_beta_critic"),
+                critic_weight_eta1=args.pop("critic_weight_eta1"),
+                critic_weight_eta2=args.pop("critic_weight_eta2"),
+            )
+        elif agent_mode == "PPO":
+            agent_config = PPOAgentConfig(
+                agent_mode=agent_mode,
+                agent_filename=args["agent_filename"],
+                policy_lr=args.pop("policy_lr"),
+                critic_lr=args.pop("critic_lr"),
+                gamma=args.pop("gamma"),
+                gae_lambda=args.pop("gae_lambda"),
+                clip_eps=args.pop("clip_eps"),
+                ent_coef=args.pop("ent_coef"),
+                vf_coef=args.pop("vf_coef"),
+                ppo_epochs=args.pop("ppo_epochs"),
+                minibatch_size=args.pop("minibatch_size"),
+                max_grad_norm=args.pop("max_grad_norm"),
+                log_lower_bound=args.pop("log_lower_bound"),
+                log_upper_bound=args.pop("log_upper_bound"),
+                epsilon=args.pop("epsilon"),
+                use_tanh_squash=args.pop("use_tanh_squash"),
+                target_kl=args.pop("target_kl"),
+                eval_frequency=args.pop("eval_frequency"),
+                train_from_checkpoint=args.pop("train_from_checkpoint"),
+                load_model_path=args.pop("load_model_path"),
+            )
+        else:
+            agent_config = AgentConfig(agent_mode=agent_mode, agent_filename=args["agent_filename"])
+
         rollout_buffer_config = None
         if agent_mode == "PPO":
             rollout_buffer_config = RolloutBufferConfig(
@@ -167,9 +256,16 @@ class TrainingCLIParser(BaseCLIParser):
         replay_buffer_config = ReplayBufferConfig(
             buffer_name=args.pop("replay_buffer"),
             buffer_size=args.pop("buffer_size"),
+            kwargs={},
         )
 
-        return TrainingConfig(agent=agent_config,
+        unused_keys = set(args.keys() - {f.name for f in fields(TrainingConfig)})
+        for key in unused_keys:
+            logging.warning(f"Argument '{key}' is not used in TrainingConfig and will be ignored.")
+            args.pop(key)
+
+        return TrainingConfig(
+            agent=agent_config,
             replay_buffer=replay_buffer_config,
             rollout_buffer=rollout_buffer_config,
             **args,

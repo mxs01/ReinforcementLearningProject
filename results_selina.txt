@@ -65,3 +65,46 @@ Performance over Evaluation Episodes:
 2026-01-26 17:32:58 | eval:341 | INFO | Win Ratio           :     0.15
 2026-01-26 17:32:58 | eval:342 | INFO | Draw Ratio          :     0.20
 2026-01-26 17:32:58 | eval:343 | INFO | Losses Ratio        :     0.65
+
+
+
+Ab hier mit td3-bc-ppo:
+python3 src/eval_checkpoint_2.py --run_path reinforcement_learningws25/HockeyRLAgent/vt2zno8b --tag v371 --agent_filename TD3
+
+
+Asynchronous td3:
+python3 src/eval_checkpoint_2.py --run_path reinforcement_learningws25/HockeyRLAgent/33ab29yv --tag v8 --agent_filename A_TD3-33ab29yv.pth --no_display
+
+Gegen strong:
+2026-02-16 11:16:29 | eval:347 | INFO | Performance over Evaluation Episodes:
+2026-02-16 11:16:29 | eval:348 | INFO | Average Reward      :     9.48
+2026-02-16 11:16:29 | eval:349 | INFO | Median Reward       :     9.58
+2026-02-16 11:16:29 | eval:350 | INFO | Win Ratio           :     1.00
+2026-02-16 11:16:29 | eval:351 | INFO | Draw Ratio          :     0.00
+2026-02-16 11:16:29 | eval:352 | INFO | Losses Ratio        :     0.00
+
+Gegen Weak:
+2026-02-16 11:31:28 | eval:347 | INFO | Performance over Evaluation Episodes:
+2026-02-16 11:31:28 | eval:348 | INFO | Average Reward      :     7.92
+2026-02-16 11:31:28 | eval:349 | INFO | Median Reward       :     9.50
+2026-02-16 11:31:28 | eval:350 | INFO | Win Ratio           :     0.90
+2026-02-16 11:31:28 | eval:351 | INFO | Draw Ratio          :     0.06
+2026-02-16 11:31:28 | eval:352 | INFO | Losses Ratio        :     0.04
+
+python3 src/eval_checkpoint_2.py --run_path reinforcement_learningws25/HockeyRLAgent/nm8xgkii --tag v7 --agent_filename A_TD3-nm8xgkii.pth --no_display
+
+Gegen Weak: 
+2026-02-16 11:43:36 | eval:347 | INFO | Performance over Evaluation Episodes:
+2026-02-16 11:43:36 | eval:348 | INFO | Average Reward      :     6.55
+2026-02-16 11:43:36 | eval:349 | INFO | Median Reward       :     9.22
+2026-02-16 11:43:36 | eval:350 | INFO | Win Ratio           :     0.76
+2026-02-16 11:43:36 | eval:351 | INFO | Draw Ratio          :     0.22
+2026-02-16 11:43:36 | eval:352 | INFO | Losses Ratio        :     0.02
+
+Gegen strong:
+2026-02-16 11:47:55 | eval:347 | INFO | Performance over Evaluation Episodes:
+2026-02-16 11:47:55 | eval:348 | INFO | Average Reward      :     9.53
+2026-02-16 11:47:55 | eval:349 | INFO | Median Reward       :     9.69
+2026-02-16 11:47:55 | eval:350 | INFO | Win Ratio           :     1.00
+2026-02-16 11:47:55 | eval:351 | INFO | Draw Ratio          :     0.00
+2026-02-16 11:47:55 | eval:352 | INFO | Losses Ratio        :     0.00

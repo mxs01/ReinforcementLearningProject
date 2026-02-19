@@ -11,6 +11,10 @@ from comprl.client import launch_client
 from agents import init_agent
 from configs import Checkpoint
 from utils.custom_parser import CompetitionCLIParser
+from dotenv import load_dotenv
+
+
+load_dotenv()
 
 
 class CompetitionAgentWrapper(Agent):
@@ -63,25 +67,35 @@ class CompetitionAgentWrapper(Agent):
 
 # Function to initialize the agent.  This function is used with `launch_client` below,
 # to lauch the client and connect to the server.
-def initialize_agent() -> Agent:
-    # Use argparse to parse the arguments given in `agent_args`.
+def initialize_agent(agent_args: list[str]) -> Agent:
+    # # Use argparse to parse the arguments given in `agent_args`.
     parser = CompetitionCLIParser()
-    args = parser.parse_args()
+    args = parser.parse_args(agent_args)
 
-    # Initialize the agent based on the arguments.
+    print("Initializing competition agent with the following parameters:")
+    for arg, value in vars(args).items():
+        print(f"  {arg}: {value}")
+
+    # # Initialize the agent based on the arguments.
     agent: Agent = CompetitionAgentWrapper(**vars(args))
 
-    # And finally return the agent.
+    # # And finally return the agent.
     return agent
 
 
 def main() -> None:
     """Entry point for competition agent"""
 
-    token = os.environ.get("COMPRL_TOKEN", None)
-    if not token:
+    TOKEN = os.environ.get("COMPRL_ACCESS_TOKEN", None)
+    PORT = os.environ.get("COMPRL_SERVER_PORT", None)
+    HOST = os.environ.get("COMPRL_SERVER_URL", None)
+    if not HOST:
+        raise ValueError("COMPRL_SERVER_URL environment variable not set. Please set it to the competition server URL.")
+    if not PORT:
+        raise ValueError("COMPRL_SERVER_PORT environment variable not set. Please set it to the competition server port.")
+    if not TOKEN:
         raise ValueError("COMPRL_TOKEN environment variable not set. Please set it to your competition access token.")
-    launch_client(initialize_agent, host="comprl.cs.uni-tuebingen.de", port=65335, token=token)
+    launch_client(initialize_agent)
 
 
 if __name__ == "__main__":

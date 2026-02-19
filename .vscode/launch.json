@@ -1,0 +1,100 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Python: Current File",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Train Checkpoint 3",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/train_checkpoint_3.py",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/src:${env:PYTHONPATH}"
+      },
+      "cwd": "${workspaceFolder}",
+      "args": [
+        "--no_display",
+        "--timesteps",
+        "4000000",
+        "--batch_size",
+        "256",
+        "--policy_lr",
+        "0.003",
+        "--critic_lr",
+        "0.003",
+        "--tau",
+        "0.005",
+        "--gamma",
+        "0.97",
+        "--warmup_steps",
+        "10000",
+        "--update_frequency",
+        "300",
+        "--action_repeats",
+        "2",
+        "--agent_mode",
+        "SAC",
+        "--opponent_model_filename",
+        "TD3.pth",
+        "--apply_custom_opponent",
+        "--train_from_checkpoint",
+        "--load_model_path",
+        "src/opponents/models/SAC.pth"
+      ]
+    },
+    {
+      "name": "Train Self Play",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/train_self_play.py",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "cwd": "${workspaceFolder}",
+      "args": [
+        "--no_display",
+        "--timesteps",
+        "4000000",
+        "--batch_size",
+        "256",
+        "--policy_lr",
+        "0.003",
+        "--critic_lr",
+        "0.003",
+        "--tau",
+        "0.005",
+        "--gamma",
+        "0.97",
+        "--warmup_steps",
+        "10000",
+        "--update_frequency",
+        "300",
+        "--action_repeats",
+        "2",
+        "--agent_mode",
+        "SAC",
+        "--opponent_model_filename",
+        "TD3.pth",
+        "--apply_custom_opponent"
+      ]
+    },
+    {
+      "name": "Compete",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/compete.py",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "cwd": "${workspaceFolder}",
+      "args": ["--args", "--model_filename", "SAC_selfplay"]
+    }
+  ]
+}

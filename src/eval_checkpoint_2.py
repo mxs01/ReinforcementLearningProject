@@ -14,9 +14,9 @@ from utils.wb import download_model_artifact
 from configs.agents import Checkpoint
 import wandb
 from typing import Literal
+import sys
 from agents import AbstractAgent
 from typing import Optional
-import sys
 
 
 def main(prefix: Literal["eval", "test"] = "eval", agent: Optional[AbstractAgent] = None) -> None:
@@ -39,9 +39,10 @@ def main(prefix: Literal["eval", "test"] = "eval", agent: Optional[AbstractAgent
             run_path=config.run_path,
             tag=config.tag,
         )
-        checkpoint_dict = torch.load(
-            os.path.join(artifact_dir, f"{config.agent_filename}.pth"), weights_only=False, map_location=torch.device("cpu")
-        )  # map location for evaluation on cpu
+        if config.agent_filename.startswith("A_TD3"):
+            checkpoint_dict = torch.load(os.path.join(artifact_dir, f"{config.agent_filename.rsplit('-',1)[0]}.pth"), weights_only=False, map_location=torch.device("cpu"))
+        else:
+            checkpoint_dict = torch.load(os.path.join(artifact_dir, f"{config.agent_filename}.pth"), weights_only=False)
 
         # TODO: Tidy this hacky part up
         # remove step from checkpoint dict to avoid conflicts

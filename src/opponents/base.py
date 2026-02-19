@@ -58,40 +58,30 @@ class TrainedOpponent:
 
     @torch.no_grad()
     def act(self, obs: np.ndarray) -> np.ndarray:
-        """
-        Return an action in [-1, 1]^act_dim for the opponent (player two).
-
-        PPO special-case:
-          - policy network returns (mu, log_std, value)
-          - we use deterministic mu (optionally tanh-squashed)
-
-        Non-PPO:
-          - assume policy network returns actions directly
-          - if it returns tuple/list, take first element as best-effort
-        """
         # obs is from env.obs_agent_two(): shape (18,) if keep_mode
         x = torch.tensor(obs, dtype=torch.float32, device=self.device).unsqueeze(0)
-        out = self.policy_network(x)
 
-        # PPO: ActorCritic forward returns (mu, log_std, value)
-        if self.agent_mode == "PPO":
-            if not isinstance(out, (tuple, list)) or len(out) < 1:
+        output = self.policy_network(x)
+
+        # PPO: ActorCritic forward returns (mu, log_std, value) -> use deterministic mu
+        if getattr(self, "agent_mode", None) == "PPO":
+            if not isinstance(output, (tuple, list)) or len(output) < 1:
                 raise RuntimeError(
                     "Expected PPO policy network to return (mu, log_std, value), "
-                    f"got type={type(out)}"
+                    f"got type={type(output)}"
                 )
-            mu = out[0]
-            a = torch.tanh(mu) if self.use_tanh_squash else mu
-            action = a.squeeze(0).detach().cpu().numpy()
+            mu = output[0]
+            if getattr(self, "use_tanh_squash", False):
+                mu = torch.tanh(mu)
+            action = mu.squeeze(0).detach().cpu().numpy()
             return np.clip(action, -1, 1)
 
-        # Non-PPO: SAC might return (mu, log_std), TD3 might return action tensor
-        if isinstance(out, (tuple, list)):
-            out = out[0]  # best-effort: treat first element as deterministic action / mu
-
-        # Apply tanh only if your config expects squashing; otherwise keep as-is
-        a = torch.tanh(out) if self.use_tanh_squash else out
-        action = a.squeeze(0).detach().cpu().numpy()
+        # expected shape (4,) with keep_mode
+        # policy_network returns (mu, log_std) tuple for SAC; use mu as deterministic action
+        if isinstance(output, (tuple, list)):
+            action = torch.tanh(output[0]).cpu().numpy()[0]  # mu is the first element
+        else:
+            action = output.cpu().numpy()[0]
         return np.clip(action, -1, 1)
 
 

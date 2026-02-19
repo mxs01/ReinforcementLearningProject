@@ -1,4 +1,4 @@
-from configs.agents import AgentConfig, SACAgentConfig, TD3AgentConfig, PPOAgentConfig
+from configs.agents import AgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig, PPOAgentConfig
 
 
 def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
@@ -21,6 +21,15 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
     normalize_rewards = not no_normalize_rewards
 
     if agent_type == "SAC":
+        # Pop A-TD3-specific args that may have been added by the CLI parser
+        (args.pop("adaptive_weights_actor", None),)
+        (args.pop("smoothing_coeff_beta_actor", None),)
+        (args.pop("actor_weight_xi1", None),)
+        (args.pop("actor_weight_xi2", None),)
+        (args.pop("adaptive_weights_critic", None),)
+        (args.pop("smoothing_coeff_beta_critic", None),)
+        (args.pop("critic_weight_eta1", None),)
+        (args.pop("critic_weight_eta2", None),)
         config = SACAgentConfig(
             agent_mode="SAC",
             agent_filename=args.get("agent_filename", "default_sac_agent"),
@@ -50,15 +59,54 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
         args.pop("target_entropy", None)
         args.pop("log_lower_bound", None)
         args.pop("log_upper_bound", None)
+        # Pop A-TD3-specific args that may have been added by the CLI parser
+        (args.pop("adaptive_weights_actor", None),)
+        (args.pop("smoothing_coeff_beta_actor", None),)
+        (args.pop("actor_weight_xi1", None),)
+        (args.pop("actor_weight_xi2", None),)
+        (args.pop("adaptive_weights_critic", None),)
+        (args.pop("smoothing_coeff_beta_critic", None),)
+        (args.pop("critic_weight_eta1", None),)
+        (args.pop("critic_weight_eta2", None),)
         config = TD3AgentConfig(
             agent_mode="TD3",
             agent_filename=args.get("agent_filename", "default_td3_agent"),
             policy_lr=args.pop("policy_lr"),
             critic_lr=args.pop("critic_lr"),
             tau=args.pop("tau"),
+            gamma=args.pop("gamma"))
+        if hidden_sizes is not None:
+            config.hidden_sizes = hidden_sizes
+        return config
+    elif agent_type == "A_TD3":
+        # Pop SAC-specific args that may have been added by the CLI parser
+        args.pop("alpha", None)
+        args.pop("auto_alpha", None)
+        args.pop("alpha_init", None)
+        args.pop("alpha_lr", None)
+        args.pop("target_entropy", None)
+        args.pop("log_lower_bound", None)
+        args.pop("log_upper_bound", None)
+        config = A_TD3AgentConfig(
+            agent_mode=agent_type,
+            agent_filename=args["agent_filename"],
+            policy_lr=args.pop("policy_lr"),
+            critic_lr=args.pop("critic_lr"),
             gamma=args.pop("gamma"),
-            lr_warmup_steps=lr_warmup_steps,
-            normalize_rewards=normalize_rewards,
+            tau=args.pop("tau"),
+            eval_frequency=args.pop("eval_frequency"),
+            update_frequency=args.pop("update_frequency"),
+            exploration_noise=args.pop("exploration_noise"),
+            policy_noise=args.pop("policy_noise"),
+            noise_clip=args.pop("noise_clip"),
+            adaptive_weights_actor=args.pop("adaptive_weights_actor"),
+            smoothing_coeff_beta_actor=args.pop("smoothing_coeff_beta_actor"),
+            actor_weight_xi1=args.pop("actor_weight_xi1"),
+            actor_weight_xi2=args.pop("actor_weight_xi2"),
+            adaptive_weights_critic=args.pop("adaptive_weights_critic"),
+            smoothing_coeff_beta_critic=args.pop("smoothing_coeff_beta_critic"),
+            critic_weight_eta1=args.pop("critic_weight_eta1"),
+            critic_weight_eta2=args.pop("critic_weight_eta2"),
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes
@@ -69,14 +117,12 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
         args.pop("alpha_init", None)
         args.pop("alpha_lr", None)
         args.pop("target_entropy", None)
-        # PPO doesn't use these, so we pop it to avoid errors for testing
+        # PPO doesn't use these, so we pop it 
         args.pop("critic_lr", None)
         args.pop("lr_warmup_steps", None)
         args.pop("normalize_rewards", None)
         args.pop("tau", None)
-
-
-
+        
         config = PPOAgentConfig(
             agent_mode="PPO",
             agent_filename=args.get("agent_filename", "default_ppo_agent"),
@@ -101,6 +147,5 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes
         return config
-
     else:
         raise ValueError(f"Unsupported agent type: {agent_type}")

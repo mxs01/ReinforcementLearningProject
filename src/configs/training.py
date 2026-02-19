@@ -35,6 +35,13 @@ class TrainingConfig(BaseConfig):
             replay_buffer (ReplayBufferConfig): Configuration for the replay buffer.
             batch_size (int): Batch size for training.
             optimize (bool): Flag to enable/disable optimization.
+            n_trials (int): Number of trials for Optuna optimization.
+            warmup_steps (int): Number of warmup steps before training starts.
+            timesteps (int): Total number of training timesteps.
+            train_frequency (int): Frequency of training steps.
+            checkpoint_frequency (int): Frequency to save model checkpoints.
+            action_repeats (int): Number of times to repeat each action in the environment.
+            num_workers (int): Number of parallel workers for training.
     """
 
     agent: AgentConfig
@@ -45,9 +52,9 @@ class TrainingConfig(BaseConfig):
     warmup_steps: int
     timesteps: int
     train_frequency: int
-    update_frequency: int
     checkpoint_frequency: int
     action_repeats: int
+    num_workers: int
     seed: int = 0
     eval_episodes: int = 20
     rollout_buffer: RolloutBufferConfig | None = None

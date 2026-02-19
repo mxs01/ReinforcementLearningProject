@@ -14,11 +14,13 @@ OPPONENTS_DIR = os.path.join(BASE_DIR, "src", "opponents")
 OPPONENTS_MODEL_DIR = os.path.join(OPPONENTS_DIR, "models")
 
 DOWNLOADED_MODELS_DIR = os.path.join(BASE_DIR, "downloaded_models")
+COMPETITION_DIR = os.path.join(BASE_DIR, "competition")
 
 # Create directories if they don't exist
 os.makedirs(LOGS_DIR, exist_ok=True)
 os.makedirs(DOWNLOADED_MODELS_DIR, exist_ok=True)
 os.makedirs(OPPONENTS_MODEL_DIR, exist_ok=True)
+os.makedirs(COMPETITION_DIR, exist_ok=True)
 
 ################################ W&B Constants ###########################################
 # online: sync to cloud
@@ -37,13 +39,13 @@ CHECKPOINT1_NAME = "HockeyRLAgent"
 
 
 ################################ Model Specific Constants ################################
-AVAILABLE_AGENTS = ["TD3", "SAC", "PPO"]
+AVAILABLE_AGENTS = ["TD3", "SAC", "A_TD3", "PPO"]
 
 
 ##########################################################################################
 
 ################################ Replay Buffer Constants #################################
-AVAILABLE_REPLAY_BUFFERS = ["STANDARD", "PRIORITIZED"]
+AVAILABLE_REPLAY_BUFFERS = ["STANDARD", "PRIORITIZED", "PER"]
 
 ##########################################################################################
 
@@ -65,23 +67,25 @@ SEEDS_DIR = Path(BASE_DIR) / "src/utils/seeds"
 SEEDS_DIR.mkdir(parents=True, exist_ok=True)
 
 
-TRAINING_SEEDS = [
-    1110998701,
-    1229511706,
-    3777166792,
-    1332450781,
-    3245496890,
-    3292008989,
-    3407903758,
-    3839932303,
-    831471439,
-    3252097056,
-    985427104,
-    4236340815,
-    681136291,
-    2792575997,
-    3185374687,
-]
+# TRAINING_SEEDS = [
+#     1110998701,
+#     1229511706,
+#     3777166792,
+#     1332450781,
+#     3245496890,
+#     3292008989,
+#     3407903758,
+#     3839932303,
+#     831471439,
+#     3252097056,
+#     985427104,
+#     4236340815,
+#     681136291,
+#     2792575997,
+#     3185374687,
+# ]
+
+TRAINING_SEEDS = np.loadtxt(SEEDS_DIR / "evaluation_seeds_training.txt", dtype=np.uint32).astype(np.uint32).tolist()
 ##########################################################################################
 
 ################################ Evaluation Constants ######################################
@@ -192,4 +196,4 @@ EVALUATION_SEEDS = np.loadtxt(SEEDS_DIR / "small_evaluation_seeds.txt", dtype=np
 
 if __name__ == "__main__":
     print("Constants module executed directly.")
-    print(len(EVALUATION_SEEDS))
+    print(len(TRAINING_SEEDS))

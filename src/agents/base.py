@@ -190,7 +190,6 @@ class AbstractAgent(ABC):
             with tempfile.TemporaryDirectory() as tmpdir:
                 model_name = f"{artifact_name}.pth"
                 unique_artifact_name = f"{artifact_name}-{wandb.run.id}.pth"
-
                 out_file = os.path.join(tmpdir, model_name)
 
                 checkpoint = {"step": step, **asdict(self._get_checkpoint_data())}
@@ -201,7 +200,14 @@ class AbstractAgent(ABC):
                     name=unique_artifact_name,
                     type="model",
                     description="Trained RL Agent Model",
-                    metadata={"step": step, "val_reward": avg_eval_reward, "win_ratio": avg_eval_win_ratio},
+                    metadata={
+                        "step": int(step),
+                        "val_reward": float(avg_eval_reward),
+                        "win_ratio": float(avg_eval_win_ratio),
+                        "run_name": wandb.run.name,
+                        "run_id": wandb.run.id,
+                        "is_best_model": bool(is_best_model),
+                    },
                 )
 
                 checkpoint_artifact.add_file(out_file, name=model_name)
@@ -380,6 +386,11 @@ class AbstractAgent(ABC):
         Returns:
             (avg_reward, win_ratio)
         """
+        if self._eval_env is None:
+            logging.info(f"Skipped evaluation in step {step} because no eval env provided.")
+            return 0.0, 0.0  # dummy values
+
+        # check if the network is setup properly
         self._sanity_check_networks()
         
         if seeds is None or len(seeds) == 0:
@@ -404,9 +415,9 @@ class AbstractAgent(ABC):
                     total_episode_reward = 0.0
                     state, _ = self._eval_env.reset(seed=seed)
 
-                    while True:
-                        # rendering
-                        self._eval_env.render()
+                while True:
+                    # rendering
+                    # self._eval_env.render()
 
                         action = self.select_action(state)
                         # swapped the actions here for right player
@@ -512,9 +523,10 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
         if self.networks["policy"].training:
             actions, log_probs = self._select_action_train(state)
             # Ensure tensors are on CPU before converting to numpy to avoid CUDA conversion errors
-            # in case for deterministic actor critic agent
-            log_probs_numpy = log_probs.detach().cpu().numpy() if log_probs is not None else None
-            return actions.detach().cpu().numpy(), log_probs_numpy
+            log_probs_numpy = log_probs.detach().cpu().numpy() if log_probs is not None else None  # in case for deterministic actor critic agent
+            if torch.is_tensor(actions):
+                actions = actions.detach().cpu().numpy()
+            return actions, log_probs_numpy
         else:
             actions = self._select_action_eval(state)
             return actions.detach().cpu().numpy()
