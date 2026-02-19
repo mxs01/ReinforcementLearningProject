@@ -123,7 +123,6 @@ def main() -> None:
 
     else:
         wandb.init(project=CHECKPOINT1_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING, config=vars(config), job_type="training")
-        wandb.config.update(vars(config))
 
         logging.info("Initializing agents")
         agent = init_agent(
@@ -137,7 +136,7 @@ def main() -> None:
 
         # initialize the replay buffer based on config.replay_buffer
         logging.info(f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
-        replay_buffer = init_replay_buffer(config.replay_buffer)
+        replay_buffer = init_replay_buffer(config.replay_buffer, state_dim=state_shape, action_dim=action_dim)
         logging.info(f"Replay buffer initialized: {replay_buffer}")
 
         _ = train(
