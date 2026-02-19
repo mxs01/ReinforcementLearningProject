@@ -80,13 +80,13 @@ class TD3AgentConfig(AgentCriticConfig):
         exploration_noise (float): Standard deviation for the Gaussian exploration noise.
         policy_noise (float): Standard deviation of the noise added to the actions.
         noise_clip (float): Maximum value to clip the target policy noise.
-        policy_update_freq (int): Frequency to update the policy network and the target networks.
+        update_frequency (int): Frequency to update the policy network and the target networks.
     """
 
     exploration_noise: float = 0.1
     policy_noise: float = 0.2
     noise_clip: float = 0.5
-    policy_update_freq: int = 2
+    update_frequency: int = 2
 
 
 @dataclass
