@@ -4,6 +4,7 @@ import numpy as np
 from dataclasses import dataclass
 from league.orchestrator.base import Orchestrator
 from league.orchestrator.role_wrapper import RoleWrapper, MainExploiterRole
+import os
 
 # Default action repeats to match standard training behavior
 DEFAULT_ACTION_REPEATS = 2
@@ -27,6 +28,13 @@ class TransitionState:
     reward: float
     next_state: np.ndarray
     done: bool
+
+    # PPO extras (optional to keep replay-buffer training untouched)
+    log_prob: Optional[float] = None
+    value: Optional[float] = None
+    terminated: Optional[bool] = None
+    truncated: Optional[bool] = None
+    done_for_gae: Optional[bool] = None
 
 
 class LeagueWorker:
@@ -87,6 +95,10 @@ class LeagueWorker:
         main_agent._set_model_to_train()
         opponent_agent._set_model_to_eval()
 
+        # for PPO test-runs, will delete later
+        repeat_discount = os.environ.get("LEAGUE_REPEAT_DISCOUNT", "0") == "1"
+        sync_opp_reward = os.environ.get("LEAGUE_SYNC_OPP_REWARD", "0") == "1"
+
         steps = 0
         while not done:
             # Main agent (Player 1) sees the standard observation
@@ -100,6 +112,14 @@ class LeagueWorker:
             # Extract action array (handle both tuple and array returns)
             action_main = action_main_result[0] if isinstance(action_main_result, tuple) else action_main_result
 
+            # PPO: store log_prob + value if available (on-policy training)
+            log_prob_main = None
+            value_main = None
+            if isinstance(action_main_result, tuple) and len(action_main_result) >= 2:
+                log_prob_main = float(np.asarray(action_main_result[1]).reshape(-1)[0])
+                if hasattr(main_agent, "get_value"):
+                    value_main = float(np.asarray(main_agent.get_value(obs_main)).reshape(-1)[0])
+
             # Step environment with both actions combined
             # Apply action_repeats to accumulate rewards (matching standard training)
             # The opponent re-observes and re-acts each sub-step, matching how
@@ -107,16 +127,42 @@ class LeagueWorker:
             total_reward_for_action = 0.0
             total_reward_opp_for_action = 0.0
 
-            for _ in range(self._action_repeats):
+            gamma = float(getattr(main_agent, "gamma", 0.99))
+
+            terminated = False
+            truncated = False
+            next_state = state
+            info = {}
+
+            for k in range(self._action_repeats):
                 # Opponent (Player 2) re-observes the MIRRORED observation each sub-step
                 obs_opponent = self._env.obs_agent_two()
                 action_opponent_result = opponent_agent.select_action(obs_opponent)
                 action_opponent = action_opponent_result[0] if isinstance(action_opponent_result, tuple) else action_opponent_result
 
-                combined_action = np.hstack([action_main, action_opponent])
+                combined_action = np.hstack([action_main, action_opponent]).astype(np.float32)
                 next_state, rewards, terminated, truncated, info = self._env.step(combined_action)
-                total_reward_for_action += rewards
-                total_reward_opp_for_action += self._env.get_reward_agent_two(self._env.get_info_agent_two())
+
+                r_main = float(np.asarray(rewards).reshape(-1)[0])
+
+                if repeat_discount:
+                    total_reward_for_action += (gamma ** k) * r_main
+                else:
+                    total_reward_for_action += r_main
+
+                if sync_opp_reward:
+                    # If rewards is a vector with both agents, use it. Otherwise use -main_reward as fallback.
+                    try:
+                        r_arr = np.asarray(rewards).reshape(-1)
+                        if r_arr.size >= 2:
+                            total_reward_opp_for_action += float(r_arr[1])
+                        else:
+                            total_reward_opp_for_action += -float(r_arr[0])
+                    except Exception:
+                        total_reward_opp_for_action += -r_main
+                else:
+                    total_reward_opp_for_action += self._env.get_reward_agent_two(self._env.get_info_agent_two())
+
                 done = terminated or truncated
                 if done:
                     break
@@ -126,7 +172,21 @@ class LeagueWorker:
             score_opponent += total_reward_opp_for_action
 
             # Store transition with ACCUMULATED reward (critical for matching standard training!)
-            transition = TransitionState(state=obs_main, action=action_main, reward=total_reward_for_action, next_state=next_state, done=done)
+            # IMPORTANT for compatibility:
+            # - done (for off-policy) stays "terminated or truncated" (legacy behavior)
+            # - done_for_gae is terminated-only (PPO/GAE)
+            transition = TransitionState(
+                state=obs_main,
+                action=action_main,
+                reward=total_reward_for_action,
+                next_state=next_state,
+                done=bool(terminated or truncated),
+                log_prob=log_prob_main,
+                value=value_main,
+                terminated=bool(terminated),
+                truncated=bool(truncated),
+                done_for_gae=bool(terminated),
+            )
             self._transition.append(transition)
 
             state = next_state

@@ -149,6 +149,30 @@ class PPOAgent(AbstractActorCriticAgent):
 
         self.debug_ppo = bool(getattr(agent_config, "debug_ppo", True))
 
+        # --- action scaling for env bounds (IMPORTANT for Hockey shoot-dim etc.) ---
+        act_dim = int(action_dim[0])
+
+        # train_env might expose 8D action space (two players). We only control first act_dim dims.
+        if hasattr(train_env, "action_space") and hasattr(train_env.action_space, "low"):
+            low = np.asarray(train_env.action_space.low, dtype=np.float32).reshape(-1)
+            high = np.asarray(train_env.action_space.high, dtype=np.float32).reshape(-1)
+
+            if low.shape[0] < act_dim or high.shape[0] < act_dim:
+                raise ValueError(f"Env action_space has dim {low.shape[0]} but agent act_dim={act_dim}")
+
+            self._act_low = torch.tensor(low[:act_dim], device=self.device, dtype=torch.float32)
+            self._act_high = torch.tensor(high[:act_dim], device=self.device, dtype=torch.float32)
+        else:
+            # fallback: assume [-1,1]
+            self._act_low = torch.full((act_dim,), -1.0, device=self.device, dtype=torch.float32)
+            self._act_high = torch.full((act_dim,), 1.0, device=self.device, dtype=torch.float32)
+
+        self._scale = (self._act_high - self._act_low) / 2.0
+        self._bias = (self._act_high + self._act_low) / 2.0
+
+        # if scale is exactly 1 and bias 0, env bounds are already [-1,1]
+        self._needs_rescale = bool(torch.any(torch.abs(self._scale - 1.0) > 1e-6) or torch.any(torch.abs(self._bias) > 1e-6))
+
     # Off-policy interface not used
     def _update_policy_network(self, states: torch.Tensor) -> torch.Tensor:
         raise NotImplementedError
@@ -177,10 +201,27 @@ class PPOAgent(AbstractActorCriticAgent):
         dist, value, mu, log_std = self._dist_and_value(states)
 
         if self.use_tanh_squash:
+            # Robustness: if caller accidentally passed env-space actions, map back to [-1,1]
+            if getattr(self, "_needs_rescale", False):
+                a_min = actions.amin().item()
+                a_max = actions.amax().item()
+                # Heuristic: outside [-1.05, 1.05] is very likely env-space
+                if (a_min < -1.05) or (a_max > 1.05):
+                    actions = self.env_to_action(actions)
+
+            # Actions expected in [-1,1] for tanh-squash math
             a = torch.clamp(actions, -1.0 + self.epsilon, 1.0 - self.epsilon)
             z = torch.atanh(a)
+
+            # log prob under squashed policy (a in [-1,1])
             _, logp = _tanh_squash_action_and_logprob(dist, z)
-            # entropy of squashed policy isn't analytic; use base normal entropy as proxy
+
+            # Optional: constant Jacobian for affine map a -> a_env
+            if getattr(self, "_needs_rescale", False):
+                log_scale = torch.log(self._scale.clamp_min(1e-8)).sum()
+                logp = logp - log_scale.view(1, 1)
+
+            # Entropy proxy (base normal entropy)
             entropy = dist.entropy().sum(dim=-1, keepdim=True)
         else:
             logp = dist.log_prob(actions).sum(dim=-1, keepdim=True)
@@ -194,6 +235,8 @@ class PPOAgent(AbstractActorCriticAgent):
             "std_mean": log_std.exp().mean(),
             "value_mean": value.mean(),
             "value_std": value.std(unbiased=False),
+            "action_min": actions.amin(),
+            "action_max": actions.amax(),
         }
         return logp, entropy, value, dbg
 
@@ -341,9 +384,6 @@ class PPOAgent(AbstractActorCriticAgent):
         if "eval_win_ratio" in ckpt:
             self._eval_win_ratio = float(ckpt["eval_win_ratio"])
 
-        # ✅ Best-score initialization:
-        # If selection_score exists -> restore (Phase B checkpoint).
-        # Else -> DO NOT use eval_win_ratio (Phase A metric mismatch). Reset best tracking.
         if "selection_score" in ckpt:
             self._eval_best_score = float(ckpt["selection_score"])
             best_score_source = "selection_score(ckpt)"

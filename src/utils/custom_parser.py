@@ -111,8 +111,6 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--ppo_epochs", type=int, default=10, help="Number of PPO epochs per rollout.")
         self.add_argument("--minibatch_size", type=int, default=64, help="Minibatch size for PPO updates.")
         self.add_argument("--max_grad_norm", type=float, default=0.5, help="Gradient clipping norm for PPO.")
-        self.add_argument("--log_lower_bound", type=float, default=-5.0, help="Lower clamp for log_std in PPO.")
-        self.add_argument("--log_upper_bound", type=float, default=2.0, help="Upper clamp for log_std in PPO.")
         self.add_argument("--epsilon", type=float, default=1e-6, help="Numerical epsilon (tanh/logprob stability).")
         self.add_argument("--use_tanh_squash", action="store_true", default=True, help="Use tanh squashing in PPO actor.")
         self.add_argument("--target_kl", type=float, default=None, help="Optional target KL for early stopping (PPO).")
@@ -227,7 +225,6 @@ class LeagueCLIParser(TrainingCLIParser):
         self.add_argument("--league_exploiter_min_games_before_snapshot", type=int, default=200, help="Minimum games before league exploiter snapshot.")
 
         # Baseline evaluation settings (Hockey-One-v0)
-        self.add_argument("--eval_episodes", type=int, default=50, help="Number of episodes per baseline for evaluation.")
         self.add_argument("--eval_frequency", type=int, default=10000, help="Frequency (in steps) to run baseline evaluation.")
 
         # League toggles
@@ -245,20 +242,48 @@ class LeagueCLIParser(TrainingCLIParser):
         if args.get("enable_exploiters"):
             args["enable_main_exploiter"] = True
             args["enable_league_exploiter"] = True
-        # Remove the shortcut flag as it's not in the dataclass
         args.pop("enable_exploiters", None)
 
         agent_mode = args.pop("agent_mode")
 
         if agent_mode not in AVAILABLE_AGENTS:
-            logging.error(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
-            raise ValueError(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
+            logging.error(
+                f"Agent mode '{agent_mode}' is not recognized. "
+                f"Available modes: {list(AVAILABLE_AGENTS)}"
+            )
+            raise ValueError(
+                f"Agent mode '{agent_mode}' is not recognized. "
+                f"Available modes: {list(AVAILABLE_AGENTS)}"
+            )
 
+        # ---- Agent config ----
         agent_config = create_agent_config(agent_mode, args)
 
+        # ---- Rollout buffer config (PPO only) ----
+        rollout_buffer_config = None
+        if agent_mode.upper() == "PPO":
+            rollout_buffer_config = RolloutBufferConfig(
+                buffer_name=args.pop("rollout_buffer_name"),
+                rollout_len=args.pop("rollout_len"),
+                kwargs={
+                    "gamma": getattr(agent_config, "gamma", args.get("gamma", 0.99)),
+                    "gae_lambda": getattr(agent_config, "gae_lambda", args.get("gae_lambda", 0.95)),
+                },
+            )
+        else:
+            # Remove PPO-only args for non-PPO agents
+            args.pop("rollout_buffer_name", None)
+            args.pop("rollout_len", None)
+
+        # ---- Replay buffer config (off-policy only) ----
         replay_buffer_config = ReplayBufferConfig(
             buffer_name=args.pop("replay_buffer"),
             buffer_size=args.pop("buffer_size"),
         )
 
-        return LeagueTrainingConfig(agent=agent_config, replay_buffer=replay_buffer_config, **args)
+        return LeagueTrainingConfig(
+            agent=agent_config,
+            replay_buffer=replay_buffer_config,
+            rollout_buffer=rollout_buffer_config,
+            **args,
+        )

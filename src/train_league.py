@@ -8,6 +8,10 @@ population-based training with PFSP (Prioritized Fictitious Self-Play).
 import logging
 from typing import Optional
 
+import os
+import numpy as np
+import torch
+
 from hockey.hockey_env import HockeyEnv_BasicOpponent
 import wandb
 
@@ -18,7 +22,7 @@ from league.opponent_pool import OpponentPool
 from league.matchmaking import ClassicMatchmaker, PayOffMatrix, EloScorer
 from league.evaluation import LeagueEvaluator
 from opponents.basic_opponent_wrapper import BasicOpponentWrapper
-from replay_buffer import init_replay_buffer
+from replay_buffer import init_replay_buffer, init_rollout_buffer
 from utils import LeagueCLIParser, setup_logger
 from utils.utils import RunningRewardNormalizer
 from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, PROJECT_NAME
@@ -31,6 +35,50 @@ def _is_loggable_role(role_name: str) -> bool:
     return role_name in {"main_agent", "main_exploiter", "league_exploiter"}
 
 
+def _logprob_consistency_check_ppo(agent, rollout_buffer, step: int, role_name: str, n: int = 256) -> None:
+    """
+    Recompute logp under CURRENT policy for stored (state, action) and compare to stored logp_old.
+    If mismatch is huge, actions/logp storage is inconsistent (e.g., tanh-squash mismatch).
+    """
+    states = getattr(rollout_buffer, "states", None)
+    actions = getattr(rollout_buffer, "actions", None)
+    logp_old = getattr(rollout_buffer, "log_probs", None)
+
+    if states is None or actions is None or logp_old is None:
+        return
+
+    N = int(states.shape[0])
+    if N <= 0:
+        return
+
+    idx = np.random.permutation(N)[: min(int(n), N)]
+
+    st = torch.tensor(states[idx], device=agent.device, dtype=torch.float32)
+    ac = torch.tensor(actions[idx], device=agent.device, dtype=torch.float32)
+    lp_old = torch.tensor(logp_old[idx], device=agent.device, dtype=torch.float32)
+
+    with torch.no_grad():
+        out = agent.evaluate_actions(st, ac)
+
+        # Support both (logp, entropy, value, dbg) and (logp, entropy, value)
+        if isinstance(out, (tuple, list)) and len(out) >= 1:
+            lp_new = out[0]
+        else:
+            return
+
+        diff = (lp_new - lp_old).abs()
+        diff_mean = float(diff.mean().item())
+        diff_max = float(diff.max().item())
+
+    wandb.log(
+        {
+            f"{role_name}/sanity/logp_absdiff_mean": diff_mean,
+            f"{role_name}/sanity/logp_absdiff_max": diff_max,
+            "total_steps": step,
+        },
+        step=step,
+    )
+
 def train_league(
     orchestrator: Orchestrator,
     main_worker: LeagueWorker,
@@ -40,6 +88,7 @@ def train_league(
     league_exploiter_id: Optional[int],
     config: LeagueTrainingConfig,
     replay_buffers: dict[int, AbstractReplayBuffer],
+    rollout_buffers: Optional[dict[int, object]] = None,
     evaluator: Optional[LeagueEvaluator] = None,
 ) -> None:
     """League based training loop with baseline evaluation.
@@ -68,22 +117,15 @@ def train_league(
         for worker in all_workers:
             agent_id = worker.get_role().agent_id
             agent = orchestrator.get_opponent_pool().get_opponent(agent_id)
-            replay_buffer = replay_buffers.get(agent_id)
-            if replay_buffer is None:
-                raise ValueError(f"Missing replay buffer for agent_id={agent_id}. Expected one buffer per training agent.")
+            replay_buffer = None
+
+            if config.agent.agent_mode.upper() != "PPO":
+                replay_buffer = replay_buffers.get(agent_id)
+                if replay_buffer is None:
+                    raise ValueError(f"Missing replay buffer for agent_id={agent_id}. Expected one buffer per training agent.")
 
             # Run an episode
             result = worker.run_episode(agent_id=agent_id)
-
-            # Add transitions to replay buffer
-            for transition in result["transitions"]:
-                replay_buffer.add_experience(
-                    state=transition.state,
-                    action=transition.action,
-                    reward=transition.reward,
-                    next_state=transition.next_state,
-                    done=transition.done,
-                )
 
             total_steps += result["steps"]
             agent_steps[agent_id] += result["steps"]
@@ -115,37 +157,123 @@ def train_league(
                 logging.info(f"Snapshot taken for agent {agent_id}")
                 wandb.log({"snapshots/count": len(orchestrator.get_opponent_pool().get_agent_ids())})
 
-            # Training steps per agent - train proportionally to episode length
-            # This matches the standard training ratio of ~1 training step per env step
-            if agent_steps[agent_id] > config.warmup_steps:
-                num_train_steps = max(1, result["steps"] // config.train_frequency)
-                for _ in range(num_train_steps):
-                    if config.replay_buffer.buffer_name == "PRIORITIZED":
-                        batch, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
-                        loss, td_errors = agent.training_step(
-                            batch=batch,
-                            step=agent_steps[agent_id],
-                            weights=weights,
-                        )
-                        replay_buffer.update_priorities(
-                            idxs=idxs,
-                            td_errors=td_errors,
-                        )
-                    else:
-                        batch = replay_buffer.sample_batch(batch_size=config.batch_size)
-                        loss, _ = agent.training_step(
-                            batch=batch,
-                            step=agent_steps[agent_id],
-                        )
+            if config.agent.agent_mode.upper() == "PPO":
+                if rollout_buffers is None:
+                    raise ValueError("Missing rollout_buffers for PPO training.")
+                rollout_buffer = rollout_buffers.get(agent_id)
+                if rollout_buffer is None:
+                    raise ValueError(f"Missing rollout buffer for agent_id={agent_id}. Expected one buffer per training agent.")
 
-                if _is_loggable_role(role_name):
-                    wandb.log(
-                        {
-                            f"{role_name}/loss": loss,
-                            f"{role_name}/train_steps_per_episode": num_train_steps,
-                            "total_steps": total_steps,
-                        }
+                # Add transitions to rollout buffer (on-policy)
+                last_obs_for_bootstrap = None
+                last_terminated = False
+                metrics = {}
+
+                for transition in result["transitions"]:
+                    if transition.log_prob is None or transition.value is None:
+                        raise ValueError("PPO transition is missing log_prob/value. Check LeagueWorker.run_episode().")
+
+                    rollout_buffer.add(
+                        state=transition.state,
+                        action=transition.action,
+                        reward=transition.reward,
+                        done=getattr(transition, "done_for_gae", transition.done),
+                        log_prob=transition.log_prob,
+                        value=transition.value,
                     )
+
+                    last_obs_for_bootstrap = transition.next_state
+                    last_terminated = bool(getattr(transition, "terminated", getattr(transition, "done_for_gae", transition.done)))
+
+                    # PPO update whenever rollout buffer is full
+                    if rollout_buffer.is_full():
+                        if last_terminated:
+                            last_value = 0.0
+                        else:
+                            last_value = float(np.asarray(agent.get_value(last_obs_for_bootstrap)).reshape(-1)[0])
+
+                        rollout_buffer.compute_returns_and_advantages(last_value=last_value)
+
+                        if os.environ.get("PPO_LOGP_SANITY", "0") == "1":
+                            _logprob_consistency_check_ppo(
+                                agent=agent,
+                                rollout_buffer=rollout_buffer,
+                                step=total_steps,
+                                role_name=role_name,
+                                n=256,
+                            )
+
+                        # PPO epochs/minibatches
+                        for epoch in range(int(agent.ppo_epochs)):
+                            stop_early = False
+                            for mb in rollout_buffer.minibatches(int(agent.minibatch_size)):
+                                metrics = agent.training_step_rollout(mb, step=total_steps)
+                                if agent.target_kl is not None:
+                                    if metrics.get("approx_kl", 0.0) > 2.0 * float(agent.target_kl):
+                                        stop_early = True
+                                        break
+                            if stop_early:
+                                break
+
+                        rollout_buffer.reset()
+
+                        if not hasattr(train_league, "_ppo_updates"):
+                            train_league._ppo_updates = 0
+                        train_league._ppo_updates += 1
+
+                        if _is_loggable_role(role_name):
+                            wandb.log(
+                                {
+                                    f"{role_name}/ppo_updates": train_league._ppo_updates,
+                                    f"{role_name}/loss_policy": metrics.get("loss_policy", 0.0),
+                                    f"{role_name}/loss_value": metrics.get("loss_value", 0.0),
+                                    f"{role_name}/approx_kl": metrics.get("approx_kl", 0.0),
+                                    f"{role_name}/clip_frac": metrics.get("clip_frac", 0.0),
+                                    "total_steps": total_steps,
+                                }
+                            )
+            else:
+                # Add transitions to replay buffer
+                for transition in result["transitions"]:
+                    replay_buffer.add_experience(
+                        state=transition.state,
+                        action=transition.action,
+                        reward=transition.reward,
+                        next_state=transition.next_state,
+                        done=transition.done,
+                    )
+
+                # Training steps per agent - train proportionally to episode length
+                # This matches the standard training ratio of ~1 training step per env step
+                if agent_steps[agent_id] > config.warmup_steps:
+                    num_train_steps = max(1, result["steps"] // config.train_frequency)
+                    for _ in range(num_train_steps):
+                        if config.replay_buffer.buffer_name == "PRIORITIZED":
+                            batch, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
+                            loss, td_errors = agent.training_step(
+                                batch=batch,
+                                step=agent_steps[agent_id],
+                                weights=weights,
+                            )
+                            replay_buffer.update_priorities(
+                                idxs=idxs,
+                                td_errors=td_errors,
+                            )
+                        else:
+                            batch = replay_buffer.sample_batch(batch_size=config.batch_size)
+                            loss, _ = agent.training_step(
+                                batch=batch,
+                                step=agent_steps[agent_id],
+                            )
+
+                    if _is_loggable_role(role_name):
+                        wandb.log(
+                            {
+                                f"{role_name}/loss": loss,
+                                f"{role_name}/train_steps_per_episode": num_train_steps,
+                                "total_steps": total_steps,
+                            }
+                        )
 
             # Check for MainExploiter reset
             if worker.check_exploiter_reset():
@@ -231,6 +359,7 @@ def main() -> None:
     for key, value in vars(config).items():
         logging.info(f"{key:<15}: {value!s:>10}")
 
+    logging.info(f"Effective checkpoint_frequency: {config.checkpoint_frequency}")
     # Calculate minimum pool size needed
     min_pool_size = 3  # weak + strong + main_agent
     if config.enable_main_exploiter:
@@ -399,15 +528,57 @@ def main() -> None:
     )
     logging.info("League Evaluator initialized.")
 
-    # Initialize replay buffers (one per training agent)
-    logging.info(f"Initializing replay buffers: {config.replay_buffer.buffer_name}")
-    replay_buffers: dict[int, AbstractReplayBuffer] = {
-        main_agent_id: init_replay_buffer(config.replay_buffer),
-    }
-    if main_exploiter_id is not None:
-        replay_buffers[main_exploiter_id] = init_replay_buffer(config.replay_buffer)
-    if league_exploiter_id is not None:
-        replay_buffers[league_exploiter_id] = init_replay_buffer(config.replay_buffer)
+    # Initialize replay buffers OR rollout buffers (one per training agent)
+    replay_buffers: dict[int, AbstractReplayBuffer] = {}
+    rollout_buffers: dict[int, object] = {}
+
+    if config.agent.agent_mode.upper() == "PPO":
+        assert config.rollout_buffer is not None, "PPO requires rollout buffer config."
+        logging.info(f"Initializing rollout buffers: {config.rollout_buffer.buffer_name}")
+
+        # Test for PPO, will delete later
+        use_gamma_eff = os.environ.get("LEAGUE_USE_GAMMA_EFF", "0") == "1"
+        if use_gamma_eff:
+            base_gamma = float(config.agent.gamma)
+            gamma_eff = base_gamma ** int(config.action_repeats)
+            if config.rollout_buffer.kwargs is None:
+                config.rollout_buffer.kwargs = {}
+            config.rollout_buffer.kwargs["gamma"] = gamma_eff
+            logging.info(
+                f"[LEAGUE] PPO gamma_eff enabled: gamma={base_gamma} action_repeats={config.action_repeats} -> rollout_gamma={gamma_eff}"
+            )
+
+        rollout_buffers[main_agent_id] = init_rollout_buffer(
+            config=config.rollout_buffer,
+            obs_shape=state_shape,
+            act_dim=action_dim,
+            device=main_agent.device,
+        )
+        if main_exploiter_id is not None:
+            rollout_buffers[main_exploiter_id] = init_rollout_buffer(
+                config=config.rollout_buffer,
+                obs_shape=state_shape,
+                act_dim=action_dim,
+                device=main_exploiter.device,
+            )
+        if league_exploiter_id is not None:
+            rollout_buffers[league_exploiter_id] = init_rollout_buffer(
+                config=config.rollout_buffer,
+                obs_shape=state_shape,
+                act_dim=action_dim,
+                device=league_exploiter.device,
+            )
+
+    else:
+        # Initialize replay buffers (one per training agent)
+        logging.info(f"Initializing replay buffers: {config.replay_buffer.buffer_name}")
+        replay_buffers = {
+            main_agent_id: init_replay_buffer(config.replay_buffer),
+        }
+        if main_exploiter_id is not None:
+            replay_buffers[main_exploiter_id] = init_replay_buffer(config.replay_buffer)
+        if league_exploiter_id is not None:
+            replay_buffers[league_exploiter_id] = init_replay_buffer(config.replay_buffer)
 
     # Start training
     try:
@@ -420,6 +591,7 @@ def main() -> None:
             league_exploiter_id=league_exploiter_id,
             config=config,
             replay_buffers=replay_buffers,
+            rollout_buffers=rollout_buffers if rollout_buffers else None,
             evaluator=evaluator,
         )
     finally:

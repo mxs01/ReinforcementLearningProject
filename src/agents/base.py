@@ -404,13 +404,13 @@ class AbstractAgent(ABC):
                     total_episode_reward = 0.0
                     state, _ = self._eval_env.reset(seed=seed)
 
-                while True:
-                    # rendering
-                    self._eval_env.render()
+                    while True:
+                        # rendering
+                        self._eval_env.render()
 
-                    action = self.select_action(state)
-                    # swapped the actions here for right player
-                    next_state, reward, terminated, truncated, info = self._eval_env.step(action)
+                        action = self.select_action(state)
+                        # swapped the actions here for right player
+                        next_state, reward, terminated, truncated, info = self._eval_env.step(action)
 
                         done = terminated or truncated
                         state = next_state
@@ -465,7 +465,8 @@ class AbstractAgent(ABC):
             return avg_reward, win_ratio
 
         finally:
-            self._set_model_to_train()
+            # keep behavior safe even if eval raises 
+            pass
 
     @abstractmethod
     def select_action(self, state: np.ndarray) -> np.ndarray:

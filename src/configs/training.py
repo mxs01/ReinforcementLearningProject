@@ -78,29 +78,30 @@ class EvalConfig(BaseConfig):
 @dataclass
 class LeagueTrainingConfig(TrainingConfig):
     """Configuration for league-based training with AlphaStar-inspired architecture."""
+    # had to add default values
 
     # League structure
-    opponent_pool_size: int
-    initial_elo: float
-    k_factor: float
-    pfsp_epsilon: float
-    main_agent_snapshot_frequency: int
+    opponent_pool_size: int = 50
+    initial_elo: float = 1000.0
+    k_factor: float = 32.0
+    pfsp_epsilon: float = 0.8
+    main_agent_snapshot_frequency: int = 500
 
-    main_agent_id: int
+    main_agent_id: int = 0
 
     # Main Exploiter settings
-    main_exploiter_reset_win_rate_threshold: float
-    main_exploiter_min_games_before_reset: int
+    main_exploiter_reset_win_rate_threshold: float = 0.7
+    main_exploiter_min_games_before_reset: int = 100
 
     # League Exploiter settings
-    league_exploiter_snapshot_win_rate_threshold: float
-    league_exploiter_min_games_before_snapshot: int
+    league_exploiter_snapshot_win_rate_threshold: float = 0.7
+    league_exploiter_min_games_before_snapshot: int = 200
 
     # Baseline evaluation settings (Hockey-One-v0)
-    eval_episodes: int
-    eval_frequency: int
+    eval_episodes: int = 50
+    eval_frequency: int = 10000
 
     # League toggles
-    enable_main_exploiter: bool
-    enable_league_exploiter: bool
-    disable_snapshots: bool
+    enable_main_exploiter: bool = False
+    enable_league_exploiter: bool = False
+    disable_snapshots: bool = False
