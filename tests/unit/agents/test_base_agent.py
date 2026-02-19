@@ -325,6 +325,7 @@ class TestLRSchedulers:
         assert "policy" in agent._lr_schedulers
 
     def test_step_lr_schedulers_runs(self, sac_config):
+        import warnings
         from agents.SAC import SACAgent
         sac_config.lr_warmup_steps = 10
         agent = SACAgent(
@@ -334,5 +335,11 @@ class TestLRSchedulers:
             train_env=None,
             eval_env=None,
         )
-        # Should not raise
-        agent._step_lr_schedulers()
+        # Suppress expected PyTorch warning about scheduler.step() before optimizer.step();
+        # in production, _step_lr_schedulers is always called after optimizer.step() inside training_step().
+        with warnings.catch_warnings():
+            warnings.filterwarnings(
+                "ignore",
+                message=r"Detected call of `lr_scheduler\.step\(\)` before `optimizer\.step\(\)`",
+            )
+            agent._step_lr_schedulers()
