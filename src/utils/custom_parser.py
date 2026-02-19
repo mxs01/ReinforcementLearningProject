@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 import logging
 from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS, OPPONENTS_MODEL_DIR
-from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, LeagueTrainingConfig, create_agent_config
+from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig, PPOAgentConfig, LeagueTrainingConfig, create_agent_config
 from utils.constants import DOWNLOADED_MODELS_DIR
 from dataclasses import fields
 
