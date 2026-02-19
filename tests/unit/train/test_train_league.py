@@ -4,11 +4,12 @@ Covers: episode collection, training dispatch (standard & prioritized buffers),
 wandb logging, exploiter reset flow, evaluation/checkpointing, ELO logging,
 and edge cases like missing replay buffers and warmup gating.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Optional, Sequence, TypedDict
+from typing import Any, Sequence, TypedDict
 
 import pytest
 import wandb
@@ -16,12 +17,15 @@ import wandb
 from configs import LeagueTrainingConfig
 from configs.agents import AgentConfig
 from configs.replay_buffer import ReplayBufferConfig
-from train_league import train_league, _is_loggable_role
+from train_league import train_league
+
+from src.agents import AbstractAgent
 
 
 # ---------------------------------------------------------------------------
 # Dummy helpers (reusable across tests)
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class DummyTransition:
@@ -54,16 +58,14 @@ class DummyAgent:
         self.trained_batches: list[str] = []
         self._reward_normalizer = object()  # placeholder
 
-    def training_step(
-        self, batch: DummyBatch, step: int, weights: Sequence[float] | None = None
-    ) -> tuple[float, list[float] | None]:
+    def training_step(self, batch: DummyBatch, step: int, weights: Sequence[float] | None = None) -> tuple[float, list[float] | None]:
         self.trained_batches.append(batch["buffer_id"])
         return 1.0, [0.1] if weights is not None else None
 
     def copy_weights_from(self, other: "DummyAgent") -> None:
         self.name = f"copy_of_{other.name}"
 
-    def save_checkpoint_without_eval(self, **kwargs) -> None:
+    def save_checkpoint_without_eval(self, **kwargs: object) -> None:
         pass
 
     def get_entropy_diagnostics(self) -> dict:
@@ -94,7 +96,7 @@ class DummyReplayBuffer:
 class PrioritizedDummyReplayBuffer(DummyReplayBuffer):
     """Mimics the prioritized buffer sample interface (returns batch, idxs, weights)."""
 
-    def sample_batch(self, batch_size: int):  # type: ignore[override]
+    def sample_batch(self, batch_size: int) -> tuple[dict[str, Any], list[int], list[float]]:  # type: ignore[override]
         batch = {"buffer_id": self.buffer_id, "batch_size": batch_size}
         idxs = list(range(batch_size))
         weights = [1.0] * batch_size
@@ -199,7 +201,7 @@ class DummyLeagueEvaluator:
         self.evaluate_all_calls: list[tuple] = []
         self.update_exploiter_calls: list = []
 
-    def evaluate_all(self, agent, step: int = 0) -> dict:
+    def evaluate_all(self, agent: AbstractAgent, step: int = 0) -> dict:
         self.evaluate_all_calls.append((agent, step))
         return {
             "eval/step": step,
@@ -207,13 +209,14 @@ class DummyLeagueEvaluator:
             "eval/strong/win_rate": 0.3,
         }
 
-    def update_exploiter(self, agent) -> None:
+    def update_exploiter(self, agent: AbstractAgent) -> None:
         self.update_exploiter_calls.append(agent)
 
 
 # ---------------------------------------------------------------------------
 # Config helper
 # ---------------------------------------------------------------------------
+
 
 def _make_config(
     timesteps: int = 2,
@@ -260,7 +263,7 @@ def _make_config(
     )
 
 
-def _cleanup_train_league_state():
+def _cleanup_train_league_state() -> None:
     """Remove function-level state set by train_league (eval/checkpoint tracking)."""
     for attr in ("_last_eval_step", "_last_checkpoint_step"):
         if hasattr(train_league, attr):
@@ -275,7 +278,7 @@ def _cleanup_train_league_state():
 class TestTrainLeagueBasic:
     """Basic training loop behavior."""
 
-    def setup_method(self):
+    def setup_method(self) -> None:
         _cleanup_train_league_state()
 
     def test_single_worker_collects_experience(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -356,7 +359,7 @@ class TestTrainLeagueBasic:
 class TestTrainLeagueTrainingDispatch:
     """Training step dispatch: standard vs prioritized buffer."""
 
-    def setup_method(self):
+    def setup_method(self) -> None:
         _cleanup_train_league_state()
 
     def test_standard_buffer_training(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -439,7 +442,7 @@ class TestTrainLeagueTrainingDispatch:
 class TestTrainLeagueWandbLogging:
     """W&B logging behavior."""
 
-    def setup_method(self):
+    def setup_method(self) -> None:
         _cleanup_train_league_state()
 
     def test_loggable_role_logs_episode_metrics(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -525,7 +528,7 @@ class TestTrainLeagueWandbLogging:
 class TestTrainLeagueExploiterReset:
     """MainExploiter reset flow."""
 
-    def setup_method(self):
+    def setup_method(self) -> None:
         _cleanup_train_league_state()
 
     def test_exploiter_reset_copies_main_weights(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -647,7 +650,7 @@ class TestTrainLeagueExploiterReset:
 class TestTrainLeagueEvaluation:
     """Evaluation and checkpoint logic."""
 
-    def setup_method(self):
+    def setup_method(self) -> None:
         _cleanup_train_league_state()
 
     def test_evaluation_triggered_after_frequency(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -711,7 +714,6 @@ class TestTrainLeagueEvaluation:
         config = _make_config(timesteps=5, warmup_steps=0, checkpoint_frequency=1)
         agent = DummyAgent("main")
         saved = []
-        original_save = agent.save_checkpoint_without_eval
         agent.save_checkpoint_without_eval = lambda **kw: saved.append(kw)
         pool = DummyOpponentPool({1: agent})
         orch = DummyOrchestrator(pool)
@@ -764,7 +766,7 @@ class TestTrainLeagueEvaluation:
 class TestTrainLeagueEloLogging:
     """ELO score logging every 100 episodes."""
 
-    def setup_method(self):
+    def setup_method(self) -> None:
         _cleanup_train_league_state()
 
     def test_elo_logged_at_100_episodes(self, monkeypatch: pytest.MonkeyPatch) -> None:

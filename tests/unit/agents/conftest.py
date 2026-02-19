@@ -6,6 +6,10 @@ import numpy as np
 import pytest
 import torch
 
+from agents.A_TD3 import ATD3Agent
+from agents.distributional_SAC import DistributionalSAC
+from agents.SAC import SACAgent
+from agents.TD3 import TD3Agent
 from configs.agents import SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig, DistributionalSACAgentConfig
 
 
@@ -114,9 +118,8 @@ def dist_sac_config() -> DistributionalSACAgentConfig:
 
 
 @pytest.fixture(scope="function")
-def sac_agent(sac_config):
+def sac_agent(sac_config: SACAgentConfig) -> SACAgent:
     """SAC agent for testing."""
-    from agents.SAC import SACAgent
     return SACAgent(
         agent_config=sac_config,
         state_dim=STATE_DIM,
@@ -127,9 +130,8 @@ def sac_agent(sac_config):
 
 
 @pytest.fixture(scope="function")
-def td3_agent(td3_config):
+def td3_agent(td3_config: TD3AgentConfig) -> TD3Agent:
     """TD3 agent for testing."""
-    from agents.TD3 import TD3Agent
     return TD3Agent(
         agent_config=td3_config,
         state_dim=STATE_DIM,
@@ -140,9 +142,8 @@ def td3_agent(td3_config):
 
 
 @pytest.fixture(scope="function")
-def a_td3_agent(a_td3_config):
+def a_td3_agent(a_td3_config: A_TD3AgentConfig) -> ATD3Agent:
     """A-TD3 agent for testing (no global network)."""
-    from agents.A_TD3 import ATD3Agent
     return ATD3Agent(
         agent_config=a_td3_config,
         state_dim=STATE_DIM,
@@ -154,9 +155,8 @@ def a_td3_agent(a_td3_config):
 
 
 @pytest.fixture(scope="function")
-def dist_sac_agent(dist_sac_config):
+def dist_sac_agent(dist_sac_config: DistributionalSACAgentConfig) -> DistributionalSAC:
     """Distributional SAC agent for testing."""
-    from agents.distributional_SAC import DistributionalSAC
     return DistributionalSAC(
         agent_config=dist_sac_config,
         state_dim=STATE_DIM,
@@ -167,7 +167,7 @@ def dist_sac_agent(dist_sac_config):
 
 
 @pytest.fixture(scope="function")
-def random_batch():
+def random_batch() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Generate a random batch of experiences for training tests."""
     batch_size = 32
     states = np.random.randn(batch_size, STATE_DIM[0]).astype(np.float32)
@@ -179,7 +179,9 @@ def random_batch():
 
 
 @pytest.fixture(scope="function")
-def random_batch_tensors(random_batch):
+def random_batch_tensors(
+    random_batch: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray],
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """Convert random batch to tensors."""
     states, actions, rewards, next_states, dones = random_batch
     return (

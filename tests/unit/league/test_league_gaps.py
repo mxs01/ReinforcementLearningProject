@@ -3,22 +3,17 @@
 These complement the existing unit and integration tests by covering previously
 untested code paths.
 """
+
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch, PropertyMock, call
-import copy
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
 
 from league.orchestrator.base import Orchestrator
-from league.orchestrator.league_worker import LeagueWorker, TransitionState
-from league.orchestrator.role_wrapper import (
-    MainAgentRole,
-    MainExploiterRole,
-    LeagueExploiterRole,
-    AgentRole,
-)
+from league.orchestrator.league_worker import LeagueWorker
+from league.orchestrator.role_wrapper import MainAgentRole, MainExploiterRole, LeagueExploiterRole, AgentRole, RoleWrapper
 from league.matchmaking.matchmaker import ClassicMatchmaker
 from league.matchmaking.payoff_matrix import PayOffMatrix
 from league.matchmaking.elo_scorer import EloScorer
@@ -43,36 +38,28 @@ class TestOrchestratorProcessGameResult:
         orch, matchmaker = self._make_orchestrator()
         orch._process_game_result(main_agent_id=1, opponent_agent_id=2, winner=1)
 
-        matchmaker.update_matchmaking.assert_called_once_with(
-            agent_id=1, opponent_id=2, matrix_result=1, elo_result=1
-        )
+        matchmaker.update_matchmaking.assert_called_once_with(agent_id=1, opponent_id=2, matrix_result=1, elo_result=1)
 
     def test_winner_neg1_maps_to_loss(self) -> None:
         """winner=-1 → matrix_score=-1, elo_result=0."""
         orch, matchmaker = self._make_orchestrator()
         orch._process_game_result(main_agent_id=1, opponent_agent_id=2, winner=-1)
 
-        matchmaker.update_matchmaking.assert_called_once_with(
-            agent_id=1, opponent_id=2, matrix_result=-1, elo_result=0
-        )
+        matchmaker.update_matchmaking.assert_called_once_with(agent_id=1, opponent_id=2, matrix_result=-1, elo_result=0)
 
     def test_winner_0_maps_to_draw(self) -> None:
         """winner=0 → matrix_score=0, elo_result=0.5."""
         orch, matchmaker = self._make_orchestrator()
         orch._process_game_result(main_agent_id=1, opponent_agent_id=2, winner=0)
 
-        matchmaker.update_matchmaking.assert_called_once_with(
-            agent_id=1, opponent_id=2, matrix_result=0, elo_result=0.5
-        )
+        matchmaker.update_matchmaking.assert_called_once_with(agent_id=1, opponent_id=2, matrix_result=0, elo_result=0.5)
 
     def test_winner_none_maps_to_draw(self) -> None:
         """winner=None → draw (same as 0)."""
         orch, matchmaker = self._make_orchestrator()
         orch._process_game_result(main_agent_id=1, opponent_agent_id=2, winner=None)
 
-        matchmaker.update_matchmaking.assert_called_once_with(
-            agent_id=1, opponent_id=2, matrix_result=0, elo_result=0.5
-        )
+        matchmaker.update_matchmaking.assert_called_once_with(agent_id=1, opponent_id=2, matrix_result=0, elo_result=0.5)
 
     def test_self_play_is_ignored(self) -> None:
         """Self-play (same agent IDs) does not update matchmaking."""
@@ -324,7 +311,7 @@ class TestLeagueWorkerDetermineOutcome:
 class TestLeagueWorkerMiscMethods:
     """Tests for set_role, get_transitions, close, check_exploiter_reset edge cases."""
 
-    def _make_worker(self, role=None) -> LeagueWorker:
+    def _make_worker(self, role: RoleWrapper = None) -> LeagueWorker:
         env = MagicMock()
         orch = MagicMock()
         return LeagueWorker(env=env, orchestrator=orch, role=role)

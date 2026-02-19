@@ -113,8 +113,11 @@ class DistributionalSAC(SACAgent):
         # Quantile midpoints tau_i = (2*i + 1) / (2*N) for i in [0, N-1]
         # Shape: [1, num_quantiles] for broadcasting against [batch, num_quantiles, num_quantiles]
         self._quantile_tau = torch.arange(
-            0.5 / num_quantiles, 1.0, 1.0 / num_quantiles,
-            device=self.device, dtype=torch.float32,
+            0.5 / num_quantiles,
+            1.0,
+            1.0 / num_quantiles,
+            device=self.device,
+            dtype=torch.float32,
         ).unsqueeze(0)  # [1, num_quantiles]
 
         # Synchronize target networks with online networks
@@ -223,7 +226,7 @@ class DistributionalSAC(SACAgent):
         # Expand for cross-product:
         #   q_pred:  [batch, N, 1]  (predicted quantile i)
         #   target:  [batch, 1, N]  (target quantile j)
-        q_expanded = q_pred.unsqueeze(2)       # [batch, N, 1]
+        q_expanded = q_pred.unsqueeze(2)  # [batch, N, 1]
         target_expanded = target.unsqueeze(1)  # [batch, 1, N]
 
         # TD errors: [batch, N_pred, N_target]
@@ -243,13 +246,15 @@ class DistributionalSAC(SACAgent):
         # Per-sample loss: mean over both predicted (dim=1) and target (dim=2)
         # quantile dimensions. This keeps the critic loss on the same scale as
         # the actor loss (which uses .mean() over a scalar Q-value), preventing
-        # a ~N× gradient imbalance that causes critic losses to diverge while
+        # a ~Nx gradient imbalance that causes critic losses to diverge while
         # the actor cannot keep up.
         per_sample_loss = (quantile_weight * huber_loss).mean(dim=(1, 2))
 
         return per_sample_loss, per_sample_loss.mean()
 
-    def _update_critic_networks(self, states: torch.Tensor, actions: torch.Tensor, soft_bellmann_target: torch.Tensor, weights: torch.Tensor = None) -> tuple[float, float, torch.Tensor]:
+    def _update_critic_networks(
+        self, states: torch.Tensor, actions: torch.Tensor, soft_bellmann_target: torch.Tensor, weights: torch.Tensor = None
+    ) -> tuple[float, float, torch.Tensor]:
         """Update the two quantile critic networks using quantile Huber loss.
 
         Args:

@@ -2,9 +2,10 @@
 
 Tests are fully mocked (no real Hockey environment) so they run fast and deterministically.
 """
+
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch, PropertyMock
+from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 
@@ -21,7 +22,7 @@ from league.evaluation.league_evaluator import LeagueEvaluator
 class TestEvaluationResult:
     """Tests for the EvaluationResult dataclass."""
 
-    def _make_result(self, **overrides) -> EvaluationResult:
+    def _make_result(self, **overrides: object) -> EvaluationResult:
         defaults = dict(
             opponent_name="weak",
             win_rate=0.6,
@@ -80,7 +81,7 @@ class TestEvaluationResult:
 class TestEvaluator:
     """Tests for Evaluator._determine_outcome and evaluate()."""
 
-    def _make_mock_env(self, episode_results: list[tuple]):
+    def _make_mock_env(self, episode_results: list[tuple]) -> MagicMock:
         """Create a mock env that yields the given (reward, terminated, truncated, info) sequences."""
         env = MagicMock()
         env.reset.return_value = (np.zeros(18), {})
@@ -94,7 +95,7 @@ class TestEvaluator:
         env.step.side_effect = step_returns
         return env
 
-    def _make_mock_agent(self):
+    def _make_mock_agent(self) -> MagicMock:
         agent = MagicMock()
         agent.select_action.return_value = np.zeros(4)
         agent._set_model_to_eval.return_value = None
@@ -128,7 +129,7 @@ class TestEvaluator:
 
         episode_count = [0]
 
-        def step_side_effect(action):
+        def step_side_effect(action: np.ndarray) -> tuple:
             episode_count[0] += 1
             if episode_count[0] == 1:
                 return (np.zeros(18), 5.0, True, False, {})
@@ -284,15 +285,29 @@ class TestLeagueEvaluator:
 
         if weak_result is None:
             weak_result = EvaluationResult(
-                opponent_name="weak", win_rate=0.8, draw_rate=0.1, loss_rate=0.1,
-                avg_score_diff=2.0, avg_episode_length=50.0, total_games=10,
-                score_std=0.5, win_rate_first_half=0.8, win_rate_second_half=0.8,
+                opponent_name="weak",
+                win_rate=0.8,
+                draw_rate=0.1,
+                loss_rate=0.1,
+                avg_score_diff=2.0,
+                avg_episode_length=50.0,
+                total_games=10,
+                score_std=0.5,
+                win_rate_first_half=0.8,
+                win_rate_second_half=0.8,
             )
         if strong_result is None:
             strong_result = EvaluationResult(
-                opponent_name="strong", win_rate=0.4, draw_rate=0.3, loss_rate=0.3,
-                avg_score_diff=-0.5, avg_episode_length=60.0, total_games=10,
-                score_std=1.0, win_rate_first_half=0.4, win_rate_second_half=0.4,
+                opponent_name="strong",
+                win_rate=0.4,
+                draw_rate=0.3,
+                loss_rate=0.3,
+                avg_score_diff=-0.5,
+                avg_episode_length=60.0,
+                total_games=10,
+                score_std=1.0,
+                win_rate_first_half=0.4,
+                win_rate_second_half=0.4,
             )
 
         evaluator._weak_evaluator.evaluate.return_value = weak_result
@@ -316,14 +331,28 @@ class TestLeagueEvaluator:
         """Geometric mean is lower than arithmetic mean when win rates differ."""
         evaluator = self._make_evaluator_with_mocked_baselines(
             weak_result=EvaluationResult(
-                opponent_name="weak", win_rate=0.9, draw_rate=0.05, loss_rate=0.05,
-                avg_score_diff=3.0, avg_episode_length=40.0, total_games=10,
-                score_std=0.3, win_rate_first_half=0.9, win_rate_second_half=0.9,
+                opponent_name="weak",
+                win_rate=0.9,
+                draw_rate=0.05,
+                loss_rate=0.05,
+                avg_score_diff=3.0,
+                avg_episode_length=40.0,
+                total_games=10,
+                score_std=0.3,
+                win_rate_first_half=0.9,
+                win_rate_second_half=0.9,
             ),
             strong_result=EvaluationResult(
-                opponent_name="strong", win_rate=0.1, draw_rate=0.1, loss_rate=0.8,
-                avg_score_diff=-2.0, avg_episode_length=70.0, total_games=10,
-                score_std=1.5, win_rate_first_half=0.1, win_rate_second_half=0.1,
+                opponent_name="strong",
+                win_rate=0.1,
+                draw_rate=0.1,
+                loss_rate=0.8,
+                avg_score_diff=-2.0,
+                avg_episode_length=70.0,
+                total_games=10,
+                score_std=1.5,
+                win_rate_first_half=0.1,
+                win_rate_second_half=0.1,
             ),
         )
         agent = MagicMock()
@@ -350,9 +379,7 @@ class TestLeagueEvaluator:
     def test_evaluate_against_exploiter_returns_none_when_include_false(self) -> None:
         """Even with an exploiter set, if include_exploiter=False, returns None."""
         mock_exploiter = MagicMock()
-        evaluator = self._make_evaluator_with_mocked_baselines(
-            include_exploiter=False, exploiter=mock_exploiter
-        )
+        evaluator = self._make_evaluator_with_mocked_baselines(include_exploiter=False, exploiter=mock_exploiter)
         agent = MagicMock()
         result = evaluator._evaluate_against_exploiter(agent)
         assert result is None
@@ -385,15 +412,20 @@ class TestLeagueEvaluator:
         mock_exploiter.select_action.return_value = np.zeros(4)
         mock_exploiter._set_model_to_eval.return_value = None
 
-        evaluator = self._make_evaluator_with_mocked_baselines(
-            include_exploiter=True, exploiter=mock_exploiter
-        )
+        evaluator = self._make_evaluator_with_mocked_baselines(include_exploiter=True, exploiter=mock_exploiter)
 
         # Mock _evaluate_against_exploiter to return a result
         exploiter_result = EvaluationResult(
-            opponent_name="exploiter", win_rate=0.5, draw_rate=0.3, loss_rate=0.2,
-            avg_score_diff=0.0, avg_episode_length=55.0, total_games=10,
-            score_std=0.7, win_rate_first_half=0.5, win_rate_second_half=0.5,
+            opponent_name="exploiter",
+            win_rate=0.5,
+            draw_rate=0.3,
+            loss_rate=0.2,
+            avg_score_diff=0.0,
+            avg_episode_length=55.0,
+            total_games=10,
+            score_std=0.7,
+            win_rate_first_half=0.5,
+            win_rate_second_half=0.5,
         )
         evaluator._evaluate_against_exploiter = MagicMock(return_value=exploiter_result)
 
