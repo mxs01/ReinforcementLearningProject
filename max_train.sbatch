@@ -91,7 +91,7 @@ singularity exec --nv --env-file .env \
                                     --batch_size 256 \
                                     --policy_lr 0.0003 \
                                     --critic_lr 0.0003 \
-                                    --tau 0.005 \
+                                    --tau 0.002 \
                                     --gamma 0.995 \
                                     --alpha_init 0.5 \
                                     --alpha_lr 0.0001 \

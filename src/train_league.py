@@ -139,13 +139,17 @@ def train_league(
                         )
 
                 if _is_loggable_role(role_name):
-                    wandb.log(
-                        {
-                            f"{role_name}/loss": loss,
-                            f"{role_name}/train_steps_per_episode": num_train_steps,
-                            "total_steps": total_steps,
-                        }
-                    )
+                    train_log = {
+                        f"{role_name}/loss": loss,
+                        f"{role_name}/train_steps_per_episode": num_train_steps,
+                        "total_steps": total_steps,
+                    }
+                    # Log risk-sensitivity metrics for distributional agents
+                    if hasattr(agent, "_effective_risk_param"):
+                        train_log["risk/param_effective"] = agent._effective_risk_param()
+                        train_log["risk/weights_entropy"] = agent._risk_weights_entropy()
+                        train_log["risk/train_steps"] = agent._risk_train_steps
+                    wandb.log(train_log)
 
             # Check for MainExploiter reset
             if worker.check_exploiter_reset():
