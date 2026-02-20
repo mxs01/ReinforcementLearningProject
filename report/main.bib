@@ -5,7 +5,36 @@
   year={2018}
 }
 
+@article{wu2022td3,
+  title={A-TD3: An adaptive asynchronous twin delayed deep deterministic for continuous action spaces},
+  author={Wu, Jiaolv and Wu, QM Jonathan and Chen, Shuyue and Pourpanah, Farhad and Huang, Detian},
+  journal={IEEE Access},
+  volume={10},
+  pages={128077--128089},
+  year={2022},
+  publisher={IEEE}
+}
+
 @InProceedings{fujimoto2018:TD3, title = {Addressing Function Approximation Error in Actor-Critic Methods}, author = {Fujimoto, Scott and van Hoof, Herke and Meger, David}, booktitle = {Proceedings of the 35th International Conference on Machine Learning}, pages = {1587--1596}, year = {2018}, editor = {Jennifer Dy and Andreas Krause}, volume = {80}, series = {Proceedings of Machine Learning Research}, address = {Stockholmsmässan, Stockholm Sweden}, month = {10--15 Jul}, publisher = {PMLR}, pdf = {http://proceedings.mlr.press/v80/fujimoto18a/fujimoto18a.pdf}, url = {http://proceedings.mlr.press/v80/fujimoto18a.html}, abstract = {In value-based reinforcement learning methods such as deep Q-learning, function approximation errors are known to lead to overestimated value estimates and suboptimal policies. We show that this problem persists in an actor-critic setting and propose novel mechanisms to minimize its effects on both the actor and the critic. Our algorithm builds on Double Q-learning, by taking the minimum value between a pair of critics to limit overestimation. We draw the connection between target networks and overestimation bias, and suggest delaying policy updates to reduce per-update error and further improve performance. We evaluate our method on the suite of OpenAI gym tasks, outperforming the state of the art in every environment tested.} }
+
+@inproceedings{mnih2016asynchronous,
+  title={Asynchronous methods for deep reinforcement learning},
+  author={Mnih, Volodymyr and Badia, Adria Puigdomenech and Mirza, Mehdi and Graves, Alex and Lillicrap, Timothy and Harley, Tim and Silver, David and Kavukcuoglu, Koray},
+  booktitle={International conference on machine learning},
+  pages={1928--1937},
+  year={2016},
+  organization={PmLR}
+}
+
+@misc{lillicrap2020continuous,
+  title={Continuous control with deep reinforcement learning},
+  author={Lillicrap, Timothy Paul and Hunt, Jonathan James and Pritzel, Alexander and Heess, Nicolas Manfred Otto and Erez, Tom and Tassa, Yuval and Silver, David and Wierstra, Daniel Pieter},
+  year={2020},
+  month=sep # "~15",
+  publisher={Google Patents},
+  note={US Patent 10,776,692}
+}
+
 
 @InProceedings{wang2016:DDQN,
 title = {Dueling Network Architectures for Deep Reinforcement Learning},
@@ -97,5 +126,69 @@ url = {http://proceedings.mlr.press/v48/wangf16.html},
   url = {http://dx.doi.org/10.1038/nature14236},
   volume = 518,
   year = 2015
+}
+
+
+
+
+@misc{haarnoja_soft_2018,
+	title = {Soft {Actor}-{Critic}: {Off}-{Policy} {Maximum} {Entropy} {Deep} {Reinforcement} {Learning} with a {Stochastic} {Actor}},
+	shorttitle = {Soft {Actor}-{Critic}},
+	url = {http://arxiv.org/abs/1801.01290},
+	doi = {10.48550/arXiv.1801.01290},
+	abstract = {Model-free deep reinforcement learning (RL) algorithms have been demonstrated on a range of challenging decision making and control tasks. However, these methods typically suffer from two major challenges: very high sample complexity and brittle convergence properties, which necessitate meticulous hyperparameter tuning. Both of these challenges severely limit the applicability of such methods to complex, real-world domains. In this paper, we propose soft actor-critic, an offpolicy actor-critic deep RL algorithm based on the maximum entropy reinforcement learning framework. In this framework, the actor aims to maximize expected reward while also maximizing entropy. That is, to succeed at the task while acting as randomly as possible. Prior deep RL methods based on this framework have been formulated as Q-learning methods. By combining off-policy updates with a stable stochastic actor-critic formulation, our method achieves state-of-the-art performance on a range of continuous control benchmark tasks, outperforming prior on-policy and off-policy methods. Furthermore, we demonstrate that, in contrast to other off-policy algorithms, our approach is very stable, achieving very similar performance across different random seeds.},
+	language = {en},
+	urldate = {2025-12-07},
+	publisher = {arXiv},
+	author = {Haarnoja, Tuomas and Zhou, Aurick and Abbeel, Pieter and Levine, Sergey},
+	month = aug,
+	year = {2018},
+	note = {arXiv:1801.01290 [cs]},
+	keywords = {Computer Science - Machine Learning, Computer Science - Artificial Intelligence, Statistics - Machine Learning},
+	annote = {Comment: ICML 2018 Videos: sites.google.com/view/soft-actor-critic Code: github.com/haarnoja/sac},
+	file = {PDF:/Users/maxschnitt/Zotero/storage/3RTKBDLT/Haarnoja et al. - 2018 - Soft Actor-Critic Off-Policy Maximum Entropy Deep Reinforcement Learning with a Stochastic Actor.pdf:application/pdf},
+}
+
+@misc{haarnoja_soft_2019,
+	title = {Soft {Actor}-{Critic} {Algorithms} and {Applications}},
+	url = {http://arxiv.org/abs/1812.05905},
+	doi = {10.48550/arXiv.1812.05905},
+	abstract = {Model-free deep reinforcement learning (RL) algorithms have been successfully applied to a range of challenging sequential decision making and control tasks. However, these methods typically suffer from two major challenges: high sample complexity and brittleness to hyperparameters. Both of these challenges limit the applicability of such methods to real-world domains. In this paper, we describe Soft Actor-Critic (SAC), our recently introduced off-policy actor-critic algorithm based on the maximum entropy RL framework. In this framework, the actor aims to simultaneously maximize expected return and entropy; that is, to succeed at the task while acting as randomly as possible. We extend SAC to incorporate a number of modiﬁcations that accelerate training and improve stability with respect to the hyperparameters, including a constrained formulation that automatically tunes the temperature hyperparameter. We systematically evaluate SAC on a range of benchmark tasks, as well as challenging real-world tasks such as locomotion for a quadrupedal robot and robotic manipulation with a dexterous hand. With these improvements, SAC achieves state-of-the-art performance, outperforming prior on-policy and off-policy methods in sample-efﬁciency and asymptotic performance. Furthermore, we demonstrate that, in contrast to other off-policy algorithms, our approach is very stable, achieving similar performance across different random seeds. These results suggest that SAC is a promising candidate for learning in real-world robotics tasks.},
+	language = {en},
+	urldate = {2025-12-16},
+	publisher = {arXiv},
+	author = {Haarnoja, Tuomas and Zhou, Aurick and Hartikainen, Kristian and Tucker, George and Ha, Sehoon and Tan, Jie and Kumar, Vikash and Zhu, Henry and Gupta, Abhishek and Abbeel, Pieter and Levine, Sergey},
+	month = jan,
+	year = {2019},
+	note = {arXiv:1812.05905 [cs]},
+	keywords = {Computer Science - Machine Learning, Computer Science - Robotics, Computer Science - Artificial Intelligence, Statistics - Machine Learning},
+	annote = {Comment: arXiv admin note: substantial text overlap with arXiv:1801.01290},
+	file = {PDF:/Users/maxschnitt/Zotero/storage/CR6MH6M5/Haarnoja et al. - 2019 - Soft Actor-Critic Algorithms and Applications.pdf:application/pdf},
+}
+
+@article{huang_robust_nodate,
+	title = {A {Robust} and {Opponent}-{Aware} {League} {Training} {Method} for {StarCraft} {II}},
+	abstract = {It is extremely difficult to train a superhuman Artificial Intelligence (AI) for games of similar size to StarCraft II. AlphaStar is the first AI that beat human professionals in the full game of StarCraft II, using a league training framework that is inspired by a game-theoretic approach. In this paper, we improve AlphaStar’s league training in two significant aspects. We train goal-conditioned exploiters, whose abilities of spotting weaknesses in the main agent and the entire league are greatly improved compared to the unconditioned exploiters in AlphaStar. In addition, we endow the agents in the league with the new ability of opponent modeling, which makes the agent more responsive to the opponent’s real-time strategy. Based on these improvements, we train a better and superhuman AI with orders of magnitude less resources than AlphaStar (see Table 1 for a full comparison). Considering the iconic role of StarCraft II in game AI research, we believe our method and results on StarCraft II provide valuable design principles on how one would utilize the general league training framework for obtaining a least-exploitable strategy in various, large-scale, real-world games.},
+	language = {en},
+	author = {Huang, Ruozi and Wu, Xipeng and Yu, Hongsheng and Fan, Zhong and Fu, Haobo and Fu, Qiang and Yang, Wei},
+	file = {PDF:/Users/maxschnitt/Zotero/storage/NSAWV4IR/Huang et al. - A Robust and Opponent-Aware League Training Method for StarCraft II.pdf:application/pdf},
+}
+
+@misc{ma_dsac_2025,
+	title = {{DSAC}: {Distributional} {Soft} {Actor}-{Critic} for {Risk}-{Sensitive} {Reinforcement} {Learning}},
+	shorttitle = {{DSAC}},
+	url = {http://arxiv.org/abs/2004.14547},
+	doi = {10.48550/arXiv.2004.14547},
+	abstract = {We present Distributional Soft Actor-Critic (DSAC), a distributional reinforcement learning (RL) algorithm that combines the strengths of distributional information of accumulated rewards and entropy-driven exploration from Soft Actor-Critic (SAC) algorithm. DSAC models the randomness in both action and rewards, surpassing baseline performances on various continuous control tasks. Unlike standard approaches that solely maximize expected rewards, we propose a unified framework for risk-sensitive learning, one that optimizes the risk-related objective while balancing entropy to encourage exploration. Extensive experiments demonstrate DSAC's effectiveness in enhancing agent performances for both risk-neutral and risk-sensitive control tasks.},
+	language = {en},
+	urldate = {2026-02-18},
+	publisher = {arXiv},
+	author = {Ma, Xiaoteng and Chen, Junyao and Xia, Li and Yang, Jun and Zhao, Qianchuan and Zhou, Zhengyuan},
+	month = jun,
+	year = {2025},
+	note = {arXiv:2004.14547 [cs]},
+	keywords = {Computer Science - Machine Learning, Computer Science - Artificial Intelligence},
+	annote = {Comment: Accecpted by Journal of Artificial Intelligence Research},
+	file = {PDF:/Users/maxschnitt/Zotero/storage/XXYC6EG6/Ma et al. - 2025 - DSAC Distributional Soft Actor-Critic for Risk-Sensitive Reinforcement Learning.pdf:application/pdf},
 }
 
