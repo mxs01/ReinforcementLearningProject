@@ -138,6 +138,10 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             log_upper_bound=args.pop("log_upper_bound", 2.0),
             lr_warmup_steps=lr_warmup_steps,
             normalize_rewards=normalize_rewards,
+            risk_distortion=args.pop("risk_distortion", "neutral"),
+            risk_param=args.pop("risk_param", 1.0),
+            risk_schedule=args.pop("risk_schedule", False),
+            risk_schedule_steps=args.pop("risk_schedule_steps", 2_000_000),
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes

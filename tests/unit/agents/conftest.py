@@ -118,6 +118,76 @@ def dist_sac_config() -> DistributionalSACAgentConfig:
 
 
 @pytest.fixture(scope="function")
+def dist_sac_power_config() -> DistributionalSACAgentConfig:
+    """Distributional SAC with power risk distortion (risk-seeking)."""
+    return DistributionalSACAgentConfig(
+        agent_mode="DISTRIBUTIONAL_SAC",
+        agent_filename="test_dist_sac_power",
+        policy_lr=3e-4,
+        critic_lr=3e-4,
+        tau=0.005,
+        gamma=0.99,
+        num_quantiles=8,
+        lr_warmup_steps=0,
+        risk_distortion="power",
+        risk_param=2.0,
+    )
+
+
+@pytest.fixture(scope="function")
+def dist_sac_cvar_config() -> DistributionalSACAgentConfig:
+    """Distributional SAC with upper CVaR risk distortion."""
+    return DistributionalSACAgentConfig(
+        agent_mode="DISTRIBUTIONAL_SAC",
+        agent_filename="test_dist_sac_cvar",
+        policy_lr=3e-4,
+        critic_lr=3e-4,
+        tau=0.005,
+        gamma=0.99,
+        num_quantiles=8,
+        lr_warmup_steps=0,
+        risk_distortion="cvar",
+        risk_param=0.5,
+    )
+
+
+@pytest.fixture(scope="function")
+def dist_sac_wang_config() -> DistributionalSACAgentConfig:
+    """Distributional SAC with Wang transform risk distortion."""
+    return DistributionalSACAgentConfig(
+        agent_mode="DISTRIBUTIONAL_SAC",
+        agent_filename="test_dist_sac_wang",
+        policy_lr=3e-4,
+        critic_lr=3e-4,
+        tau=0.005,
+        gamma=0.99,
+        num_quantiles=8,
+        lr_warmup_steps=0,
+        risk_distortion="wang",
+        risk_param=0.5,
+    )
+
+
+@pytest.fixture(scope="function")
+def dist_sac_schedule_config() -> DistributionalSACAgentConfig:
+    """Distributional SAC with power distortion and scheduling enabled."""
+    return DistributionalSACAgentConfig(
+        agent_mode="DISTRIBUTIONAL_SAC",
+        agent_filename="test_dist_sac_schedule",
+        policy_lr=3e-4,
+        critic_lr=3e-4,
+        tau=0.005,
+        gamma=0.99,
+        num_quantiles=8,
+        lr_warmup_steps=0,
+        risk_distortion="power",
+        risk_param=2.0,
+        risk_schedule=True,
+        risk_schedule_steps=100,
+    )
+
+
+@pytest.fixture(scope="function")
 def sac_agent(sac_config: SACAgentConfig) -> SACAgent:
     """SAC agent for testing."""
     return SACAgent(
@@ -159,6 +229,54 @@ def dist_sac_agent(dist_sac_config: DistributionalSACAgentConfig) -> Distributio
     """Distributional SAC agent for testing."""
     return DistributionalSAC(
         agent_config=dist_sac_config,
+        state_dim=STATE_DIM,
+        action_dim=ACTION_DIM,
+        train_env=None,
+        eval_env=None,
+    )
+
+
+@pytest.fixture(scope="function")
+def dist_sac_power_agent(dist_sac_power_config: DistributionalSACAgentConfig) -> DistributionalSAC:
+    """Distributional SAC agent with power risk distortion."""
+    return DistributionalSAC(
+        agent_config=dist_sac_power_config,
+        state_dim=STATE_DIM,
+        action_dim=ACTION_DIM,
+        train_env=None,
+        eval_env=None,
+    )
+
+
+@pytest.fixture(scope="function")
+def dist_sac_cvar_agent(dist_sac_cvar_config: DistributionalSACAgentConfig) -> DistributionalSAC:
+    """Distributional SAC agent with CVaR risk distortion."""
+    return DistributionalSAC(
+        agent_config=dist_sac_cvar_config,
+        state_dim=STATE_DIM,
+        action_dim=ACTION_DIM,
+        train_env=None,
+        eval_env=None,
+    )
+
+
+@pytest.fixture(scope="function")
+def dist_sac_wang_agent(dist_sac_wang_config: DistributionalSACAgentConfig) -> DistributionalSAC:
+    """Distributional SAC agent with Wang transform risk distortion."""
+    return DistributionalSAC(
+        agent_config=dist_sac_wang_config,
+        state_dim=STATE_DIM,
+        action_dim=ACTION_DIM,
+        train_env=None,
+        eval_env=None,
+    )
+
+
+@pytest.fixture(scope="function")
+def dist_sac_schedule_agent(dist_sac_schedule_config: DistributionalSACAgentConfig) -> DistributionalSAC:
+    """Distributional SAC agent with risk scheduling enabled."""
+    return DistributionalSAC(
+        agent_config=dist_sac_schedule_config,
         state_dim=STATE_DIM,
         action_dim=ACTION_DIM,
         train_env=None,

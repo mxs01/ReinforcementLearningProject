@@ -94,6 +94,22 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--agent_mode", type=str, default="TD3", required=False, help="Mode of the agent. (filename without .py)")
         self.add_argument("--hidden_sizes", type=int, nargs="+", default=None, help="Hidden layer sizes for actor/critic networks. E.g. --hidden_sizes 256 256")
 
+        # Distributional SAC risk-sensitivity arguments
+        self.add_argument(
+            "--risk_distortion",
+            type=str,
+            choices=["neutral", "power", "cvar", "wang"],
+            default="neutral",
+            help="Risk distortion mode for Distributional SAC actor objective. "
+            "'neutral': standard expected value. "
+            "'power': g(tau)=tau^eta, eta>1 is risk-seeking. "
+            "'cvar': upper CVaR(alpha), mean of top-alpha fraction. "
+            "'wang': Wang transform g(tau)=Phi(Phi^-1(tau)-beta), beta>0 for risk-seeking.",
+        )
+        self.add_argument("--risk_param", type=float, default=1.0, help="Parameter for the risk distortion function. power: eta (>1 risk-seeking). cvar: alpha in (0,1]. wang: beta (>0 risk-seeking).")
+        self.add_argument("--risk_schedule", action="store_true", default=False, help="Linearly anneal risk_param from neutral toward target over risk_schedule_steps.")
+        self.add_argument("--risk_schedule_steps", type=int, default=2_000_000, help="Number of training steps over which to anneal the risk parameter.")
+
         # replay buffer arguments
         self.add_argument(
             "--replay_buffer",
