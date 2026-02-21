@@ -106,7 +106,12 @@ class TrainingCLIParser(BaseCLIParser):
             "'cvar': upper CVaR(alpha), mean of top-alpha fraction. "
             "'wang': Wang transform g(tau)=Phi(Phi^-1(tau)-beta), beta>0 for risk-seeking.",
         )
-        self.add_argument("--risk_param", type=float, default=1.0, help="Parameter for the risk distortion function. power: eta (>1 risk-seeking). cvar: alpha in (0,1]. wang: beta (>0 risk-seeking).")
+        self.add_argument(
+            "--risk_param",
+            type=float,
+            default=1.0,
+            help="Parameter for the risk distortion function. power: eta (>1 risk-seeking). cvar: alpha in (0,1]. wang: beta (>0 risk-seeking).",
+        )
         self.add_argument("--risk_schedule", action="store_true", default=False, help="Linearly anneal risk_param from neutral toward target over risk_schedule_steps.")
         self.add_argument("--risk_schedule_steps", type=int, default=2_000_000, help="Number of training steps over which to anneal the risk parameter.")
 

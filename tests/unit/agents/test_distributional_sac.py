@@ -136,6 +136,7 @@ class TestRiskWeightsNeutral:
     def test_neutral_risk_weights_entropy_is_max(self, dist_sac_agent: DistributionalSAC) -> None:
         """Risk-neutral weights (uniform) should have max entropy = ln(N)."""
         import math
+
         N = dist_sac_agent.agent_config.num_quantiles
         expected_entropy = math.log(N)
         actual = dist_sac_agent._risk_weights_entropy()
@@ -173,8 +174,7 @@ class TestRiskWeightsPower:
         """Non-uniform distortion should have lower entropy than uniform."""
         neutral_entropy = dist_sac_agent._risk_weights_entropy()
         power_entropy = dist_sac_power_agent._risk_weights_entropy()
-        assert power_entropy < neutral_entropy, \
-            f"Power entropy {power_entropy} should be < neutral entropy {neutral_entropy}"
+        assert power_entropy < neutral_entropy, f"Power entropy {power_entropy} should be < neutral entropy {neutral_entropy}"
 
     def test_power_eta_one_is_uniform(self, dist_sac_agent: DistributionalSAC) -> None:
         """Power distortion with eta=1 should produce uniform weights (risk-neutral)."""
@@ -215,18 +215,25 @@ class TestRiskWeightsCVaR:
     def test_cvar_alpha_one_is_uniform(self) -> None:
         """CVaR with alpha=1.0 should include all quantiles (risk-neutral)."""
         from configs.agents import DistributionalSACAgentConfig
+
         config = DistributionalSACAgentConfig(
             agent_mode="DISTRIBUTIONAL_SAC",
             agent_filename="test",
-            policy_lr=3e-4, critic_lr=3e-4,
-            tau=0.005, gamma=0.99,
-            num_quantiles=8, lr_warmup_steps=0,
-            risk_distortion="cvar", risk_param=1.0,
+            policy_lr=3e-4,
+            critic_lr=3e-4,
+            tau=0.005,
+            gamma=0.99,
+            num_quantiles=8,
+            lr_warmup_steps=0,
+            risk_distortion="cvar",
+            risk_param=1.0,
         )
         agent = DistributionalSAC(
             agent_config=config,
-            state_dim=STATE_DIM, action_dim=ACTION_DIM,
-            train_env=None, eval_env=None,
+            state_dim=STATE_DIM,
+            action_dim=ACTION_DIM,
+            train_env=None,
+            eval_env=None,
         )
         N = config.num_quantiles
         torch.testing.assert_close(
@@ -295,8 +302,7 @@ class TestRiskSchedule:
         initial_weights = dist_sac_schedule_agent._cached_risk_weights.clone()
         dist_sac_schedule_agent._risk_train_steps = 100
         dist_sac_schedule_agent._update_risk_weights()
-        assert not torch.allclose(initial_weights, dist_sac_schedule_agent._cached_risk_weights), \
-            "Cached weights should change after schedule progresses"
+        assert not torch.allclose(initial_weights, dist_sac_schedule_agent._cached_risk_weights), "Cached weights should change after schedule progresses"
 
 
 class TestRiskTrainIntegration:
@@ -356,18 +362,26 @@ class TestRiskDistortionInvalid:
     def test_invalid_distortion_raises_error(self) -> None:
         """Unknown risk_distortion should raise ValueError."""
         from configs.agents import DistributionalSACAgentConfig
+
         config = DistributionalSACAgentConfig(
             agent_mode="DISTRIBUTIONAL_SAC",
             agent_filename="test",
-            policy_lr=3e-4, critic_lr=3e-4,
-            tau=0.005, gamma=0.99,
-            num_quantiles=8, lr_warmup_steps=0,
-            risk_distortion="invalid_mode", risk_param=1.0,
+            policy_lr=3e-4,
+            critic_lr=3e-4,
+            tau=0.005,
+            gamma=0.99,
+            num_quantiles=8,
+            lr_warmup_steps=0,
+            risk_distortion="invalid_mode",
+            risk_param=1.0,
         )
         import pytest as pt
+
         with pt.raises(ValueError, match="Unknown risk_distortion mode"):
             DistributionalSAC(
                 agent_config=config,
-                state_dim=STATE_DIM, action_dim=ACTION_DIM,
-                train_env=None, eval_env=None,
+                state_dim=STATE_DIM,
+                action_dim=ACTION_DIM,
+                train_env=None,
+                eval_env=None,
             )

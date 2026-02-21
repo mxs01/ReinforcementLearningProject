@@ -22,9 +22,9 @@ from configs.agents import DistributionalSACAgentConfig
 # distortion an identity (i.e., uniform quantile weights = risk-neutral).
 _NEUTRAL_DEFAULTS = {
     "neutral": 1.0,
-    "power": 1.0,   # g(τ) = τ^1 = τ  →  uniform weights
-    "cvar": 1.0,     # top 100% of quantiles = all of them
-    "wang": 0.0,     # Φ(Φ⁻¹(τ) - 0) = τ  →  uniform weights
+    "power": 1.0,  # g(τ) = τ^1 = τ  →  uniform weights
+    "cvar": 1.0,  # top 100% of quantiles = all of them
+    "wang": 0.0,  # Φ(Φ⁻¹(τ) - 0) = τ  →  uniform weights
 }
 
 
@@ -144,9 +144,7 @@ class DistributionalSAC(SACAgent):
         self._risk_train_steps: int = 0
         # Pre-compute and cache the risk weights tensor (recomputed when the
         # schedule changes the effective parameter).  Starts risk-neutral.
-        self._cached_risk_weights: torch.Tensor = self._build_risk_weights(
-            self._effective_risk_param()
-        )
+        self._cached_risk_weights: torch.Tensor = self._build_risk_weights(self._effective_risk_param())
 
     # ------------------------------------------------------------------
     # Risk-sensitive utilities
@@ -223,10 +221,7 @@ class DistributionalSAC(SACAgent):
             return weights / weights.sum()
 
         else:
-            raise ValueError(
-                f"Unknown risk_distortion mode '{mode}'. "
-                f"Expected one of: neutral, power, cvar, wang."
-            )
+            raise ValueError(f"Unknown risk_distortion mode '{mode}'. " f"Expected one of: neutral, power, cvar, wang.")
 
     def _update_risk_weights(self) -> None:
         """Recompute cached risk weights if the schedule changes the parameter.
@@ -235,9 +230,7 @@ class DistributionalSAC(SACAgent):
         the schedule is active (otherwise the weights are static).
         """
         if self.agent_config.risk_schedule and self.agent_config.risk_distortion != "neutral":
-            self._cached_risk_weights = self._build_risk_weights(
-                self._effective_risk_param()
-            )
+            self._cached_risk_weights = self._build_risk_weights(self._effective_risk_param())
 
     def _risk_weights_entropy(self) -> float:
         """Shannon entropy of the current risk weight vector (in nats).
