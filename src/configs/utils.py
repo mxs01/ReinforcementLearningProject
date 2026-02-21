@@ -1,4 +1,4 @@
-from configs.agents import AgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig
+from configs.agents import AgentConfig, DistributionalSACAgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig
 from dataclasses import fields
 from configs import LeagueTrainingConfig
 import logging
@@ -52,7 +52,8 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes
-        unused_keys = set(args.keys() - {f.name for f in fields(LeagueTrainingConfig)})
+        _caller_keys = {"buffer_size", "replay_buffer"}
+        unused_keys = set(args.keys()) - {f.name for f in fields(LeagueTrainingConfig)} - _caller_keys
         for key in unused_keys:
             logging.warning(f"Argument '{key}' is not used in LeagueTrainingConfig and will be ignored.")
             args.pop(key)
@@ -89,7 +90,8 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes
-        unused_keys = set(args.keys() - {f.name for f in fields(LeagueTrainingConfig)})
+        _caller_keys = {"buffer_size", "replay_buffer"}
+        unused_keys = set(args.keys()) - {f.name for f in fields(LeagueTrainingConfig)} - _caller_keys
         for key in unused_keys:
             logging.warning(f"Argument '{key}' is not used in LeagueTrainingConfig and will be ignored.")
             args.pop(key)
@@ -125,10 +127,45 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes
-        unused_keys = set(args.keys() - {f.name for f in fields(LeagueTrainingConfig)})
+        _caller_keys = {"buffer_size", "replay_buffer"}
+        unused_keys = set(args.keys()) - {f.name for f in fields(LeagueTrainingConfig)} - _caller_keys
         for key in unused_keys:
             logging.warning(f"Argument '{key}' is not used in LeagueTrainingConfig and will be ignored.")
             args.pop(key)
+        return config
+
+    elif agent_type == "DISTRIBUTIONAL_SAC":
+        (args.pop("adaptive_weights_actor", None),)
+        (args.pop("smoothing_coeff_beta_actor", None),)
+        (args.pop("actor_weight_xi1", None),)
+        (args.pop("actor_weight_xi2", None),)
+        (args.pop("adaptive_weights_critic", None),)
+        (args.pop("smoothing_coeff_beta_critic", None),)
+        (args.pop("critic_weight_eta1", None),)
+        (args.pop("critic_weight_eta2", None),)
+        config = DistributionalSACAgentConfig(
+            agent_mode="DISTRIBUTIONAL_SAC",
+            agent_filename=args.get("agent_filename", "default_distributional_sac_agent"),
+            policy_lr=args.pop("policy_lr"),
+            critic_lr=args.pop("critic_lr"),
+            tau=args.pop("tau"),
+            gamma=args.pop("gamma"),
+            alpha=args.pop("alpha", 0.2),
+            auto_alpha=args.pop("auto_alpha", True),
+            alpha_init=args.pop("alpha_init", 0.5),
+            alpha_lr=args.pop("alpha_lr", 1e-4),
+            target_entropy=args.pop("target_entropy", None),
+            log_lower_bound=args.pop("log_lower_bound", -5.0),
+            log_upper_bound=args.pop("log_upper_bound", 2.0),
+            lr_warmup_steps=lr_warmup_steps,
+            normalize_rewards=normalize_rewards,
+            risk_distortion=args.pop("risk_distortion", "neutral"),
+            risk_param=args.pop("risk_param", 1.0),
+            risk_schedule=args.pop("risk_schedule", False),
+            risk_schedule_steps=args.pop("risk_schedule_steps", 2_000_000),
+        )
+        if hidden_sizes is not None:
+            config.hidden_sizes = hidden_sizes
         return config
     else:
         raise ValueError(f"Unsupported agent type: {agent_type}")

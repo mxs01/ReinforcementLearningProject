@@ -6,7 +6,18 @@ from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 import logging
 from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS, OPPONENTS_MODEL_DIR
-from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig, LeagueTrainingConfig, create_agent_config
+from configs import (
+    ReplayBufferConfig,
+    TrainingConfig,
+    EvalConfig,
+    AgentConfig,
+    SACAgentConfig,
+    TD3AgentConfig,
+    A_TD3AgentConfig,
+    DistributionalSACAgentConfig,
+    LeagueTrainingConfig,
+    create_agent_config,
+)
 from utils.constants import DOWNLOADED_MODELS_DIR
 from dataclasses import fields
 
@@ -26,8 +37,6 @@ class BaseCLIParser(ArgumentParser, ABC):
         self.add_argument("--opponent_model_filename", type=str, default="SAC.pth", help="Filename of the opponent model to use.")
         self.add_argument("--apply_custom_opponent", action="store_true", default=False, help="Flag to apply a custom trained opponent in the environment.")
 
-        self.add_argument("--num_workers", type=int, default=4, help="Number of workers.")
-
     @abstractmethod
     def parse_to_dataclass(self) -> Namespace:
         raise NotImplementedError("This method should be implemented in subclasses.")
@@ -40,6 +49,8 @@ class TrainingCLIParser(BaseCLIParser):
         # e.g. self.add_argument('--agent_mode', type=str, choices=AVAILABLE_AGENTS, required=False, help='Mode of the agent.')
         # Add other training specific arguments as needed
         # model specific arguments
+
+        self.add_argument("--num_workers", type=int, default=4, help="Number of workers.")
 
         # hyperparameters
         self.add_argument("--batch_size", type=int, default=128, help="Batch size for training.")
@@ -94,6 +105,27 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--agent_mode", type=str, default="TD3", required=False, help="Mode of the agent. (filename without .py)")
         self.add_argument("--hidden_sizes", type=int, nargs="+", default=None, help="Hidden layer sizes for actor/critic networks. E.g. --hidden_sizes 256 256")
 
+        # Distributional SAC risk-sensitivity arguments
+        self.add_argument(
+            "--risk_distortion",
+            type=str,
+            choices=["neutral", "power", "cvar", "wang"],
+            default="neutral",
+            help="Risk distortion mode for Distributional SAC actor objective. "
+            "'neutral': standard expected value. "
+            "'power': g(tau)=tau^eta, eta>1 is risk-seeking. "
+            "'cvar': upper CVaR(alpha), mean of top-alpha fraction. "
+            "'wang': Wang transform g(tau)=Phi(Phi^-1(tau)-beta), beta>0 for risk-seeking.",
+        )
+        self.add_argument(
+            "--risk_param",
+            type=float,
+            default=1.0,
+            help="Parameter for the risk distortion function. power: eta (>1 risk-seeking). cvar: alpha in (0,1]. wang: beta (>0 risk-seeking).",
+        )
+        self.add_argument("--risk_schedule", action="store_true", default=False, help="Linearly anneal risk_param from neutral toward target over risk_schedule_steps.")
+        self.add_argument("--risk_schedule_steps", type=int, default=2_000_000, help="Number of training steps over which to anneal the risk parameter.")
+
         # replay buffer arguments
         self.add_argument(
             "--replay_buffer",
@@ -135,6 +167,15 @@ class TrainingCLIParser(BaseCLIParser):
             logging.error(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
             raise ValueError(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
 
+        # Parse shared optional fields
+        hidden_sizes = args.pop("hidden_sizes", None)
+        lr_warmup_steps = args.pop("lr_warmup_steps", 1000)
+        no_normalize_rewards = args.pop("no_normalize_rewards", False)
+        normalize_rewards = not no_normalize_rewards
+        train_from_checkpoint = args.pop("train_from_checkpoint", False)
+        load_model_path = args.pop("load_model_path", None)
+        eval_frequency = args.pop("eval_frequency", 1000)
+
         if agent_mode == "SAC":
             agent_config = SACAgentConfig(
                 agent_mode=agent_mode,
@@ -143,10 +184,21 @@ class TrainingCLIParser(BaseCLIParser):
                 critic_lr=args.pop("critic_lr"),
                 gamma=args.pop("gamma"),
                 tau=args.pop("tau"),
-                train_from_checkpoint=args.pop("train_from_checkpoint"),
-                load_model_path=args.pop("load_model_path"),
-                eval_frequency=args.pop("eval_frequency"),
+                train_from_checkpoint=train_from_checkpoint,
+                load_model_path=load_model_path,
+                eval_frequency=eval_frequency,
+                alpha=args.pop("alpha", 0.2),
+                auto_alpha=args.pop("auto_alpha", True),
+                alpha_init=args.pop("alpha_init", 0.5),
+                alpha_lr=args.pop("alpha_lr", 1e-4),
+                target_entropy=args.pop("target_entropy", None),
+                log_lower_bound=args.pop("log_lower_bound", -5.0),
+                log_upper_bound=args.pop("log_upper_bound", 2.0),
+                lr_warmup_steps=lr_warmup_steps,
+                normalize_rewards=normalize_rewards,
             )
+            if hidden_sizes is not None:
+                agent_config.hidden_sizes = hidden_sizes
         elif agent_mode == "TD3":
             agent_config = TD3AgentConfig(
                 agent_mode=agent_mode,
@@ -155,9 +207,16 @@ class TrainingCLIParser(BaseCLIParser):
                 critic_lr=args.pop("critic_lr"),
                 gamma=args.pop("gamma"),
                 tau=args.pop("tau"),
-                eval_frequency=args.pop("eval_frequency"),
+                eval_frequency=eval_frequency,
                 update_frequency=args.pop("update_frequency"),
+                exploration_noise=args.pop("exploration_noise"),
+                policy_noise=args.pop("policy_noise"),
+                noise_clip=args.pop("noise_clip"),
+                lr_warmup_steps=lr_warmup_steps,
+                normalize_rewards=normalize_rewards,
             )
+            if hidden_sizes is not None:
+                agent_config.hidden_sizes = hidden_sizes
         elif agent_mode == "A_TD3":
             agent_config = A_TD3AgentConfig(
                 agent_mode=agent_mode,
@@ -166,7 +225,7 @@ class TrainingCLIParser(BaseCLIParser):
                 critic_lr=args.pop("critic_lr"),
                 gamma=args.pop("gamma"),
                 tau=args.pop("tau"),
-                eval_frequency=args.pop("eval_frequency"),
+                eval_frequency=eval_frequency,
                 update_frequency=args.pop("update_frequency"),
                 exploration_noise=args.pop("exploration_noise"),
                 policy_noise=args.pop("policy_noise"),
@@ -179,9 +238,38 @@ class TrainingCLIParser(BaseCLIParser):
                 smoothing_coeff_beta_critic=args.pop("smoothing_coeff_beta_critic"),
                 critic_weight_eta1=args.pop("critic_weight_eta1"),
                 critic_weight_eta2=args.pop("critic_weight_eta2"),
+                lr_warmup_steps=lr_warmup_steps,
+                normalize_rewards=normalize_rewards,
             )
+            if hidden_sizes is not None:
+                agent_config.hidden_sizes = hidden_sizes
+        elif agent_mode == "DISTRIBUTIONAL_SAC":
+            agent_config = DistributionalSACAgentConfig(
+                agent_mode=agent_mode,
+                agent_filename=args.get("agent_filename", "default_distributional_sac_agent"),
+                policy_lr=args.pop("policy_lr"),
+                critic_lr=args.pop("critic_lr"),
+                gamma=args.pop("gamma"),
+                tau=args.pop("tau"),
+                eval_frequency=eval_frequency,
+                alpha=args.pop("alpha", 0.2),
+                auto_alpha=args.pop("auto_alpha", True),
+                alpha_init=args.pop("alpha_init", 0.5),
+                alpha_lr=args.pop("alpha_lr", 1e-4),
+                target_entropy=args.pop("target_entropy", None),
+                log_lower_bound=args.pop("log_lower_bound", -5.0),
+                log_upper_bound=args.pop("log_upper_bound", 2.0),
+                lr_warmup_steps=lr_warmup_steps,
+                normalize_rewards=normalize_rewards,
+                risk_distortion=args.pop("risk_distortion", "neutral"),
+                risk_param=args.pop("risk_param", 1.0),
+                risk_schedule=args.pop("risk_schedule", False),
+                risk_schedule_steps=args.pop("risk_schedule_steps", 2_000_000),
+            )
+            if hidden_sizes is not None:
+                agent_config.hidden_sizes = hidden_sizes
         else:
-            agent_config = AgentConfig(agent_mode=args.pop("agent_mode"), agent_filename=args["agent_filename"])
+            agent_config = AgentConfig(agent_mode=agent_mode, agent_filename=args["agent_filename"])
 
         replay_buffer_config = ReplayBufferConfig(buffer_name=args.pop("replay_buffer"), buffer_size=args.pop("buffer_size"), kwargs={})
 
@@ -270,11 +358,18 @@ class LeagueCLIParser(TrainingCLIParser):
             logging.error(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
             raise ValueError(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
 
+        agent_config = create_agent_config(agent_mode, args)
+
         replay_buffer_config = ReplayBufferConfig(
             buffer_name=args.pop("replay_buffer"),
             buffer_size=args.pop("buffer_size"),
         )
 
-        agent_config = create_agent_config(agent_mode, args)
+        # Remove args that are not fields of LeagueTrainingConfig
+        valid_fields = {f.name for f in fields(LeagueTrainingConfig)}
+        unused_keys = set(args.keys()) - valid_fields
+        for key in unused_keys:
+            logging.warning(f"Argument '{key}' is not used in LeagueTrainingConfig and will be ignored.")
+            args.pop(key)
 
         return LeagueTrainingConfig(agent=agent_config, replay_buffer=replay_buffer_config, **args)

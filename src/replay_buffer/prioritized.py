@@ -42,6 +42,8 @@ class PrioritizedReplayBuffer(AbstractReplayBuffer):
         return samples, sampled_idxs, torch.tensor(weights, dtype=torch.float32)
 
     def update_priorities(self, idxs: list[int], td_errors: np.ndarray) -> None:
+        if isinstance(td_errors, torch.Tensor):
+            td_errors = td_errors.detach().cpu().numpy()
         new_priorities = (np.abs(td_errors) + 1e-6).flatten()  # add small constant to avoid zero priority
         for idx, priority in zip(idxs, new_priorities):
             self.priorities[idx] = priority

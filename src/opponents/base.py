@@ -4,15 +4,15 @@ BaseClass for custom trained opponents in the Hockey environment.
 
 import torch
 import numpy as np
-from typing import Any, Literal
 from hockey.hockey_env import Mode, spaces, HockeyEnv, register
 
 from agents.registry import init_agent
 from configs.agents import Checkpoint
+from typing import Literal, Any
 
 
 class TrainedOpponent:
-    def __init__(self, model_path: str, device: Literal["cuda", "cpu"] = "cuda"):
+    def __init__(self, model_path: str, device: str = "cuda"):
         self.device = device
         ckpt_dict = torch.load(model_path, map_location=self.device, weights_only=False)
         # stored by training, not needed for inference
@@ -36,17 +36,12 @@ class TrainedOpponent:
         # obs is from env.obs_agent_two(): shape (18,) if keep_mode
         x = torch.tensor(obs, dtype=torch.float32, device=self.device).unsqueeze(0)
         # expected shape (4,) with keep_mode
-        # policy_network returns (mu, log_std) tuple for SAC; use mu as deterministic action
-        output = self.policy_network(x)
-        if isinstance(output, tuple):
-            action = torch.tanh(output[0]).cpu().numpy()[0]  # mu is the first element
-        else:
-            action = output.cpu().numpy()[0]
+        action = self.policy_network(x).cpu().numpy()[0]
         return np.clip(action, -1, 1)
 
 
 class HockeyEnv_TrainedOpponent(HockeyEnv):
-    def __init__(self, model_path: str, mode: Mode = Mode.NORMAL, keep_mode: bool = True):
+    def __init__(self, model_path: str, mode: Literal[0, 1, 2] = Mode.NORMAL, keep_mode: bool = True):
         super().__init__(mode=mode, keep_mode=keep_mode)
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.opponent = TrainedOpponent(model_path, device=self.device)

@@ -73,6 +73,33 @@ class SACAgentConfig(AgentCriticConfig):
 
 
 @dataclass
+class DistributionalSACAgentConfig(SACAgentConfig):
+    """Configuration dataclass for Distributional SAC Agent
+
+    Attributes:
+        num_quantiles (int): Number of quantiles to represent the return distribution.
+        risk_distortion (str): Risk distortion mode for the actor objective.
+            "neutral" (default): standard expected-value (uniform quantile weights).
+            "power": g(τ) = τ^η — risk-seeking when η > 1 (convex distortion).
+            "cvar": upper CVaR(alpha) -- mean of top-alpha fraction of quantiles.
+            "wang": Wang transform g(τ) = Φ(Φ⁻¹(τ) - β) — risk-seeking when β > 0.
+        risk_param (float): Parameter for the chosen distortion function.
+            power: η (>1 = risk-seeking, 1 = neutral). Default 1.0.
+            cvar: alpha in (0, 1] fraction of upper quantiles to keep. Default 1.0 (= all).
+            wang: β shift (>0 = risk-seeking, 0 = neutral). Default 0.0.
+        risk_schedule (bool): If True, linearly anneal risk_param from its neutral
+            value toward the configured target over ``risk_schedule_steps`` training steps.
+        risk_schedule_steps (int): Number of training steps over which to anneal.
+    """
+
+    num_quantiles: int = 32
+    risk_distortion: str = "neutral"
+    risk_param: float = 1.0
+    risk_schedule: bool = False
+    risk_schedule_steps: int = 2_000_000
+
+
+@dataclass
 class TD3AgentConfig(AgentCriticConfig):
     """Configuration dataclass for TD3 Agent
 

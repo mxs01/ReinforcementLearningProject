@@ -6,7 +6,7 @@ import importlib
 import pkgutil
 from typing import Optional
 
-from configs.agents import Checkpoint
+from configs.agents import Checkpoint, DistributionalSACAgentConfig
 import gymnasium as gym
 import torch.nn as nn
 from configs import AgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig
@@ -56,6 +56,9 @@ def transform_dict_to_agent_config(agent_dict: dict) -> AgentConfig:
         return TD3AgentConfig(**agent_dict)
     if mode == "A_TD3":
         return A_TD3AgentConfig(**agent_dict)
+
+    if mode == "DISTRIBUTIONAL_SAC":
+        return DistributionalSACAgentConfig(**agent_dict)
     else:
         return AgentConfig(**agent_dict)
 
