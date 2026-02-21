@@ -52,7 +52,8 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes
-        unused_keys = set(args.keys() - {f.name for f in fields(LeagueTrainingConfig)})
+        _caller_keys = {"buffer_size", "replay_buffer"}
+        unused_keys = set(args.keys()) - {f.name for f in fields(LeagueTrainingConfig)} - _caller_keys
         for key in unused_keys:
             logging.warning(f"Argument '{key}' is not used in LeagueTrainingConfig and will be ignored.")
             args.pop(key)
@@ -89,7 +90,8 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes
-        unused_keys = set(args.keys() - {f.name for f in fields(LeagueTrainingConfig)})
+        _caller_keys = {"buffer_size", "replay_buffer"}
+        unused_keys = set(args.keys()) - {f.name for f in fields(LeagueTrainingConfig)} - _caller_keys
         for key in unused_keys:
             logging.warning(f"Argument '{key}' is not used in LeagueTrainingConfig and will be ignored.")
             args.pop(key)
@@ -125,7 +127,8 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes
-        unused_keys = set(args.keys() - {f.name for f in fields(LeagueTrainingConfig)})
+        _caller_keys = {"buffer_size", "replay_buffer"}
+        unused_keys = set(args.keys()) - {f.name for f in fields(LeagueTrainingConfig)} - _caller_keys
         for key in unused_keys:
             logging.warning(f"Argument '{key}' is not used in LeagueTrainingConfig and will be ignored.")
             args.pop(key)

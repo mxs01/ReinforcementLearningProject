@@ -117,10 +117,10 @@ class TestInitReplayBuffer:
         assert buf.buffer_size == 100
 
     def test_init_prioritized(self) -> None:
-        cfg = ReplayBufferConfig(buffer_name="prioritized", buffer_size=100, kwargs={"alpha": 0.5})
+        cfg = ReplayBufferConfig(buffer_name="prioritized", buffer_size=100, kwargs={"alpha_buffer": 0.5})
         buf = init_replay_buffer(cfg)
         assert isinstance(buf, AbstractReplayBuffer)
-        assert buf.alpha == 0.5
+        assert buf.alpha_buffer == 0.5
 
     def test_init_per_with_dims(self) -> None:
         cfg = ReplayBufferConfig(buffer_name="per", buffer_size=100)
@@ -137,8 +137,8 @@ class TestInitReplayBuffer:
         cfg = ReplayBufferConfig(
             buffer_name="prioritized",
             buffer_size=50,
-            kwargs={"alpha": 0.8, "beta": 0.5},
+            kwargs={"alpha_buffer": 0.8, "beta": 0.5},
         )
         buf = init_replay_buffer(cfg)
-        assert buf.alpha == 0.8
+        assert buf.alpha_buffer == 0.8
         assert buf.beta == 0.5

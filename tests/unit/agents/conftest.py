@@ -77,7 +77,7 @@ def td3_config() -> TD3AgentConfig:
         exploration_noise=0.1,
         policy_noise=0.2,
         noise_clip=0.5,
-        policy_update_freq=2,
+        update_frequency=2,
         lr_warmup_steps=0,
     )
 

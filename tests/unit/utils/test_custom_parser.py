@@ -104,7 +104,7 @@ class TestLeagueCLIParser:
         assert args.enable_league_exploiter is False
         assert args.enable_exploiters is False
         # Overridden default from TrainingCLIParser
-        assert args.eval_frequency == 10000
+        assert args.eval_frequency == 5000
 
     def test_enable_exploiters_sets_both_flags(self) -> None:
         with patch("sys.argv", ["prog", "--agent_mode", "TD3", "--enable_exploiters"]):

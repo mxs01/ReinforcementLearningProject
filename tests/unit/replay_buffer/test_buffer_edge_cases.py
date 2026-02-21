@@ -166,7 +166,7 @@ class TestPrioritizedBufferEdgeCases:
 
     def test_alpha_zero_uniform_sampling(self) -> None:
         """alpha=0 raises all priorities to 0-th power = 1, so sampling is uniform."""
-        buf = PrioritizedReplayBuffer(buffer_size=100, alpha=0.0)
+        buf = PrioritizedReplayBuffer(buffer_size=100, alpha_buffer=0.0)
         _add_n(buf, 50)
         # Update priorities to be very different
         buf.update_priorities([0], np.array([1000.0]))

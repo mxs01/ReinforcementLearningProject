@@ -323,6 +323,10 @@ class TestConfigToAgentPipeline:
             "critic_lr": 3e-4,
             "tau": 0.005,
             "gamma": 0.99,
+            "update_frequency": 2,
+            "exploration_noise": 0.1,
+            "policy_noise": 0.2,
+            "noise_clip": 0.5,
         }
         config = create_agent_config("TD3", args)
         assert isinstance(config, TD3AgentConfig)

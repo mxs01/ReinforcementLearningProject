@@ -68,7 +68,7 @@ class TestAgentConfig:
         assert cfg.exploration_noise == 0.1
         assert cfg.policy_noise == 0.2
         assert cfg.noise_clip == 0.5
-        assert cfg.policy_update_freq == 2
+        assert cfg.update_frequency == 2
 
     def test_a_td3_config_defaults(self) -> None:
         cfg = A_TD3AgentConfig(

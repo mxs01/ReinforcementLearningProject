@@ -37,14 +37,14 @@ def _add_n_experiences(
 class TestPrioritizedReplayBufferInit:
     def test_init_defaults(self) -> None:
         buf = PrioritizedReplayBuffer(buffer_size=100)
-        assert buf.alpha == 0.6
+        assert buf.alpha_buffer == 0.6
         assert buf.beta == 0.4
         assert buf.max_priority == 1.0
         assert len(buf.priorities) == 100
 
     def test_custom_params(self) -> None:
-        buf = PrioritizedReplayBuffer(buffer_size=50, alpha=0.5, beta=0.3, beta_increment=0.01)
-        assert buf.alpha == 0.5
+        buf = PrioritizedReplayBuffer(buffer_size=50, alpha_buffer=0.5, beta=0.3, beta_increment=0.01)
+        assert buf.alpha_buffer == 0.5
         assert buf.beta == 0.3
 
 
