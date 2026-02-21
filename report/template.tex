@@ -37,31 +37,187 @@
 \maketitle
 
 \section{Introduction}\label{sec:intro}
-@Selina?
+Reinforcement Learning (RL) is a powerful paradigm to leaarn control policies in high-dimensional continuous action spaces.  The goal of RL is to learn robust policies, while exploring the environment and maximizing the reward. The availability of large-scale simulation and computation enables efficient trial-and-error learning, which is crucial since deep RL consumes large amounts of data during training.
 
+
+The goal of this project is to train an RL agent, which learns a robust control policy for air hockey. Air Hockey is a challenging problem because of its adversarial two-player setting, fast-paced contact dynamics, and continuous action space. The agent observes an 18D state, which consists of the x and y position, angle, linear and angular velocity of each player, as well as the x and y position of the puck and the time until each player automatically shoots if they hold the puck for too long. The output action is a tuple consisting of the force in the x-direction, the force in the y-direction, torque, and a binary variable which indicates if an automatic shot should be triggered. The goal of this game is to maximize the reward, by blocking the opponent's shots and scoring goals. 
+
+
+We have implemented three actor-critic methods namely Proximal Policy Optimization (PPO), Twin Delayed Deep Deterministic Policy Gradient (TD3) and Soft Actor Critic (SAC). The chosen algorithms allow for a broad evaluation because of the different policy types (deterministic vs. stochastic), different exploration strategies as well as the data efficiency (on-policy vs. off-policy). 
+
+
+Each team member implements a single algorithm with a significant modification. The algorithms we evaluate in this report are Proximal Policy Optimization with Pink Noise, Asynchronous TD3 (A-TD3) and Distributional SAC with risk modelling. In addition all agents are trained with a league-based self training framework to improve robustness and mitigate catastrophic forgetting.
+
+\newpage
 \section{Methods}\label{sec:Method}
 \subsection{League-based Training}
-We are using a multi-agent league-based system inspired by \cite{Arulkumaran_2019} and \cite{huang_robust_nodate}. We use a league instead of simple self-play to alleviate the catastrophic forgetting. Self-play refers to the continuous training of an RL agent with stronger versions of itself. During the optimization, it is very likely that the agent forgets actions and policies that were used to beat old opponents. This forgetting is called catastrophic forgetting and leads to highly niche policies, which are very strong for the specific subagent, but lead to a poor generalization.\\
-A league-based approach uses an opponent pool, which contains multiple previous agent states, also named snapshots. Those snapshots are then sampled by a probabilistic weighting. In our implementation, we use Prioritized Fictitious Self-Play (PFSP) sampling, which prioritizes snapshots that are currently challenging for the agent to defeat, while still occasionally sampling older or weaker opponents. This leads to better and more general policies. Additionally, as proposed by \cite{huang_robust_nodate}, we are using a main exploiter that only plays against our agent to learn its weakness. During an exploiter game, the main agent learns to beat the main exploiter, and simultaneously, the exploiter learns new weaknesses in the main agent's policy.
-\subsection{Actor-Critic Methods (Maximilian Schnitt)}
-zu den actor critic methods gehören unter anderem SAC (stochastic + entropy off-policy) and TD3 (deterministic on-policy).
-
+%We are using a multi-agent league-based system inspired by [1] and [4]. We use a league instead of
+%simple self-play to alleviate the catastrophic forgetting. Self-play refers to the continuous training of
+%an RL agent with stronger versions of itself. During the optimization, it is very likely that the agent
+%forgets actions and policies that were used to beat old opponents. This forgetting is called catastrophic
+%forgetting and leads to highly niche policies, which are very strong for the specific subagent, but lead to
+%a poor generalization.
+%A league-based approach uses an opponent pool, which contains multiple previous agent states, also
+%named snapshots. Those snapshots are then sampled by a probabilistic weighting. In our implementation,
+%we use Prioritized Fictitious Self-Play (PFSP) sampling, which prioritizes snapshots that are currently
+%challenging for the agent to defeat, while still occasionally sampling older or weaker opponents. This
+%leads to better and more general policies. Additionally, as proposed by [4], we are using a main exploiter
+%that only plays against our agent to learn its weakness. During an exploiter game, the main agent learns
+%to beat the main exploiter, and simultaneously, the exploiter learns new weaknesses in the main agent’s
+%policy. revice the correcrtness, stil and preciseness
+We employ a multi-agent league-based training, inspired by \cite{Arulkumaran_2019} and \cite{huang_robust_nodate}, to alleviate the catastrophic forgetting inherent in standard self-play. In self-play, the agent iteratively optimizes against its most recent versions. However, this often leads to forgetting previously learned strategies. This training approach results in highly niche policies that demonstrate poor generalization against diverse opponents.\\ \\
+To address this limitation, the league-based approach uses an opponent pool including previous snapshots of the agent. These snapshots are chosen via Prioritized Fictitious Self-Play. This probabilistic weighting scheme prioritizes challenging snapshots, where the agent struggles, while occasionally sampling older or weaker versions to preserve previous learned strategies and ensure broad generalization. Additionally, as proposed by \cite{huang_robust_nodate}, we integrate a main exploiter into the league. The exploiter is tasked to identify and target the weaknesses in the main agent's policy. This counter-learning forces the main to refine it's strategy resulting in a robust policy.
+\subsection{Actor-Critic Methods}
+Actor-Critic methods address continuous action spaces by using two function approximators with separate weights: the actor and the critic. The objective is to find an optimal policy $\pi_{\theta}$ that maximizes the expected discounted return:
 \begin{align*}
-\mathcal{L}_Q(\theta)
-=
-\mathbb{E}_{(s,a,r,s') \sim \mathcal{D}}
-\left[
-\left(
-Q_\theta(s,a) - y
-\right)^2
-\right],
-\end{align*}
-with the Bellman target
+J(\theta) &= \mathbb{E}_{s,a\sim \pi_{\theta}} \left[
+\sum_{t=0}^T \gamma^t r_t
+\right].
+\end{align*} The optimization process is divided into interdependent branches, policy evaluation and policy improvement. In the policy evaluation branch, the critic estimates the value function of the current policy. It learns by minimizing the temporal difference error. Simultaneously, the actor represents the agent's policy and is responsible for policy improvement. It updates the policy's parameters in the direction suggested by the critic that most improves the Q-value.  \textcolor{blue}{gibst ne referenz/paper hier für?}
+
+% das ist nicht für alle actor critic methdo0s also kommentiere ichs mla aus
+%\begin{align*}
+%\nabla_{\theta^\mu} \mathbb{E}_{(s,a,r,s') \sim \mathcal{D}}
+%\left[
+%Q_{\theta^Q}(s,\mu_{\theta^\mu}(s))
+%\right] = \mathbb{E}_{(s,a,r,s') \sim \mathcal{D}}
+%\left[ \nabla_a
+%Q_{\theta^Q}(s,a) \nabla_{\theta^\mu} \mu_{\theta^\mu}(s)
+%\right]
+%\end{align*}
+%The critic estimates the value function of the current policy and learns using the Bellman Optimality %Equation: 
+%\begin{align*}
+%\nabla_{\theta^Q} \mathbb{E}_{(s,a,r,s') \sim \mathcal{D}}
+%\left[
+%\left(
+%Q_{\theta^Q}(s,a) - y
+%\right)^2
+%\right],
+%\end{align*}
+%with the Bellman target
+%\begin{align*}
+%y = r + \gamma Q_{\theta^{Q-}}(s', \mu_{\theta^{\mu -}}(s')).
+%\end{align*}
+
+%\newpage %nur kurz zum schauen wer wie viel hat
+\subsection{Distributional SAC (Maximilian Schnitt)}
+\subsubsection{SAC}
+SAC is an actor-critic maximum entropy algorithm, which learns a stochastic policy $\pi_\theta$. Maximum entropy RL incorporates an entropy term into the objective function to keep the exploration as varied as possible. 
 \begin{align*}
-y = r + \gamma Q_{\theta'}(s', \pi_{\phi'}(s')).
+    J(\theta) &= \sum_{t=0}^T\mathbb{E}_{s,a\sim \pi_{\theta}}\left[r(s_t, a_t) + \alpha \mathcal{H}(\pi_\theta(\cdot|s_t))\right]
 \end{align*}
 
+The incorporation of the entropy term $\mathcal{H}$ simultaneously optimizes for the reward as well as the exploration for given states. If we have high-risk areas in the state space, the policy gets almost deterministic, because the entropy term gets really small and therefore the overall q-value gets small as well.\\
+\textcolor{blue}{we oder die autoren? gibst n paper hier für?}We incorporate auto-$\alpha$ scaling to reduce the sensitivity regarding the reward scale, and also to allow for different alpha values in different training phases. The $\alpha$ auto scaling is learned during training with gradient descent to optimize against a target entropy which was chosen as $-0.5 \cdot \dim(\mathcal{A})$. \textcolor{blue}{ist das nicht implemtierung oder ist das so festgelegt?}\\
+In terms of architecture, we keep the clipped double Q-learning to reduce the overestimation bias of the Q-values as well as soft updates of the critic networks. In terms of policy updates, we use the standard minimization of the KL divergence
+\begin{align*}
+    \pi' &= \underset{\theta}{\text{argmin}}\ D_{KL}\left(\pi_\theta(\cdot|s\parallel \frac{\exp\left(q^\pi(s,\cdot)\right)}{Z^\pi(s)}\right)
+\end{align*}
+to project our parametrized policy towards the exponential density of the soft q values.
 
+\subsubsection{Distributional RL}
+Distributional RL predicts the whole distribution of future rewards, denoted as a random variable $Z$ for a given state action pair, instead of the expected value $\mathbb{E}[Z]$. The main benefit of distributional RL is that the distribution and especially quantile information can be used to extract more knowledge about the chosen action. Distributional RL allows for more expressive distribution modelling, e.g., more/less risk modelling and also tail optimization, which leads to more robust models with highly controllable risk profiles. We are optimizing the Distributional Bellman Equation
+\begin{align*} Z(s,a) &\overset{D}{=} R(s,a) + \gamma Z(s', a') \\
+    s'&\sim P(\cdot |s,a)\\
+    a' &\sim \pi(\cdot | s'),
+\end{align*} $\overset{D}{=}$ describes equality in the distribution.
+During optimization, we predict $n$ quantiles instead of a fixed mean output. The quantiles are thresholds that model the distributions of future rewards for a state action pair. We are optimizing the quantiles to prevent fixed boundaries as used in categorical RL.
+\subsubsection{Distributional SAC}
+Distributional SAC combines the stochastic policy estimator with the benefits of distributional RL.\\
+During optimization, we are optimizing the random Variable with the Bellmann Operator for the reward $\mathcal{T}_R^\pi$, and the entropy $\mathcal{T}_H^\pi$ as described in \cite{ma_dsac_2025}
+\begin{align*}
+    \mathcal{T}_R^\pi Z(s,a) \overset{D}{=} R(s,a) + \gamma Z(s', a') \\
+    \mathcal{T}_H^\pi Z(s,a) \overset{D}{=} \gamma(Z(s',a') -\alpha \log \pi (a',s').
+\end{align*}We are using quantile regression with a Huber quantile loss 
+\begin{align*}
+    \mathcal{J}_Z(\theta) &= \sum_{i=0}^{N-1}\sum_{j=0}^{N-1} (\tau_{i+1}-\tau_i) \varrho^K_{\hat{\tau}_j}\cdot \left(\delta_{ij}^t\right)\\
+    \varrho^K_{\hat{\tau}_j} &= \left| \tau - \mathbf{1}_{\delta_{ij<0}}\right| \frac{\mathcal{L_k(\delta_{ij})}}{k}.
+\end{align*} The main benefit of quantile regression is that we do not need to preset fixed categories, but create them dynamically based on the density of the probability distribution. A critical aspect when using distributional RL and clipped double Q learning is the adaptation of the policy. We have two critic networks, and if we use an element-wise minimum between both networks, we are effectively mixing two distributions. This leads to a drop in expected performance. Therefore, we are computing the expected value for each quantile and using the network, which overall predicts a more pessimistic quantile, for all the quantiles.
+\begin{align*}
+    Z_{target}(s', a') &= \begin{cases} 
+        Z_1(s', a') & \text{if } \mathbb{E}[Z_1] \leq \mathbb{E}[Z_2] \\
+        Z_2(s', a') & \text{otherwise}
+    \end{cases}
+\end{align*}
+This ensures the soft Bellman target $\mathcal{T}^\pi Z$ receives a structurally valid distribution for the quantile Huber loss calculation.
+
+The Distributional SAC algorithm allows for more precise risk modelling as described by \cite{ma_dsac_2025} by using statistical metrics, namely Conditional Value at Risk (CVaR), Power, or the WANG metric. We are using an upper limit CVaR, which is used to only consider the top $1-\alpha$ quantiles. All other quantiles are weighted by 0. If $\alpha \ll 1$, the agent evaluates states based almost entirely on the most promising actions, which leads to highly risk-seeking behavior. Unlike CVaR, Power is a smooth filter that exponentially weights the risk model of the agent. The weighting is described by the hyperparameter $\eta$. Mathematically, this is described as the function
+\begin{align*}
+    g(\tau) &= \tau^\eta.
+\end{align*}For $\eta>1$, the agent prefers riskier actions while $\eta<1$ leads to more conservative actions. Wang uses a totally different approach by transforming the whole quantile distribution by using a Gaussian transformation. Mathematically speaking, the Wang transformation is defined as 
+\begin{align*}
+    g(\tau) &= \Phi(\Phi^{-1}(\tau) - \beta).
+\end{align*}
+\noindent The hyperparameter $\beta$ describes the shift of the top quantiles. If $\beta<0$, we are weighting the bad quantiles, e.g., modelling penalties or bad strategies stronger, while $\beta>0$ leads to a stronger weighting of promising actions.\\
+We are only using the risk modelling in the policy networks to keep the critic as close to reality as possible. If we were to also apply the risk modelling to the critic, we would bias the agent to the skewed environment, which could lead to instabilities and wrong target Q values. We only apply the risk modelling to the soft update of the policy network.
+\begin{align*}
+    Q_{risk}(s_t, a_t) &= \sum_{i=1}^{N} w_i \cdot Z_{\tau_i}(s_t, a_t)
+\end{align*}
+The weight vector $w_{ij}$ scales the outputted quantiles and is controlled by the risk measurement we select. If we use no metric, we weight each quantile uniformly. The asymmetric approach leads to a pessimistic/optimistic actor (based on the metric and the hyperparameters) while keeping the unbiased stochasticity of the critic.
+\subsection{Asynchronous TD3 (A-TD3) (Selina Mail)}
+The Asynchronous Twin Delayed Deep Deterministic algorithm (A-TD3) \cite{wu2022td3} combines the stability of TD3 \cite{fujimoto2018:TD3} with the parallelized exploration capabilities of A3C \cite{mnih2016asynchronous} to accelerate convergence in high-dimensional environments. TD3 addresses the value overestimation bias of DDPG \cite{lillicrap2020continuous} through three modifications: First, it uses clipped double Q-learning, which uses the minimum value prediction of two independent critic networks for the Bellman target. Second, it implements delayed policy updates to make the targets more stationary by updating the actor network less frequently than the critic network. And third, target policy smoothing adds clipped noise to the target calculation to regularize the Q-function. A-TD3 adapts these modifications into an asynchronous architecture where multiple parallel workers interact with independent environment instances to decorrelate training data. Unlike the on-policy A3C, A-TD3 uses a shared replay buffer to store the workers transitions. \\ \\
+%\subsubsection{Background: TD3 and AC3}
+%TD3 \cite{fujimoto2018:TD3} serves as off-policy building block of the A-TD3 algorithm. It was proposed to reduce the value overestimation bias inherent in DDPG \cite{lillicrap2020continuous} by introducing three modifications to DDPG. First, it uses clipped double Q-Learning to reduce the bias of the maximum operation. In detail, it maintains two independent critic networks and uses the smaller value prediction to compute the Bellmann target. Second, it implements delayed policy updates to make the targets more stationary: The actor network is updated with soft-updates and less frequently than the critic network. Third, target policy smoothing adds clipped noise to the target calculation to regularize the Q-function. \\ \\
+%A3C \cite{mnih2016asynchronous} parallelizes training to eliminate the need of experience replay buffer for on-policy algorithms. Different CPU threads are used to run multiple independent workers in their own environment instances. The workers compute their gradients locally based on the advantage function and push them asynchronously to a shared global network. Then they periodically set their weights to the global ones. This procedure stabilizes and speeds up the training in the A-TD3 framework.
+%\subsubsection{A-TD3 Architecture}
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.65\linewidth]{images/ATD3/framework.png}
+    \caption{The A-TD3 framework. Each worker and the global network contain both local and (shared) target network. Workers additionally have access to the shared replay buffer.  Diagram is taken from \cite{wu2022td3}.}
+    \label{fig:framework}
+\end{figure} 
+The A-TD3 framework, illustrated in Fig.~\ref{fig:framework}, consists of global, target and local networks. Each contains one actor and two critic networks. The global network maintains shared parameters, retrieves gradient information from the local workers without interacting with the environment itself.
+\subsubsection{Objective Functions and Update Rules}
+For a mini-batch of $n$ transitions sampled from the replay buffer, the target $y$ is computed as:
+\begin{align*}
+    y &= r_t + \gamma \min_{j=1,2} Q_{\theta'_j}(s_{t+1}, \pi_{\phi'}(s_{t+1}) + \epsilon), \qquad
+    \epsilon \sim \text{clip}(\mathcal{N}(0, \sigma'), -c, c),
+\end{align*} where $\theta'_j(j=1,2)$ and $\phi'$ represent the parameters of two critic and the actor target networks, respectively. The local critic gradients $\partial \theta''_j$ are calculated by minimizing the mean squared Bellman error:
+\begin{align*}
+    L_{\theta''_j} &= \frac{1}{n} \sum_{i=1}^{n} (y - Q_{\theta''_j}(s_i, a_i))^2.
+\end{align*} %In contrast to TD3, these gradients are not directly applied locally but are copied to the global critic network $ \partial \theta_1 \leftarrow \partial \theta''_1, \partial \theta_2 \leftarrow \partial \theta''_2$, which parameters perform an asynchronous update. Then the local critic parameters are synchronized with the global ones: $ \theta''_1 \leftarrow \theta_1$ and $ \theta''_2 \leftarrow  \theta_2$. 
+These gradients are not directly applied locally, as in TD3, but are copied to the global critic network for an asynchronous update. Subsequently, the local critic parameters are synchronized with the global ones. Similarly, the local actor gradients $\partial \phi''$ are derived by minimizing the negative expected return:
+\begin{align*}
+    L_{\phi''} &= - \frac{1}{n} \sum_{i=1}^{n} Q_{\theta''_1}(s_i, \pi_{\phi''}(s_i)).
+\end{align*} These gradients update the global actor asynchronously, which then copies its weight to the local actor. Finally, the target networks are soft-updated using the global parameters, ensuring the global actor network $\pi_{\phi}$ acts as the final robust policy. 
+%\begin{align*}
+%    \phi' \leftarrow \tau \phi + (1-\tau) \phi', \qquad \theta'_1 \leftarrow  \tau \theta_1 + (1-\tau) \theta_1', \qquad \theta'_2 \leftarrow  \tau \theta_2 + (1-\tau) \theta_2',
+%\end{align*} where $ \tau  \in (0,1)$ is a hyperparameter. After training, the global actor network $\pi_{\phi}$ acts as final policy.
+\subsubsection{Adaptive Gradient Weighting}
+To reduce the impact of faulty or noisy gradient updates, Wu et al. \cite{wu2022td3} introduced adaptive gradient weighting. The actor gradient is scaled by a weight $w_a$ defined by the ratio of the current mini-batch reward $\mathbb{R}_t$ to the exponentially weighted average reward $\mathcal{R}_t$:
+%\begin{align*}
+%    w_a &= \begin{cases}
+%    \text{max}( \xi_1, \frac{\mathbb{R}_t}{\mathcal{R}_t}), & 0 < \frac{\mathbb{R}_t}{\mathcal{R}_t} < 1 \\ \text{min}( \frac{2}{1+ \exp{(-\frac{\mathbb{R}_t}{2\mathcal{R}_t})}}, \xi_2), & \frac{\mathbb{R}_t}{\mathcal{R}_t} >1,
+%  \end{cases}\\[1.2em]
+%  \mathcal{R}_t &\leftarrow \frac{\beta \cdot \mathcal{R}_{t-1} + (1- \beta) \cdot \mathbb{R}_t}{1- \beta^t},
+%\end{align*} where $\mathcal{R}_t$ is updated as 
+\begin{align*}
+    w_a &= \begin{cases}
+    \text{max}( \xi_1, \frac{\mathbb{R}_t}{\mathcal{R}_t}), & 0 < \frac{\mathbb{R}_t}{\mathcal{R}_t} < 1 \\ \text{min}( \frac{2}{1+ \exp{(-\frac{\mathbb{R}_t}{2\mathcal{R}_t})}}, \xi_2), & \frac{\mathbb{R}_t}{\mathcal{R}_t} >1,
+  \end{cases} \qquad \text{where } \mathcal{R}_t \leftarrow \frac{\beta \cdot \mathcal{R}_{t-1} + (1- \beta) \cdot \mathbb{R}_t}{1- \beta^t}.
+\end{align*} Here, $\beta$ is the smoothing coefficient, and  $\xi_1$ and $\xi_2$ are truncation factors set to 0.5 and 1.5, respectively. A similar weighting schema based on TD-error ratios is applied to the critic gradients. The adaptive gradient weighting ensures that high-quality transitions have a greater influence on the global network, threby accelerating the convergence and preventing network divergence \cite{wu2022td3}.
+
+
+%for the actor and the critic gradients to reduce the influence of false information passed to the global-network. For the actor weighting, they apply an exponentially weighted average method. First, the average reward of the previous $t$ draws is computed by:
+%\begin{align*}
+%    \mathcal{R}_t &\leftarrow \frac{\beta \cdot \mathcal{R}_{t-1} + (1- \beta) \cdot \mathbb{R}_t}{1- \beta^t}
+%\end{align*} where $\beta$ is the smoothing coefficient, and $\mathbb{R}_t$ the average reward of the mini-batch sampled at the $t$-th iteration. The truncated actor parameter are defined with respect to the ratio of the average mini-batch reward and the global weighted average reward:
+%\begin{align*}
+%    w_a &= \begin{cases}
+%    \text{max}( \xi_1, \frac{\mathbb{R}_t}{\mathcal{R}_t}), & 0 < \frac{\mathbb{R}_t}{\mathcal{R}_t} < 1 \\ \text{min}( \frac{2}{1+ \exp{(-\frac{\mathbb{R}_t}{2\mathcal{R}_t})}}, \xi_2), & \frac{\mathbb{R}_t}{\mathcal{R}_t} >1,
+%  \end{cases}
+%\end{align*} where the truncation factors $\xi_1$ and $\xi_2$ are set to 0.5 and 1.5, respectively. The adaptive weights for the critic are computed similarly using an exponentially weighted average method with respect to the TD-errors. The global weighted average TD-error for the previous $t$ samplings is calculated as:
+%\begin{align*}
+%    \mathcal{L}_t &\leftarrow \frac{\beta \cdot \mathcal{L}_{t-1} + (1- \beta) \cdot \mathbb{L}_t}{1- \beta^t}
+%\end{align*} where $\beta$ is the smoothing coefficient, and $\mathbb{R}_n$ the average reward of the mini-batch sampled at the $n$-th iteration. The truncated critic parameters are given by: 
+%\begin{align*}
+%    w_{c_i} &= \begin{cases}
+%    \text{max}( \eta_1, \frac{\mathbb{L}_i}{\mathcal{L}_i}), & \frac{\mathbb{L}_i}{\mathcal{L}_i} < 1 \\ \text{min}( \frac{2}{1+ \exp{(-\frac{\mathbb{L}_i}{2\mathcal{L}_i})}}, \eta_2), & \frac{\mathbb{L}_i}{\mathcal{L}_i} >1,
+%  \end{cases}
+%\end{align*} where the truncation factors $\eta_1$ and $\eta_2$ are set to 0.5 and 1.5, respectively.
+
+\subsection{Proximal Policy Optimization (Dominique Mayer)}
+@ Domme ich würde das spezifische PPO loss hier rein machen. habs von oben kopirt. das PPO  zu den actor-critic models gehört habe ich oben gescrheiben, on policy und objective noch nicht.
 PPO  gehört auch zu actor-critic models, aber on policy (Policy-gradient optimization)
 
 \begin{align*}
@@ -84,123 +240,6 @@ r_t(\theta)
 {\pi_{\theta_{\text{old}}}(a_t \mid s_t)}.
 \end{align*}
 \textcolor{blue}{Wenn wir das hier so beschreiben (natürlich etwas genauer) kann ich es aus meinem Abschnitt löschen} aber weiß nicht ob das sinn macht für euch. Vielleicht einfach in zwei sätzen, wie sich die einzelnen models unterscheiden?
-\subsection{Distributional SAC (Maximilian Schnitt)}
-\subsubsection{SAC}
-SAC is an actor-critic maximum entropy algorithm, which learns a stochastic policy $\pi_\theta$. Maximum entropy RL incorporates an entropy term into the objective function to keep the exploration as varied as possible. 
-\begin{align*}
-    J(\theta) &= \sum_{t=0}^T\mathbb{E}_{s,a\sim \pi_{\theta}}\left[r(s_t, a_t) + \alpha \mathcal{H}(\pi_\theta(\cdot|s_t))\right]
-\end{align*}
-
-The incorporation of the entropy term $\mathcal{H}$ simultaneously optimizes for the reward as well as the exploration for given states. If we have high-risk areas in the state space, the policy gets almost deterministic, because the entropy term gets really small and therefore the overall q-value gets small as well.\\
-We are incorporating auto-$\alpha$ scaling to reduce the sensitivity regarding the reward scale, and also to allow for different alpha values in different training phases. The $\alpha$ auto scaling is learned during training with gradient descent to optimize against a target entropy which was chosen as $-0.5 \cdot \dim(\mathcal{A})$.\\
-In terms of architecture, we keep the clipped double Q-learning to reduce the overestimation bias of the Q-values as well as soft updates of the critic networks. In terms of policy updates, we use the standard minimization of the KL divergence
-\begin{align*}
-    \pi' &= \underset{\theta}{\text{argmin}}\ D_{KL}\left(\pi_\theta(\cdot|s\parallel \frac{\exp\left(q^\pi(s,\cdot)\right)}{Z^\pi(s)}\right)
-\end{align*}
-to project our parametrized policy towards the exponential density of the soft q values.
-
-\subsubsection{Distributional RL}
-Distributional RL predicts the whole distribution of future rewards, denoted as a random variable $Z$ for a given state action pair, instead of the expected value $\mathbb{E}[Z]$. The main benefit of distributional RL is that the distribution and especially quantile information can be used to extract more knowledge about the chosen action. Distributional RL allows for more expressive distribution modelling, e.g., more/less risk modelling and also tail optimization, which leads to more robust models with highly controllable risk profiles. We are optimizing the Distributional Bellman Equation
-\begin{align*} Z(s,a) &\overset{D}{=} R(s,a) + \gamma Z(s', a') \\
-    s'&\sim P(\cdot |s,a)\\
-    a' &\sim \pi(\cdot | s')
-\end{align*}.
-$\overset{D}{=}$ describes equality in the distribution.
-During optimization, we predict $n$ quantiles instead of a fixed mean output. The quantiles are thresholds that model the distributions of future rewards for a state action pair. We are optimizing the quantiles to prevent fixed boundaries as used in categorical RL.
-\subsubsection{Distributional SAC}
-Distributional SAC combines the stochastic policy estimator with the benefits of distributional RL.\\
-During optimization, we are optimizing the random Variable with the Bellmann Operator for the reward $\mathcal{T}_R^\pi$, and the entropy $\mathcal{T}_H^\pi$ as described in \cite{ma_dsac_2025}
-\begin{align*}
-    \mathcal{T}_R^\pi Z(s,a) \overset{D}{=} R(s,a) + \gamma Z(s', a') \\
-    \mathcal{T}_H^\pi Z(s,a) \overset{D}{=} \gamma(Z(s',a') -\alpha \log \pi (a',s')
-\end{align*}.
-We are using quantile regression with a Huber quantile loss 
-\begin{align*}
-    \mathcal{J}_Z(\theta) &= \sum_{i=0}^{N-1}\sum_{j=0}^{N-1} (\tau_{i+1}-\tau_i) \varrho^K_{\hat{\tau}_j}\cdot \left(\delta_{ij}^t\right)\\
-    \varrho^K_{\hat{\tau}_j} &= \left| \tau - \mathbf{1}_{\delta_{ij<0}}\right| \frac{\mathcal{L_k(\delta_{ij})}}{k}\\
-\end{align*}
-The main benefit of quantile regression is that we do not need to preset fixed categories, but create them dynamically based on the density of the probability distribution. A critical aspect when using distributional RL and clipped double Q learning is the adaptation of the policy. We have two critic networks, and if we use an element-wise minimum between both networks, we are effectively mixing two distributions. This leads to a drop in expected performance. Therefore, we are computing the expected value for each quantile and using the network, which overall predicts a more pessimistic quantile, for all the quantiles.
-\begin{align*}
-    Z_{target}(s', a') &= \begin{cases} 
-        Z_1(s', a') & \text{if } \mathbb{E}[Z_1] \leq \mathbb{E}[Z_2] \\
-        Z_2(s', a') & \text{otherwise}
-    \end{cases}
-\end{align*}
-This ensures the soft Bellman target $\mathcal{T}^\pi Z$ receives a structurally valid distribution for the quantile Huber loss calculation.
-
-The Distributional SAC algorithm allows for more precise risk modelling as described by \cite{ma_dsac_2025} by using statistical metrics, namely Conditional Value at Risk (CVaR), Power, or the WANG metric. We are using an upper limit CVaR, which is used to only consider the top $1-\alpha$ quantiles. All other quantiles are weighted by 0. If $\alpha \ll 1$, the agent evaluates states based almost entirely on the most promising actions, which leads to highly risk-seeking behavior. Unlike CVaR, Power is a smooth filter that exponentially weights the risk model of the agent. The weighting is described by the hyperparameter $\eta$. Mathematically, this is described as the function
-\begin{align*}
-    g(\tau) &= \tau^\eta.
-\end{align*}For $\eta>1$, the agent prefers riskier actions while $\eta<1$ leads to more conservative actions. Wang uses a totally different approach by transforming the whole quantile distribution by using a Gaussian transformation. Mathematically speaking, the Wang transformation is defined as 
-\begin{align*}
-    g(\tau) &= \Phi(\Phi^{-1}(\tau) - \beta).
-\end{align*}
-\noindent The hyperparameter $\beta$ describes the shift of the top quantiles. If $\beta<0$, we are weighting the bad quantiles, e.g., modelling penalties or bad strategies stronger, while $\beta>0$ leads to a stronger weighting of promising actions.\\
-We are only using the risk modelling in the policy networks to keep the critic as close to reality as possible. If we were to also apply the risk modelling to the critic, we would bias the agent to the skewed environment, which could lead to instabilities and wrong target Q values. We only apply the risk modelling to the soft update of the policy network.
-\begin{align*}
-    Q_{risk}(s_t, a_t) &= \sum_{i=1}^{N} w_i \cdot Z_{\tau_i}(s_t, a_t)
-\end{align*}
-The weight vector $w_{ij}$ scales the outputted quantiles and is controlled by the risk measurement we select. If we use no metric, we weight each quantile uniformly. The asymmetric approach leads to a pessimistic/optimistic actor (based on the metric and the hyperparameters) while keeping the unbiased stochasticity of the critic.
-\subsection{A-TD3 (Selina Mail)}
-The Asynchronous Twin Delayed Deep Deterministic algorithm (A-TD3) \cite{wu2022td3} fuses the stability of TD3 \cite{fujimoto2018:TD3} with the parallel exploration of asynchronous learning algorithms A3C \cite{mnih2016asynchronous}. While TD3 efficiently handles continuous action spaces, it often suffers from slow convergence in high-dimensional environments. A-TD3 overcomes this by employing multiple parallel workers to collect more diverse experiences and accelerate training.
-\subsubsection{Background: TD3 and AC3}
-TD3 \cite{fujimoto2018:TD3} serves as off-policy building block of the A-TD3 algorithm. It was proposed to reduce the value overestimation bias inherent in DDPG \cite{lillicrap2020continuous} by introducing three modifications to DDPG. First, it uses clipped double Q-Learning to reduce the bias of the maximum operation. In detail, it maintains two independent critic networks and uses the smaller value prediction to compute the Bellmann target. Second, it implements delayed policy updates to make the targets more stationary: The actor network is updated with soft-updates and less frequently than the critic network. Third, target policy smoothing adds clipped noise to the target calculation to regularize the Q-function. \\ \\
-A3C \cite{mnih2016asynchronous} parallelizes training to eliminate the need of experience replay buffer for on-policy algorithms. Different CPU threads are used to run multiple independent workers in their own environment instances. The workers compute their gradients locally based on the advantage function and push them asynchronously to a shared global network. Then they periodically set their weights to the global ones. This procedure stabilizes and speeds up the training in the A-TD3 framework.
-\subsubsection{A-TD3 Architecture}
-\begin{figure}[t]
-    \centering
-    \includegraphics[width=0.7\linewidth]{images/ATD3/framework.png}
-    \caption{Architecture of the A-TD3 algorithm. Taken from \cite{wu2022td3}}
-    \label{fig:framework}
-\end{figure}
-The A-TD3 architecture, illustrated in Fig.~\ref{fig:framework}, consists of three modules: global, target and local networks. All consists of one actor and two critic networks. The workers maintain separate local networks, interact with their own environment instance, and store their transitions in a shared replay buffer, unlike in A3C. The parameters of the global and the target networks are shared. The global network does not interact with an environment, it only retrieves information from its workers.
-\subsubsection{Objective Functions and Update Rules}
-For a mini-batch of $n$ transitions $(s_t, a_t, r_t, s_{t+1}, done)$ sampled from the replay buffer, the target $y$ is computed using clipped double Q-learning and target policy smoothing:
-\begin{align*}
-    y &= r + \gamma \min_{j=1,2} Q_{\theta'_j}(s_{t+1}, \pi_{\phi'}(s_{t+1}) + \epsilon), \qquad
-    \epsilon \sim \text{clip}(\mathcal{N}(0, \sigma'), -c, c),
-\end{align*} where $\theta'_j(i=1,2)$ are the parameters of the two critic-target-networks, and $\phi'$ those of the actor-target network. The local critic network gradients $\partial \theta''_j(j=1,2)$ are calculated by minimizing the mean squared error between the target $y$ and the Q-value of the corresponding local critic-network:
-\begin{align*}
-    L_{\theta''_j} &= \frac{1}{n} \sum_{p=1}^{n} (y - Q_{\theta''_j}(s_t, a_t))^2.
-\end{align*} In contrast to TD3, these gradients are not directly applied to the local-network. Instead, they are copied to the global critic network $ \partial \theta_1 \leftarrow \partial \theta''_1, \partial \theta_2 \leftarrow \partial \theta''_2$, which parameters perform an asynchronous update. Then the local critic parameters are synchronized with the global ones: $ \theta''_1 \leftarrow \theta_1$ and $ \theta''_2 \leftarrow  \theta_2$. \\
-\\
-The local actor network gets updated delayed as in TD3. Its gradient $\partial \phi''$ is computed by minimizing the loss of the negative Q-estimate from the first local-critic network:
-\begin{align*}
-    L_{\phi''} &= - \frac{1}{n} \sum_{p=1}^{n} Q_{\theta''_1}(s_t, \pi_{\phi''}(s_t)).
-\end{align*} As in the local critic networks, the gradients are sent to the global action network, which updates asynchronously and copies its weight to the local actor network. Moreover, the global network parameters soft-update the corresponding target-network parameters: 
-\begin{align*}
-    \phi' \leftarrow \tau \phi + (1-\tau) \phi', \qquad \theta'_1 \leftarrow  \tau \theta_1 + (1-\tau) \theta_1', \qquad \theta'_2 \leftarrow  \tau \theta_2 + (1-\tau) \theta_2',
-\end{align*} where $ \tau  \in (0,1)$ is a hyperparameter. After training, the global actor network $\pi_{\phi}$ acts as final policy.
-\subsubsection{Adaptive Gradient Weighting}
-To filter fault gradient information, Wu et al. \cite{wu2022td3} introduce adaptive gradient weighting. The actor gradient is scaled by $w_a$ determined by the ratio of the current mini-batch reward $\mathbb{R}_t$ to the exponentially weighted average reward $\mathcal{R}_t$:
-\begin{align*}
-    w_a &= \begin{cases}
-    \text{max}( \xi_1, \frac{\mathbb{R}_t}{\mathcal{R}_t}), & 0 < \frac{\mathbb{R}_t}{\mathcal{R}_t} < 1 \\ \text{min}( \frac{2}{1+ \exp{(-\frac{\mathbb{R}_t}{2\mathcal{R}_t})}}, \xi_2), & \frac{\mathbb{R}_t}{\mathcal{R}_t} >1,
-  \end{cases}\\[1.2em]
-  \mathcal{R}_t &\leftarrow \frac{\beta \cdot \mathcal{R}_{t-1} + (1- \beta) \cdot \mathbb{R}_t}{1- \beta^t},
-\end{align*} where $\beta$ is the smoothing coefficient, and the truncation factors $\xi_1$ and $\xi_2$ are set to 0.5 and 1.5, respectively. \\
-A similar weighting is applied to the critic gradients based on the ratio of the current TD-error $\mathbb{L}_t$ to the exponentially weighted average TD-error $\mathcal{L}_t$. These adaptive gradient weights prioritize updates from experiences that exceed the agent’s current performance. Conversely, by scaling down updates from suboptimal transitions, it reduces gradient variance and network divergence.
-
-
-%for the actor and the critic gradients to reduce the influence of false information passed to the global-network. For the actor weighting, they apply an exponentially weighted average method. First, the average reward of the previous $t$ draws is computed by:
-%\begin{align*}
-%    \mathcal{R}_t &\leftarrow \frac{\beta \cdot \mathcal{R}_{t-1} + (1- \beta) \cdot \mathbb{R}_t}{1- \beta^t}
-%\end{align*} where $\beta$ is the smoothing coefficient, and $\mathbb{R}_t$ the average reward of the mini-batch sampled at the $t$-th iteration. The truncated actor parameter are defined with respect to the ratio of the average mini-batch reward and the global weighted average reward:
-%\begin{align*}
-%    w_a &= \begin{cases}
-%    \text{max}( \xi_1, \frac{\mathbb{R}_t}{\mathcal{R}_t}), & 0 < \frac{\mathbb{R}_t}{\mathcal{R}_t} < 1 \\ \text{min}( \frac{2}{1+ \exp{(-\frac{\mathbb{R}_t}{2\mathcal{R}_t})}}, \xi_2), & \frac{\mathbb{R}_t}{\mathcal{R}_t} >1,
-%  \end{cases}
-%\end{align*} where the truncation factors $\xi_1$ and $\xi_2$ are set to 0.5 and 1.5, respectively. The adaptive weights for the critic are computed similarly using an exponentially weighted average method with respect to the TD-errors. The global weighted average TD-error for the previous $t$ samplings is calculated as:
-%\begin{align*}
-%    \mathcal{L}_t &\leftarrow \frac{\beta \cdot \mathcal{L}_{t-1} + (1- \beta) \cdot \mathbb{L}_t}{1- \beta^t}
-%\end{align*} where $\beta$ is the smoothing coefficient, and $\mathbb{R}_n$ the average reward of the mini-batch sampled at the $n$-th iteration. The truncated critic parameters are given by: 
-%\begin{align*}
-%    w_{c_i} &= \begin{cases}
-%    \text{max}( \eta_1, \frac{\mathbb{L}_i}{\mathcal{L}_i}), & \frac{\mathbb{L}_i}{\mathcal{L}_i} < 1 \\ \text{min}( \frac{2}{1+ \exp{(-\frac{\mathbb{L}_i}{2\mathcal{L}_i})}}, \eta_2), & \frac{\mathbb{L}_i}{\mathcal{L}_i} >1,
-%  \end{cases}
-%\end{align*} where the truncation factors $\eta_1$ and $\eta_2$ are set to 0.5 and 1.5, respectively.
-
-\subsection{Proximal Policy Optimization (Dominique Mayer)}
 
 \subsubsection{Actor-Critic Architecture}
 
@@ -290,27 +329,41 @@ Pink noise ($\beta \approx 1$) introduces intermediate temporal correlation betw
 To preserve the correctness of the PPO ratio, the sampled noise realization is stored during the rollout collection and reused when computing log-probabilities in the update phase. The noise process is reset after episodes.
 
 This modification introduces temporally coherent exploration while leaving the theoretical PPO objective unchanged.
-
+\newpage %nur kurz für seiten überblick
 \section{Experimental Evaluation}\label{sec:Evaluation}
 \subsection{Pendulum Environment}\label{sec:PendulumEnv}
 alle zusammen ein plot bei dem man sieht, dass die agents lernen (standard und modification) -> 6 lines or two times three lines
 
 \subsection{Hockey Environment}\label{sec:HockeyEnv}
-For all experiments, we set the league parameters to: warmup steps 25000, eval frequency 5000, opponent pool size 12, checkpoint frequency 50000, main agent snapshot frequency 200, and enable main exploiter...
+todo: move paparemetrs into read me and refer to it. say that we all used the same league params. For all experiments, we set the league parameters to: warmup steps 25000, eval frequency 5000, opponent pool size 12, checkpoint frequency 50000, main agent snapshot frequency 200, and enable main exploiter...
 \subsubsection{Distributional SAC (Maximilian Schnitt)}
+\newpage
 \subsubsection{A-TD3 (Selina Mail)}
 I conducted several experiments in the league based fashion to evaluate the performance of the A-TD3 algorithm. First, I evaluated the performance of the TD3 baseline against A-TD3 without and adaptive actor and critic weighting. Second, I analyzed the influence of the hyperparameters update frequency, number of workers, policy noise and exploration noise (welche davon??) on the A-TD3 agent with both actor and critic weighting. For each experiment, I set TD3 and A-TD3 parameters to: policy lr 0.0001, critic lr 0.0003, tau 0.002, gamma 0.99, action repeats 2, update frequency 2, noise clip 0.5, policy noise 0.2, exploration noise 0.1, if not stated otherwise. For A-TD3, I chose the default number of workers to 4, the smoothing coefficient to 0.99 and the truncation factors to 0.5 and 1.5 respectively. For example, if the legend says 'update frequency 10', them this is the hyperparameter I vary in this experiment while the others are fixed to their mentioned default values.  \\ \\
-Fig.~\ref{fig:atd3_td3_com} demonstrates the comparison of the TD3 baseline and with A-TD3, once with and once without adaptive actor critic weighting. Both win rates against the weak and strong agent, provided by the Hockey environment, demonstrate that A-TD3 with and without weighting (purple and blue curves) outperform the basic TD3 baseline with respect to the convergence speed (Fig.~\ref{fig:atd3_td3_com}). The A-TD3 with weighting reaches in both setting a win rate of at least 0.9 in approximately one million steps, whereas the standard TD3 (red curve) required nearly two million steps. This represents a two times speed up achieved by using four parallel exploring agents. The difference between A-TD3 with and without weighting is neglible against the weak opponent. However, in the strong opponent setting weighting leads to a earlier and more stable plateau.
 \begin{figure}[t]
     \centering
     \includegraphics[width=0.9\linewidth]{images/ATD3/atd3_td3_weighting.png}
     \caption{Comparison of TD3 and A-TD3 (no weighting and adaptive actor and critic weighting).}
     \label{fig:atd3_td3_com}
 \end{figure}
+Fig.~\ref{fig:atd3_td3_com} demonstrates the comparison of the TD3 baseline and with A-TD3, once with and once without adaptive actor critic weighting. Both win rates against the weak and strong agent, provided by the Hockey environment, demonstrate that A-TD3 with and without weighting (purple and blue curves) outperform the basic TD3 baseline with respect to the convergence speed (Fig.~\ref{fig:atd3_td3_com}). The A-TD3 with weighting reaches in both setting a win rate of at least 0.9 in approximately one million steps, whereas the standard TD3 (red curve) required nearly two million steps. This represents a two times speed up achieved by using four parallel exploring agents. The difference between A-TD3 with and without weighting is neglible against the weak opponent. However, in the strong opponent setting weighting leads to a earlier and more stable plateau.   \\ \\
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.9\linewidth]{images/ATD3/atd3_hyperparams_notReady.png}
+    \caption{Hyperparameter analysis of A-TD3 (with both adaptive weighting).}
+    \label{fig:atd3_hyper}
+\end{figure}
+Besides the impact of the asynchronous framework and the adaptive gradient weighting, I further analyzed chosen hyperparameters, in detail the update frequency of the policy and target network and four exploration noise - number of worker configurations, shown in Fig.~\ref{fig:atd3_hyper}. The left subplot shows the win rate against the strong opponent given the training steps for four different update frequencies: 1, 2 (default for other experiments), 10, and 30. They all reach 
 \subsubsection{PPO (Dominique Mayer)}
 
 \section{Discussion}\label{sec:Discussion}
 @Domme
+todo achtung copy pasted
+Feature,TD3,SAC,PPO
+Policy Type,Deterministic,Stochastic,Stochastic
+Objective,Deterministic Policy Gradient,Maximum Entropy RL,Clipped Surrogate Objective
+Data Usage,Off-policy (Replay Buffer),Off-policy (Replay Buffer),On-policy (Recent Samples)
+Commonality,"Uses Q(s,μ(s)) gradient","Uses V(s) or Q(s,a)","Uses Advantage A(s,a)"
 
 \bibliographystyle{abbrv}
 \bibliography{main}
