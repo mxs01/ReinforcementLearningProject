@@ -9,9 +9,9 @@ from replay_buffer import AbstractReplayBuffer
 
 
 class PrioritizedReplayBuffer(AbstractReplayBuffer):
-    def __init__(self, buffer_size: int, alpha: float = 0.6, beta: float = 0.4, beta_increment: float = 0.001):
+    def __init__(self, buffer_size: int, alpha_buffer: float = 0.6, beta: float = 0.4, beta_increment: float = 0.001):
         super().__init__(buffer_size)
-        self.alpha = alpha  # controls how much prioritization is used
+        self.alpha_buffer = alpha_buffer  # controls how much prioritization is used
         self.beta = beta  # controls the amount of importance-sampling correction
         self.beta_increment = beta_increment
 
@@ -26,7 +26,7 @@ class PrioritizedReplayBuffer(AbstractReplayBuffer):
         if len(self) < batch_size:
             raise ValueError("Not enough samples in the replay buffer.")
 
-        probs = self.priorities[: len(self)] ** self.alpha
+        probs = self.priorities[: len(self)] ** self.alpha_buffer
         probs /= probs.sum()
 
         sampled_idxs = np.random.choice(len(self), batch_size, p=probs)

@@ -108,3 +108,13 @@ Gegen strong:
 2026-02-16 11:47:55 | eval:350 | INFO | Win Ratio           :     1.00
 2026-02-16 11:47:55 | eval:351 | INFO | Draw Ratio          :     0.00
 2026-02-16 11:47:55 | eval:352 | INFO | Losses Ratio        :     0.00
+
+
+
+python3 src/eval_checkpoint_2.py --run_path reinforcement_learningws25/HockeyRLAgent/0qzskken --tag v42 --agent_filename A_TD3_main_agent-0qzskken.pth --no_display
+2026-02-18 12:41:23 | eval:451 | INFO | Performance over Evaluation Episodes:
+2026-02-18 12:41:23 | eval:452 | INFO | Average Reward      :     7.73
+2026-02-18 12:41:23 | eval:453 | INFO | Median Reward       :     9.15
+2026-02-18 12:41:23 | eval:454 | INFO | Win Ratio           :     0.94
+2026-02-18 12:41:23 | eval:455 | INFO | Draw Ratio          :     0.02
+2026-02-18 12:41:23 | eval:456 | INFO | Losses Ratio        :     0.04

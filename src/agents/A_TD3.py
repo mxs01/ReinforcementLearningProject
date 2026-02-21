@@ -1,6 +1,6 @@
 """
 @author: Selina Mail
-@fileoverview: This module contains the training logic and the arguments parser for the training script with an A_TD3 agent.
+@fileoverview: This module contains the training logic and the arguments parser for the training script with an A_TD3 agent. Implements the A-TD3 algorithm as proposed in 'A-TD3: An Adaptive Asynchronous Twin Delayed Deep Deterministic for Continuous Action Spaces' by Wu et al.
 """
 
 import gymnasium as gym

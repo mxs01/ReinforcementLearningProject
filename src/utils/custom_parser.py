@@ -177,6 +177,7 @@ class TrainingCLIParser(BaseCLIParser):
                 gamma=args.pop("gamma"),
                 tau=args.pop("tau"),
                 eval_frequency=args.pop("eval_frequency"),
+                update_frequency=args.pop("update_frequency"),
             )
         elif agent_mode == "A_TD3":
             agent_config = A_TD3AgentConfig(
@@ -229,6 +230,7 @@ class EvalCLIParser(BaseCLIParser):
         if unknown_args:
             logging.warning(f"Unknown arguments are ignored in the eval parser: {unknown_args}")
         args = vars(known_args)
+        args.pop("num_workers", None)  # not used for evaluation
         return EvalConfig(**args)
 
 
@@ -264,8 +266,6 @@ class LeagueCLIParser(TrainingCLIParser):
 
         # Baseline evaluation settings (Hockey-One-v0)
         self.add_argument("--eval_episodes", type=int, default=50, help="Number of episodes per baseline for evaluation.")
-        # Override the default eval_frequency from TrainingCLIParser (5000 -> 10000)
-        self.set_defaults(eval_frequency=10000)
 
         # League toggles
         self.add_argument("--enable_main_exploiter", action="store_true", default=False, help="Enable the main exploiter (disabled by default).")
@@ -290,8 +290,6 @@ class LeagueCLIParser(TrainingCLIParser):
         if agent_mode not in AVAILABLE_AGENTS:
             logging.error(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
             raise ValueError(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
-
-        agent_config = create_agent_config(agent_mode, args)
 
         replay_buffer_config = ReplayBufferConfig(
             buffer_name=args.pop("replay_buffer"),

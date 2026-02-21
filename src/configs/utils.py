@@ -1,4 +1,7 @@
 from configs.agents import AgentConfig, DistributionalSACAgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig
+from dataclasses import fields
+from configs import LeagueTrainingConfig
+import logging
 
 
 def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
@@ -49,6 +52,10 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes
+        unused_keys = set(args.keys() - {f.name for f in fields(LeagueTrainingConfig)})
+        for key in unused_keys:
+            logging.warning(f"Argument '{key}' is not used in LeagueTrainingConfig and will be ignored.")
+            args.pop(key)
         return config
     elif agent_type == "TD3":
         # Pop SAC-specific args that may have been added by the CLI parser
@@ -75,9 +82,17 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             critic_lr=args.pop("critic_lr"),
             tau=args.pop("tau"),
             gamma=args.pop("gamma"),
+            update_frequency=args.pop("update_frequency"),
+            exploration_noise=args.pop("exploration_noise"),
+            policy_noise=args.pop("policy_noise"),
+            noise_clip=args.pop("noise_clip"),
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes
+        unused_keys = set(args.keys() - {f.name for f in fields(LeagueTrainingConfig)})
+        for key in unused_keys:
+            logging.warning(f"Argument '{key}' is not used in LeagueTrainingConfig and will be ignored.")
+            args.pop(key)
         return config
     elif agent_type == "A_TD3":
         # Pop SAC-specific args that may have been added by the CLI parser
@@ -95,7 +110,6 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             critic_lr=args.pop("critic_lr"),
             gamma=args.pop("gamma"),
             tau=args.pop("tau"),
-            eval_frequency=args.pop("eval_frequency"),
             update_frequency=args.pop("update_frequency"),
             exploration_noise=args.pop("exploration_noise"),
             policy_noise=args.pop("policy_noise"),
@@ -111,6 +125,10 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes
+        unused_keys = set(args.keys() - {f.name for f in fields(LeagueTrainingConfig)})
+        for key in unused_keys:
+            logging.warning(f"Argument '{key}' is not used in LeagueTrainingConfig and will be ignored.")
+            args.pop(key)
         return config
 
     elif agent_type == "DISTRIBUTIONAL_SAC":
