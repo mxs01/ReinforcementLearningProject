@@ -14,7 +14,7 @@ class TestSetupLogger:
     """Tests for the setup_logger function."""
 
     @pytest.fixture(autouse=True)
-    def _cleanup_logger(self):
+    def _cleanup_logger(self) -> None:
         """Remove all handlers from the root logger after each test."""
         yield
         logger = logging.getLogger()

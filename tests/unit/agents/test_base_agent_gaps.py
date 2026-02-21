@@ -463,14 +463,14 @@ class TestRegisterComponentNoParams:
 
         # Create a frozen network class (all requires_grad=False)
         class FrozenNetwork(torch.nn.Module):
-            def __init__(self, state_dim, action_dim):
+            def __init__(self, state_dim: tuple[int, ...], action_dim: tuple[int, ...]) -> None:
                 super().__init__()
                 self.linear = torch.nn.Linear(state_dim[0], action_dim[0])
                 # Freeze all parameters
                 for p in self.parameters():
                     p.requires_grad = False
 
-            def forward(self, x):
+            def forward(self, x: torch.Tensor) -> torch.Tensor:
                 return self.linear(x)
 
         mock_warning = mocker.patch("logging.warning")

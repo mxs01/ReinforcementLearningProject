@@ -43,8 +43,6 @@ class TestTargetPolicySmoothing:
     ) -> None:
         """During training, target next actions (with noise) should be clamped to [-1, 1]."""
         states, actions, rewards, next_states, dones = random_batch_tensors
-        device = td3_agent.device
-
         with torch.no_grad():
             noise = (torch.randn_like(actions) * td3_agent.agent_config.policy_noise).clamp(-td3_agent.agent_config.noise_clip, td3_agent.agent_config.noise_clip)
             next_actions = (td3_agent.networks["target_policy"](next_states) + noise).clamp(-1, 1)

@@ -28,7 +28,7 @@ STATE_DIM = (18,)
 ACTION_DIM = (4,)
 
 
-def _add_n(buf, n: int, state_dim=STATE_DIM, action_dim=ACTION_DIM) -> None:
+def _add_n(buf: object, n: int, state_dim: tuple[int, ...] = STATE_DIM, action_dim: tuple[int, ...] = ACTION_DIM) -> None:
     """Helper to add n random experiences."""
     for i in range(n):
         buf.add_experience(

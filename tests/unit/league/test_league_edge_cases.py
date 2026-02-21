@@ -298,7 +298,7 @@ class TestOrchestratorSnapshotHasattrGuards:
 
         # Create an agent-like object with no optional attributes
         class MinimalAgent:
-            def _set_model_to_eval(self):
+            def _set_model_to_eval(self) -> None:
                 pass
 
         agent = MinimalAgent()
@@ -335,7 +335,7 @@ class TestOrchestratorSnapshotHasattrGuards:
                 self.optimizers = {"a": "b"}
                 # No networks, device, or replay_buffer
 
-            def _set_model_to_eval(self):
+            def _set_model_to_eval(self) -> None:
                 pass
 
         agent = PartialAgent()

@@ -200,7 +200,7 @@ class DistributionalSAC(SACAgent):
             return weights / weights.sum()
 
         elif mode == "cvar":
-            # Upper CVaR(α): keep only quantiles in the top-α fraction.
+            # Upper CVaR(alpha): keep only quantiles in the top-alpha fraction.
             alpha = float(max(min(param, 1.0), 1e-4))
             cutoff = 1.0 - alpha
             mask = (tau >= cutoff).float()

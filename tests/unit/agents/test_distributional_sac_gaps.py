@@ -80,7 +80,7 @@ class TestDistSACCriticPERWeights:
 
         # Save current network state
         orig_state = {k: v.clone() for k, v in dist_sac_agent.networks.state_dict().items()}
-        orig_optim = {k: {pk: pv.clone() if isinstance(pv, torch.Tensor) else pv for pk, pv in v.state_dict().items()} for k, v in dist_sac_agent.optimizers.items()}
+        _ = {k: {pk: pv.clone() if isinstance(pv, torch.Tensor) else pv for pk, pv in v.state_dict().items()} for k, v in dist_sac_agent.optimizers.items()}
 
         # Run with small weights
         small_weights = torch.ones(batch_size, 1) * 0.01

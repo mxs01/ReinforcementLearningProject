@@ -52,7 +52,7 @@ class TestAgentTrainingStepIntegration:
     """Verify that each agent type can perform a training_step with buffered data."""
 
     @staticmethod
-    def _fill_buffer(buffer, n: int = 64) -> None:
+    def _fill_buffer(buffer: object, n: int = 64) -> None:
         """Fill a replay buffer with n random transitions."""
         for _ in range(n):
             state = np.random.randn(*STATE_DIM).astype(np.float32)
@@ -63,7 +63,7 @@ class TestAgentTrainingStepIntegration:
             buffer.add_experience(state, action, reward, next_state, done)
 
     @pytest.fixture(autouse=True)
-    def _mock_wandb(self, mocker):
+    def _mock_wandb(self, mocker: object) -> None:
         """Mock wandb.log so training_step does not require wandb.init()."""
         mocker.patch("agents.base.wandb.log")
         mocker.patch("agents.A_TD3.wandb.log")

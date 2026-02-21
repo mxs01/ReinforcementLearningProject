@@ -8,7 +8,6 @@ Covers:
 - _compute_adaptive_critics_weight with real accumulated data
 """
 
-
 import pytest
 import torch
 

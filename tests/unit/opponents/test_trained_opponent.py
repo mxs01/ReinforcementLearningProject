@@ -5,6 +5,8 @@ All external dependencies (torch.load, init_agent, HockeyEnv, etc.) are mocked
 so these are pure unit tests.
 """
 
+from __future__ import annotations
+
 import numpy as np
 from unittest.mock import MagicMock, patch
 import torch
@@ -26,7 +28,12 @@ class TestTrainedOpponentInit:
     @patch(f"{_BASE_MOD}.init_agent")
     @patch(f"{_BASE_MOD}.Checkpoint")
     @patch(f"{_BASE_MOD}.torch.load")
-    def test_loads_checkpoint_and_initialises_agent(self, mock_torch_load, mock_checkpoint_cls, mock_init_agent):
+    def test_loads_checkpoint_and_initialises_agent(
+        self,
+        mock_torch_load: object,
+        mock_checkpoint_cls: object,
+        mock_init_agent: object,
+    ) -> None:
         """Agent should be created from checkpoint, loaded, moved to device and set to eval."""
         from opponents.base import TrainedOpponent
 
@@ -63,7 +70,12 @@ class TestTrainedOpponentInit:
     @patch(f"{_BASE_MOD}.init_agent")
     @patch(f"{_BASE_MOD}.Checkpoint")
     @patch(f"{_BASE_MOD}.torch.load")
-    def test_step_key_popped_from_ckpt_dict(self, mock_torch_load, mock_checkpoint_cls, mock_init_agent):
+    def test_step_key_popped_from_ckpt_dict(
+        self,
+        mock_torch_load: object,
+        mock_checkpoint_cls: object,
+        mock_init_agent: object,
+    ) -> None:
         """The 'step' key should be removed before creating the Checkpoint."""
         from opponents.base import TrainedOpponent
 
@@ -101,7 +113,12 @@ class TestTrainedOpponentAct:
     @patch(f"{_BASE_MOD}.init_agent")
     @patch(f"{_BASE_MOD}.Checkpoint")
     @patch(f"{_BASE_MOD}.torch.load")
-    def _make_opponent(policy_output_tensor, mock_torch_load, mock_checkpoint_cls, mock_init_agent):
+    def _make_opponent(
+        policy_output_tensor: torch.Tensor,
+        mock_torch_load: object,
+        mock_checkpoint_cls: object,
+        mock_init_agent: object,
+    ) -> object:
         """Helper: build a TrainedOpponent whose policy_network returns *policy_output_tensor*."""
         from opponents.base import TrainedOpponent
 
@@ -122,7 +139,7 @@ class TestTrainedOpponentAct:
 
         return TrainedOpponent("fake.pth", device="cpu")
 
-    def test_act_returns_correct_shape(self):
+    def test_act_returns_correct_shape(self) -> None:
         """act() should return an array of shape (4,)."""
         output_tensor = torch.tensor([[0.1, -0.2, 0.3, 0.4]])
         opponent = self._make_opponent(output_tensor)
@@ -133,7 +150,7 @@ class TestTrainedOpponentAct:
         assert isinstance(action, np.ndarray)
         assert action.shape == ACTION_DIM
 
-    def test_act_clips_values_to_minus_one_plus_one(self):
+    def test_act_clips_values_to_minus_one_plus_one(self) -> None:
         """Values outside [-1, 1] must be clipped."""
         output_tensor = torch.tensor([[2.5, -3.0, 0.5, 1.5]])
         opponent = self._make_opponent(output_tensor)
@@ -156,7 +173,7 @@ class TestHockeyEnvTrainedOpponent:
 
     @patch(f"{_BASE_MOD}.TrainedOpponent")
     @patch(f"{_BASE_MOD}.HockeyEnv.__init__", return_value=None)
-    def test_action_space_shape(self, mock_hockey_init, mock_trained_opponent_cls):
+    def test_action_space_shape(self, mock_hockey_init: object, mock_trained_opponent_cls: object) -> None:
         """action_space should be Box(-1,1, shape=(4,))."""
         from opponents.base import HockeyEnv_TrainedOpponent
 
@@ -170,7 +187,13 @@ class TestHockeyEnvTrainedOpponent:
     @patch(f"{_BASE_MOD}.HockeyEnv.step")
     @patch(f"{_BASE_MOD}.HockeyEnv.obs_agent_two")
     @patch(f"{_BASE_MOD}.HockeyEnv.__init__", return_value=None)
-    def test_step_combines_actions_via_hstack(self, mock_hockey_init, mock_obs_agent_two, mock_hockey_step, mock_trained_opponent_cls):
+    def test_step_combines_actions_via_hstack(
+        self,
+        mock_hockey_init: object,
+        mock_obs_agent_two: object,
+        mock_hockey_step: object,
+        mock_trained_opponent_cls: object,
+    ) -> None:
         """step() should hstack player1 action with opponent action and call super().step()."""
         from opponents.base import HockeyEnv_TrainedOpponent
 
