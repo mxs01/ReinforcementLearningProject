@@ -155,7 +155,7 @@ def train_league(
     if not hasattr(train_league, "_train_updates"):
         train_league._train_updates = {aid: 0 for aid in agent_steps.keys()}
 
-    while (agent_steps[main_agent_id] < config.timesteps) if config.timesteps_main_only else (total_steps < config.timesteps):
+    while total_steps < config.timesteps:
         # Run episodes for all workers
         for worker in all_workers:
             agent_id = worker.get_role().agent_id
