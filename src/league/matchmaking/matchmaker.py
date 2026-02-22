@@ -59,7 +59,10 @@ class ClassicMatchmaker(AbstractMatchmaker):
             return caller_id == self.main_agent_id and opponent_id in self._banned_for_main
 
         # 0) Optional: MAIN plays against live exploiter with fixed probability
-        if caller_id == self.main_agent_id and self._main_live_exploiter_id is not None and self._main_live_exploiter_pct > 0.0:
+        main_live_exploiter_id = getattr(self, "_main_live_exploiter_id", None)
+        main_live_exploiter_pct = float(getattr(self, "_main_live_exploiter_pct", 0.0))
+
+        if caller_id == self.main_agent_id and main_live_exploiter_id is not None and main_live_exploiter_pct > 0.0:
             if random.random() < self._main_live_exploiter_pct:
                 if not _banned(self._main_live_exploiter_id):
                     return caller_id, self._main_live_exploiter_id
