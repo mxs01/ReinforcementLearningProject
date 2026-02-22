@@ -49,8 +49,7 @@ class OpponentPool:
             AbstractAgent: agent instance
         """
         if agent_id not in self._agents_ids:
-            raise RuntimeError(
-                f"Agent id {agent_id} not found in opponent pool.")
+            raise RuntimeError(f"Agent id {agent_id} not found in opponent pool.")
         return self.agents[agent_id]
 
     @final
@@ -99,7 +98,7 @@ class OpponentPool:
 
     @final
     def _prune_opponents(self, payoff_matrix: Optional[PayOffMatrix] = None) -> int:
-        """Prune opponents from the opponent pool using redundancy-based selection.The redundancy-based on cosine similarity of win-rate vectors in the payoff matrix, with tie-breaking based on total games played. 
+        """Prune opponents from the opponent pool using redundancy-based selection.The redundancy-based on cosine similarity of win-rate vectors in the payoff matrix, with tie-breaking based on total games played.
 
             Priority:
                 1. Non-milestone, non-never_delete agents (first to be removed)
@@ -112,19 +111,15 @@ class OpponentPool:
 
         """
         # First try: non-milestone, non-never_delete agents
-        candidates = [
-            agent_id for agent_id in self._agents_ids if agent_id not in self.milestones and agent_id not in self.never_delete]
+        candidates = [agent_id for agent_id in self._agents_ids if agent_id not in self.milestones and agent_id not in self.never_delete]
 
         if not candidates:
             # Second try: milestone agents (but not never_delete)
-            candidates = [
-                agent_id for agent_id in self._agents_ids if agent_id in self.milestones and agent_id not in self.never_delete]
+            candidates = [agent_id for agent_id in self._agents_ids if agent_id in self.milestones and agent_id not in self.never_delete]
             if not candidates:
-                raise RuntimeError(
-                    "Cannot prune opponent pool: all agents are marked as never_delete. Increase max_pool_size or reduce never_delete agents.")
+                raise RuntimeError("Cannot prune opponent pool: all agents are marked as never_delete. Increase max_pool_size or reduce never_delete agents.")
 
-        deleted_agent_id = self._select_most_redundant(
-            candidates, payoff_matrix)
+        deleted_agent_id = self._select_most_redundant(candidates, payoff_matrix)
 
         if deleted_agent_id in self.milestones:
             self.milestones.remove(deleted_agent_id)
@@ -132,8 +127,7 @@ class OpponentPool:
         self.agents.pop(deleted_agent_id)
         self._agents_ids.remove(deleted_agent_id)
         self.available_ids.add(deleted_agent_id)
-        logging.info(
-            f"Pruned agent {deleted_agent_id} from opponent pool (redundancy-based)")
+        logging.info(f"Pruned agent {deleted_agent_id} from opponent pool (redundancy-based)")
         return deleted_agent_id
 
     @staticmethod
@@ -155,7 +149,7 @@ class OpponentPool:
         return float(dot / (norm_a * norm_b))
 
     @final
-    def _get_win_rate_vector(self, win_ratio_matrix: np.ndarray, candidates: list[int], payoff_matrix: PayOffMatrix) -> np.ndarray:
+    def _get_win_rate_vector(self, win_ratio_matrix: np.ndarray, candidates: list[int], payoff_matrix: PayOffMatrix) -> dict[int, np.ndarray]:
         """Utility method to get the win rate vector
 
         Args:
@@ -175,9 +169,10 @@ class OpponentPool:
             else:
                 # if the agent is not in the payoff matrix => zero index
                 rows[cid] = np.zeros(win_ratio_matrix.shape[1])
+        return rows
 
     def _select_most_redundant(self, candidates: list[int], payoff_matrix: Optional[PayOffMatrix]) -> int:
-        """Select the agent to prune if, no free spaces are available. We are using cosine similarity to find 
+        """Select the agent to prune if, no free spaces are available. We are using cosine similarity to find
         a promising candidate. If none can't be deleted, we use the oldest agent, which is not in self.never_delete.
 
 
@@ -196,8 +191,7 @@ class OpponentPool:
         except Exception:
             return candidates[0]
 
-        rows: dict[int, np.ndarray] = self._get_win_rate_vector(
-            win_ratio, candidates, payoff_matrix)
+        rows: dict[int, np.ndarray] = self._get_win_rate_vector(win_ratio, candidates, payoff_matrix)
 
         # compute the total games to know the amount of games played.
         # this is important if we got two agents with very similar win-rate vectors,
