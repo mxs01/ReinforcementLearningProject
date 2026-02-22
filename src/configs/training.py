@@ -2,10 +2,10 @@
 @fileoverview Module that contains all dataclass configurations for the training and evaluation.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from .agents import AgentConfig
 from .replay_buffer import ReplayBufferConfig, RolloutBufferConfig
-from typing import Optional
+from typing import Literal, Optional
 
 
 @dataclass
@@ -61,7 +61,7 @@ class TrainingConfig(BaseConfig):
     wandb_group: Optional[str] = None
     wandb_name_prefix: Optional[str] = None
     resume_path: Optional[str] = None
-    opponent_mode: str = "basic"  # "basic" | "trained" | "curriculum"
+    opponent_mode: Literal["basic", "trained", "curriculum"] = "basic"
     curriculum: Optional[str] = None
     # self-play options (used when opponent_mode="curriculum" and includes selfplay)
     selfplay_pool: Optional[str] = None  # e.g. "path1,path2,..." or a directory
@@ -77,7 +77,6 @@ class EvalConfig(BaseConfig):
             download_dir (str): Directory to download models/artifacts.
             tag (str): Alias tag for the model version.
     """
-
     run_path: str
     download_dir: str
     tag: str
@@ -96,6 +95,7 @@ class LeagueTrainingConfig(TrainingConfig):
     pfsp_epsilon: float = 0.8
     main_agent_snapshot_frequency: int = 500
 
+    # id of the main agent in the league (used for evaluation and checkpointing)
     main_agent_id: int = 0
 
     # Main Exploiter settings

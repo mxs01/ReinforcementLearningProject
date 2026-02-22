@@ -194,6 +194,8 @@ class PPOAgentConfig(AgentConfig):
 
 @dataclass
 class Checkpoint:
+    """Data modell for a checkpoint stored on W&B.
+    """
     agent_config: AgentConfig
     networks_state_dict: dict
     optimizers_state_dict: dict
