@@ -40,7 +40,7 @@ def main(prefix: Literal["eval", "test"] = "eval", agent: Optional[AbstractAgent
             tag=config.tag,
         )
         if config.agent_filename.startswith("A_TD3"):
-            checkpoint_dict = torch.load(os.path.join(artifact_dir, f"{config.agent_filename.rsplit('-',1)[0]}.pth"), weights_only=False, map_location=torch.device("cpu"))
+            checkpoint_dict = torch.load(os.path.join(artifact_dir, f"{config.agent_filename.rsplit('-', 1)[0]}.pth"), weights_only=False, map_location=torch.device("cpu"))
         else:
             checkpoint_dict = torch.load(os.path.join(artifact_dir, f"{config.agent_filename}.pth"), weights_only=False)
 

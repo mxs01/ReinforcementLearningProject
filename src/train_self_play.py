@@ -489,7 +489,7 @@ def evaluate_elo(
                     results["episodes"] += 1
 
                     # ELO-Rating aktualisieren (basierend auf Evaluation!)
-                    new_elo, elo_delta = opponent_pool.update_elo(
+                    _new_elo, _elo_delta = opponent_pool.update_elo(
                         agent_score=agent_score,
                         opponent_step=opponent_step,
                     )
@@ -642,9 +642,7 @@ def train_self_play(
                 win_rate = episode_wins / 100
                 pool_stats = opponent_pool.get_pool_stats()
 
-                logging.info(
-                    f"Step {step} | Episodes: {episode_count} | " f"Avg Reward: {avg_reward:.2f} | Win Rate (Training): {win_rate:.2%} | " f"Pool Size: {pool_stats['pool_size']}"
-                )
+                logging.info(f"Step {step} | Episodes: {episode_count} | Avg Reward: {avg_reward:.2f} | Win Rate (Training): {win_rate:.2%} | Pool Size: {pool_stats['pool_size']}")
 
                 # Wandb Logging (Training-Metriken, ohne ELO - ELO wird bei Evaluation geloggt)
                 wandb.log(
@@ -686,13 +684,13 @@ def train_self_play(
             if config.replay_buffer.buffer_name == "PRIORITIZED":
                 batch, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
                 # train the policy network
-                loss, td_errors = agent.training_step(batch=batch, step=step, weights=weights)
+                _loss, td_errors = agent.training_step(batch=batch, step=step, weights=weights)
                 # update priorities
                 replay_buffer.update_priorities(idxs=idxs, td_errors=td_errors)
             else:  # assuming STANDARD replay buffer as default
                 batch = replay_buffer.sample_batch(batch_size=config.batch_size)
                 # train the policy network
-                loss, _ = agent.training_step(batch=batch, step=step)
+                _loss, _ = agent.training_step(batch=batch, step=step)
 
             # === ELO Evaluation (mit festen Seeds) ===
             if step % config.agent.eval_frequency == 0 and step > 0:

@@ -4,7 +4,8 @@
 
 from dataclasses import dataclass
 from .agents import AgentConfig
-from .replay_buffer import ReplayBufferConfig
+from .replay_buffer import ReplayBufferConfig, RolloutBufferConfig
+from typing import Optional
 
 
 @dataclass
@@ -54,6 +55,18 @@ class TrainingConfig(BaseConfig):
     checkpoint_frequency: int
     action_repeats: int
     num_workers: int
+    seed: int = 0
+    eval_episodes: int = 20
+    rollout_buffer: RolloutBufferConfig | None = None
+    wandb_group: Optional[str] = None
+    wandb_name_prefix: Optional[str] = None
+    resume_path: Optional[str] = None
+    opponent_mode: str = "basic"  # "basic" | "trained" | "curriculum"
+    curriculum: Optional[str] = None
+    # self-play options (used when opponent_mode="curriculum" and includes selfplay)
+    selfplay_pool: Optional[str] = None  # e.g. "path1,path2,..." or a directory
+    selfplay_update_every: int = 200000
+    selfplay_max_pool: int = 8
 
 
 @dataclass
@@ -74,28 +87,43 @@ class EvalConfig(BaseConfig):
 class LeagueTrainingConfig(TrainingConfig):
     """Configuration for league-based training with AlphaStar-inspired architecture."""
 
-    # League structure
-    opponent_pool_size: int
-    initial_elo: float
-    k_factor: float
-    pfsp_epsilon: float
-    main_agent_snapshot_frequency: int
+    # had to add default values
 
-    main_agent_id: int
+    # League structure
+    opponent_pool_size: int = 50
+    initial_elo: float = 1000.0
+    k_factor: float = 32.0
+    pfsp_epsilon: float = 0.8
+    main_agent_snapshot_frequency: int = 500
+
+    main_agent_id: int = 0
 
     # Main Exploiter settings
-    main_exploiter_reset_win_rate_threshold: float
-    main_exploiter_min_games_before_reset: int
+    main_exploiter_reset_win_rate_threshold: float = 0.7
+    main_exploiter_min_games_before_reset: int = 100
 
     # League Exploiter settings
-    league_exploiter_snapshot_win_rate_threshold: float
-    league_exploiter_min_games_before_snapshot: int
+    league_exploiter_snapshot_win_rate_threshold: float = 0.7
+    league_exploiter_min_games_before_snapshot: int = 200
 
     # Baseline evaluation settings (Hockey-One-v0)
-    eval_episodes: int
-    eval_frequency: int
+    eval_episodes: int = 50
+    eval_frequency: int = 10000
 
     # League toggles
-    enable_main_exploiter: bool
-    enable_league_exploiter: bool
-    disable_snapshots: bool
+    enable_main_exploiter: bool = False
+    enable_league_exploiter: bool = False
+    disable_snapshots: bool = False
+    main_avoid_live_exploiters: bool = False
+    main_live_exploiter_pct: float = 0.0
+    main_exploiter_snapshot_on_reset: bool = False
+    timesteps_main_only: bool = False
+
+    main_baseline_mix: bool = False
+    main_baseline_weak_pct: float = 0.25
+    main_baseline_strong_pct: float = 0.15
+
+    main_bandpass_sampling: bool = False
+    main_bandpass_low: float = 0.30
+    main_bandpass_high: float = 0.70
+    main_bandpass_alpha: float = 2.0

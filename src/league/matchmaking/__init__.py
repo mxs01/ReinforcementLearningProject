@@ -4,8 +4,8 @@ from .elo_scorer import EloScorer
 from .base import AbstractMatchmaker
 
 __all__ = [
-    "PayOffMatrix",
+    "AbstractMatchmaker",
     "ClassicMatchmaker",
     "EloScorer",
-    "AbstractMatchmaker",
+    "PayOffMatrix",
 ]

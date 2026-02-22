@@ -39,7 +39,7 @@ CHECKPOINT1_NAME = "HockeyRLAgent"
 
 
 ################################ Model Specific Constants ################################
-AVAILABLE_AGENTS = ["TD3", "SAC", "A_TD3", "DISTRIBUTIONAL_SAC"]
+AVAILABLE_AGENTS = ["TD3", "SAC", "A_TD3", "DISTRIBUTIONAL_SAC", "PPO"]
 
 
 ##########################################################################################

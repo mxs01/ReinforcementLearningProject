@@ -6,21 +6,21 @@ import importlib
 import pkgutil
 import inspect
 
-from utils.custom_parser import ReplayBufferConfig
+import torch
 
-from replay_buffer import AbstractReplayBuffer
+from configs import ReplayBufferConfig, RolloutBufferConfig
+
+from replay_buffer import AbstractReplayBuffer, AbstractRolloutBuffer
 from replay_buffer import __path__ as replay_buffer_path
 
-SKIPPED_MODULES = ["registry", "abstract_replay_buffer"]
+SKIPPED_MODULES = ["registry", "abstract_replay_buffer", "rollout_base"]
 REPLAY_BUFFER_REGISTRY: dict[str, object] = {}
+ROLLOUT_BUFFER_REGISTRY: dict[str, object] = {}
 
 
 def fill_agent_registry_dynamically() -> None:
     """Utility Method to dynamically fill registry with all replay buffers from replay_buffer module.
     It ignores the specified modules.
-
-    Args:
-        skipped_modules (list[str]): List of module names to skip
     """
     for model in pkgutil.iter_modules(replay_buffer_path):
         # skip modules listed in SKIPPED_MODULES
@@ -34,9 +34,16 @@ def fill_agent_registry_dynamically() -> None:
         for subclass in dir(module):
             buffer = getattr(module, subclass)
 
-            # check if the attribute is a subclass of AbstractReplayBuffer and not the base class itself
-            if isinstance(buffer, type) and issubclass(buffer, AbstractReplayBuffer) and buffer is not AbstractReplayBuffer:
+            if not isinstance(buffer, type):
+                continue
+
+            # existing: off-policy replay buffers
+            if issubclass(buffer, AbstractReplayBuffer) and buffer is not AbstractReplayBuffer:
                 REPLAY_BUFFER_REGISTRY[model.name.upper()] = buffer
+
+            # NEW: on-policy rollout buffers
+            if issubclass(buffer, AbstractRolloutBuffer) and buffer is not AbstractRolloutBuffer:
+                ROLLOUT_BUFFER_REGISTRY[model.name.upper()] = buffer
 
 
 fill_agent_registry_dynamically()
@@ -59,11 +66,11 @@ def init_replay_buffer(config: ReplayBufferConfig, state_dim: None = None, actio
     buffer_size = config.buffer_size
     try:
         kwargs = config.kwargs if config.kwargs is not None else {}
-        agent_class = REPLAY_BUFFER_REGISTRY[mode]
+        buffer_class = REPLAY_BUFFER_REGISTRY[mode]
     except KeyError:
         raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(REPLAY_BUFFER_REGISTRY.keys())}")
 
-    signature = inspect.signature(agent_class.__init__)
+    signature = inspect.signature(buffer_class.__init__)
 
     init_args = {"buffer_size": buffer_size}
     if "state_dim" in signature.parameters and state_dim is not None:
@@ -71,9 +78,36 @@ def init_replay_buffer(config: ReplayBufferConfig, state_dim: None = None, actio
     if "action_dim" in signature.parameters and action_dim is not None:
         init_args["action_dim"] = action_dim
     init_args.update(kwargs)
-    return agent_class(**init_args)
+    return buffer_class(**init_args)
+
+
+# separate initializer for rollout buffer (ON-POLICY / PPO)
+def init_rollout_buffer(
+    config: RolloutBufferConfig,
+    obs_shape: tuple,
+    act_dim: int,
+    device: torch.device,
+) -> AbstractRolloutBuffer:
+    """
+    Dynamic Initialization of the Rollout Buffer (ON-POLICY).
+    """
+    mode = config.buffer_name.upper()
+    try:
+        kwargs = config.kwargs if config.kwargs is not None else {}
+        buffer_class = ROLLOUT_BUFFER_REGISTRY[mode]
+    except KeyError:
+        raise ValueError(f"Rollout buffer mode '{mode}' is not recognized. Available rollout buffers: {list(ROLLOUT_BUFFER_REGISTRY.keys())}")
+
+    return buffer_class(
+        rollout_len=config.rollout_len,
+        obs_shape=obs_shape,
+        act_dim=act_dim,
+        device=device,
+        **kwargs,
+    )
 
 
 if __name__ == "__main__":
-    print(REPLAY_BUFFER_REGISTRY)
+    print("REPLAY:", REPLAY_BUFFER_REGISTRY)
+    print("ROLLOUT:", ROLLOUT_BUFFER_REGISTRY)
     print(repr(REPLAY_BUFFER_REGISTRY["STANDARD"](buffer_size=1000)))

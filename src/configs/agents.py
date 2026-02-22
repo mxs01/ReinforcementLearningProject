@@ -150,6 +150,48 @@ class A_TD3AgentConfig(AgentCriticConfig):
 
 
 @dataclass
+class PPOAgentConfig(AgentConfig):
+    """
+    Configuration dataclass for PPO Agent (on-policy).
+
+    Minimal required:
+      policy_lr
+
+    PPO hyperparams:
+      gamma, gae_lambda, clip_eps, ent_coef, vf_coef,
+      ppo_epochs, minibatch_size, max_grad_norm,
+      log_lower_bound, log_upper_bound, epsilon,
+      use_tanh_squash, target_kl
+    """
+
+    policy_lr: float
+
+    gamma: float = 0.99
+    gae_lambda: float = 0.95
+
+    clip_eps: float = 0.2
+    ent_coef: float = 0.0
+    vf_coef: float = 0.5
+
+    ppo_epochs: int = 10
+    minibatch_size: int = 64
+    max_grad_norm: float = 0.5
+
+    log_lower_bound: float = -5.0
+    log_upper_bound: float = 0.5
+    epsilon: float = 1e-6
+
+    pink_beta: float = 1.0
+    pink_scale: float = 0.05
+    pink_scale_shoot: float = 0.02
+    pink_reset_on_done: bool = True
+
+    use_pink_noise: bool = False
+    use_tanh_squash: bool = True
+    target_kl: Optional[float] = None
+
+
+@dataclass
 class Checkpoint:
     agent_config: AgentConfig
     networks_state_dict: dict

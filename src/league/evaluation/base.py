@@ -95,7 +95,7 @@ class Evaluator:
             action_opponent = self._opponent.select_action(obs_opponent)
 
             combined_action = np.hstack([action_agent, action_opponent])
-            next_state, reward, terminated, truncated, info = self._env.step(combined_action)
+            next_state, reward, terminated, truncated, _info = self._env.step(combined_action)
 
             done = terminated or truncated
             score_agent += reward

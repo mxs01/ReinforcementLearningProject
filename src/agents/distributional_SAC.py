@@ -221,7 +221,7 @@ class DistributionalSAC(SACAgent):
             return weights / weights.sum()
 
         else:
-            raise ValueError(f"Unknown risk_distortion mode '{mode}'. " f"Expected one of: neutral, power, cvar, wang.")
+            raise ValueError(f"Unknown risk_distortion mode '{mode}'. Expected one of: neutral, power, cvar, wang.")
 
     def _update_risk_weights(self) -> None:
         """Recompute cached risk weights if the schedule changes the parameter.

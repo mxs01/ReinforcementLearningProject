@@ -1,4 +1,4 @@
-from configs.agents import AgentConfig, DistributionalSACAgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig
+from configs.agents import AgentConfig, DistributionalSACAgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig, PPOAgentConfig
 from dataclasses import fields
 from configs import LeagueTrainingConfig
 import logging
@@ -163,6 +163,84 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             risk_param=args.pop("risk_param", 1.0),
             risk_schedule=args.pop("risk_schedule", False),
             risk_schedule_steps=args.pop("risk_schedule_steps", 2_000_000),
+        )
+        if hidden_sizes is not None:
+            config.hidden_sizes = hidden_sizes
+        return config
+    elif agent_type == "PPO":
+        args.pop("alpha", None)
+        args.pop("auto_alpha", None)
+        args.pop("alpha_init", None)
+        args.pop("alpha_lr", None)
+        args.pop("target_entropy", None)
+        # PPO doesn't use these, so we pop it
+        args.pop("critic_lr", None)
+        args.pop("lr_warmup_steps", None)
+        args.pop("normalize_rewards", None)
+        args.pop("tau", None)
+
+        config = PPOAgentConfig(
+            agent_mode="PPO",
+            agent_filename=args.get("agent_filename", "default_ppo_agent"),
+            policy_lr=args.pop("policy_lr"),
+            gamma=args.pop("gamma"),
+            gae_lambda=args.pop("gae_lambda", 0.95),
+            clip_eps=args.pop("clip_eps", 0.2),
+            ent_coef=args.pop("ent_coef", 0.0),
+            vf_coef=args.pop("vf_coef", 0.5),
+            ppo_epochs=args.pop("ppo_epochs", 10),
+            minibatch_size=args.pop("minibatch_size", 64),
+            max_grad_norm=args.pop("max_grad_norm", 0.5),
+            log_lower_bound=args.pop("log_lower_bound", -5.0),
+            log_upper_bound=args.pop("log_upper_bound", 2.0),
+            epsilon=args.pop("epsilon", 1e-6),
+            use_tanh_squash=args.pop("use_tanh_squash", True),
+            target_kl=args.pop("target_kl", None),
+            # --- Pink Noise ---
+            use_pink_noise=args.pop("use_pink_noise", False),
+            pink_scale=args.pop("pink_scale", 0.0),
+            pink_beta=args.pop("pink_beta", 1.0),
+            pink_scale_shoot=args.pop("pink_scale_shoot", 0.0),
+            pink_reset_on_done=args.pop("pink_reset_on_done", True),
+        )
+        if hidden_sizes is not None:
+            config.hidden_sizes = hidden_sizes
+        return config
+    elif agent_type == "PPO":
+        args.pop("alpha", None)
+        args.pop("auto_alpha", None)
+        args.pop("alpha_init", None)
+        args.pop("alpha_lr", None)
+        args.pop("target_entropy", None)
+        # PPO doesn't use these, so we pop it
+        args.pop("critic_lr", None)
+        args.pop("lr_warmup_steps", None)
+        args.pop("normalize_rewards", None)
+        args.pop("tau", None)
+
+        config = PPOAgentConfig(
+            agent_mode="PPO",
+            agent_filename=args.get("agent_filename", "default_ppo_agent"),
+            policy_lr=args.pop("policy_lr"),
+            gamma=args.pop("gamma"),
+            gae_lambda=args.pop("gae_lambda", 0.95),
+            clip_eps=args.pop("clip_eps", 0.2),
+            ent_coef=args.pop("ent_coef", 0.0),
+            vf_coef=args.pop("vf_coef", 0.5),
+            ppo_epochs=args.pop("ppo_epochs", 10),
+            minibatch_size=args.pop("minibatch_size", 64),
+            max_grad_norm=args.pop("max_grad_norm", 0.5),
+            log_lower_bound=args.pop("log_lower_bound", -5.0),
+            log_upper_bound=args.pop("log_upper_bound", 2.0),
+            epsilon=args.pop("epsilon", 1e-6),
+            use_tanh_squash=args.pop("use_tanh_squash", True),
+            target_kl=args.pop("target_kl", None),
+            # --- Pink Noise ---
+            use_pink_noise=args.pop("use_pink_noise", False),
+            pink_scale=args.pop("pink_scale", 0.0),
+            pink_beta=args.pop("pink_beta", 1.0),
+            pink_scale_shoot=args.pop("pink_scale_shoot", 0.0),
+            pink_reset_on_done=args.pop("pink_reset_on_done", True),
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes

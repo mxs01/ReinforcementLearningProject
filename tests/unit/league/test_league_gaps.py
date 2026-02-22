@@ -261,20 +261,18 @@ class TestMatchmakerSelfPlayFallback:
     """Test the self-play fallback when sample_match returns None."""
 
     def test_sample_match_none_opponent_falls_back_to_self(self) -> None:
-        """When payoff_matrix.sample_match returns None opponent, returns self-play."""
-        matchmaker = MagicMock(spec=ClassicMatchmaker)
-        matchmaker.main_agent_id = 1
-        matchmaker.epsilon_pfsp = 1.0  # Always PFSP
-        matchmaker.opponent_sticky_prob = 0.0
-        matchmaker._last_opponent_by_caller = {}
+        payoff = MagicMock()
+        payoff.sample_match.return_value = (1, None)
 
-        # Call the actual implementation
-        matchmaker.payoff_matrix = MagicMock()
-        matchmaker.payoff_matrix.sample_match.return_value = (1, None)
+        mm = ClassicMatchmaker(
+            main_agent_id=1,
+            scorer=MagicMock(),
+            payoff_matrix=payoff,
+            epsilon_pfsp=1.0,
+            opponent_sticky_prob=0.0,
+        )
 
-        # Use the real method bound to our mock
-        result = ClassicMatchmaker.sample_opponent(matchmaker, role=AgentRole.MAIN_AGENT, agent_id=1)
-
+        result = mm.sample_opponent(role=AgentRole.MAIN_AGENT, agent_id=1)
         assert result == (1, 1)
 
 

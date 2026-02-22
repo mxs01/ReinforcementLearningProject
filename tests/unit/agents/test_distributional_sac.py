@@ -168,7 +168,7 @@ class TestRiskWeightsPower:
         """With eta > 1, weights should increase from lower to upper quantiles."""
         w = dist_sac_power_agent._cached_risk_weights.squeeze(0)
         for i in range(len(w) - 1):
-            assert w[i + 1] >= w[i] - 1e-7, f"Weight at index {i+1} should be >= weight at index {i}"
+            assert w[i + 1] >= w[i] - 1e-7, f"Weight at index {i + 1} should be >= weight at index {i}"
 
     def test_power_entropy_less_than_neutral(self, dist_sac_power_agent: DistributionalSAC, dist_sac_agent: DistributionalSAC) -> None:
         """Non-uniform distortion should have lower entropy than uniform."""

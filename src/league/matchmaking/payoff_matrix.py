@@ -219,3 +219,34 @@ class PayOffMatrix:
             return random.choice([i for i in range(self.opponent_pool_size) if i != self.main_agent_matrix_idx and i not in self.free_slots])
 
         return random.choice(indices_of_weak_opponents.tolist())
+
+    def get_winrate_main_vs(self, opponent_id: int) -> float | None:
+        """Return estimated winrate of MAIN vs opponent (including draws=0.5). None if no games."""
+        if self.main_agent_matrix_idx is None:
+            return None
+        if opponent_id not in self.agent_id_to_matrix_idx:
+            return None
+
+        i = self.main_agent_matrix_idx
+        j = self.agent_id_to_matrix_idx[opponent_id]
+        wins = float(self.counts[i, j, 0])
+        draws = float(self.counts[i, j, 1])
+        losses = float(self.counts[i, j, 2])
+        n = wins + draws + losses
+        if n <= 0:
+            return None
+        return (wins + 0.5 * draws) / n
+
+    def list_opponents_with_wr(self) -> list[tuple[int, float]]:
+        """List (opponent_id, winrate_main_vs_opponent) for all registered opponents with data."""
+        res: list[tuple[int, float]] = []
+        if self.main_agent_matrix_idx is None:
+            return res
+        main_id = self.matrix_idx_to_agent_id.get(self.main_agent_matrix_idx)
+        for opp_id in list(self.agent_id_to_matrix_idx.keys()):
+            if opp_id == main_id:
+                continue
+            wr = self.get_winrate_main_vs(opp_id)
+            if wr is not None:
+                res.append((opp_id, wr))
+        return res
