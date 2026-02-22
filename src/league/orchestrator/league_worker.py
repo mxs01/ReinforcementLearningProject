@@ -5,7 +5,7 @@ import torch
 from dataclasses import dataclass
 from league.orchestrator.base import Orchestrator
 from league.orchestrator.role_wrapper import RoleWrapper, MainExploiterRole
-import os
+
 import logging
 # Default action repeats to match standard training behavior
 DEFAULT_ACTION_REPEATS = 2
@@ -87,22 +87,6 @@ class LeagueWorker:
         main_agent_id = agent_id
         role_enum = self._role.role if self._role else None
         opponent_agent_id = self.get_orchestrator().get_matchmaker().sample_opponent(role_enum, agent_id=main_agent_id)[1]
-        # ===== SANITY: force fixed opponent (weak/strong or explicit id) =====
-        force = os.environ.get("LEAGUE_FORCE_OPPONENT", "").strip().lower()
-        force_id = os.environ.get("LEAGUE_FORCE_OPPONENT_ID", "").strip()
-
-        if force_id != "":
-            try:
-                opponent_agent_id = int(force_id)
-                logging.info(f"[FORCE_OPPONENT] forcing opponent_id={opponent_agent_id} (via LEAGUE_FORCE_OPPONENT_ID)")
-            except ValueError:
-                logging.warning(f"[FORCE_OPPONENT] invalid LEAGUE_FORCE_OPPONENT_ID={force_id!r} (ignored)")
-
-        elif force in ("weak", "strong"):
-            opponent_agent_id = 0 if force == "weak" else 1
-            logging.info(f"[FORCE_OPPONENT] forcing opponent_id={opponent_agent_id} ({force})")
-        # ================================================================
-
         main_agent = self._orchestrator.get_opponent_pool().get_opponent(main_agent_id)
         opponent_agent = self._orchestrator.get_opponent_pool().get_opponent(opponent_agent_id)
 
@@ -115,10 +99,6 @@ class LeagueWorker:
         main_agent._set_model_to_train()
         opponent_agent._set_model_to_eval()
 
-        # for PPO test-runs, will delete later
-        repeat_discount = os.environ.get("LEAGUE_REPEAT_DISCOUNT", "0") == "1"
-        sync_opp_reward = os.environ.get("LEAGUE_SYNC_OPP_REWARD", "0") == "1"
-
         steps = 0
         while not done:
             # Main agent (Player 1) sees the standard observation
@@ -129,10 +109,11 @@ class LeagueWorker:
             # but only action array in eval mode
             action_main_result = main_agent.select_action(obs_main)
             if isinstance(action_main_result, tuple):
-                lp = np.asarray(action_main_result[1])
-                if lp.ndim > 0 and lp.size > 1:
-                    logging.warning(f"[PPO] log_prob shape={lp.shape} (likely per-dim). You MUST sum over dims!")
-
+                lp = action_main_result[1]
+                if lp is not None:
+                    lp_np = lp.detach().cpu().numpy() if isinstance(lp, torch.Tensor) else np.asarray(lp)
+                    if lp_np.ndim > 0 and lp_np.size > 1:
+                        logging.warning(f"[PPO] log_prob shape={lp_np.shape} (per-dim). Will SUM over dims for joint logp.")
             # Extract action array (handle both tuple and array returns)
             action_main = action_main_result[0] if isinstance(action_main_result, tuple) else action_main_result
             # ensure numpy action for env + storage
@@ -147,14 +128,17 @@ class LeagueWorker:
             value_main = None
             if isinstance(action_main_result, tuple) and len(action_main_result) >= 2:
                 lp = action_main_result[1]
-                # robust: torch scalar / numpy scalar / python float
-                if isinstance(lp, torch.Tensor):
-                    log_prob_main = float(lp.detach().cpu().item())
+                if lp is None:
+                    log_prob_main = None
+                elif isinstance(lp, torch.Tensor):
+                    lp = lp.detach().cpu()
+                    log_prob_main = float(lp.sum().item()) if lp.numel() > 1 else float(lp.item())
                 else:
-                    log_prob_main = float(np.asarray(lp).item())
+                    lp = np.asarray(lp)
+                    log_prob_main = float(lp.sum()) if lp.size > 1 else float(lp.item())
 
-                if hasattr(main_agent, "get_value"):
-                    value_main = float(np.asarray(main_agent.get_value(obs_main)).reshape(-1)[0])
+            if log_prob_main is not None and hasattr(main_agent, "get_value"):
+                value_main = float(np.asarray(main_agent.get_value(obs_main)).reshape(-1)[0])
 
             # Step environment with both actions combined
             # Apply action_repeats to accumulate rewards (matching standard training)
@@ -163,56 +147,27 @@ class LeagueWorker:
             total_reward_for_action = 0.0
             total_reward_opp_for_action = 0.0
 
-            gamma = float(getattr(main_agent, "gamma", 0.99))
-
             terminated = False
             truncated = False
             next_state = state
             info = {}
 
-            for k in range(self._action_repeats):
-                # Opponent (Player 2) re-observes the MIRRORED observation each sub-step
+            for _ in range(self._action_repeats):
                 obs_opponent = self._env.obs_agent_two()
                 action_opponent_result = opponent_agent.select_action(obs_opponent)
                 action_opponent = action_opponent_result[0] if isinstance(action_opponent_result, tuple) else action_opponent_result
+
                 if isinstance(action_opponent, torch.Tensor):
                     action_opponent = action_opponent.detach().cpu().numpy().astype(np.float32)
                 else:
                     action_opponent = np.asarray(action_opponent, dtype=np.float32)
+
                 combined_action = np.hstack([action_main, action_opponent]).astype(np.float32)
-                if os.environ.get("LEAGUE_ACTION_STEP_SANITY", "0") == "1":
-                    # only log very rarely to avoid overhead
-                    if np.random.rand() < 0.001:
-                        low = np.asarray(self._env.action_space.low, dtype=np.float32).reshape(-1)
-                        high = np.asarray(self._env.action_space.high, dtype=np.float32).reshape(-1)
-                        ca = combined_action
-                        oob = np.logical_or(ca < low - 1e-6, ca > high + 1e-6)
-                        logging.info(
-                            f"[ACTION_SANITY] main_id={main_agent_id} opp_id={opponent_agent_id} "
-                            f"ca_min={ca.min():.3f} ca_max={ca.max():.3f} "
-                            f"oob_frac={oob.mean():.3f} oob_any={bool(oob.any())}"
-                        )
+
                 next_state, rewards, terminated, truncated, info = self._env.step(combined_action)
 
-                r_main = float(np.asarray(rewards).reshape(-1)[0])
-
-                if repeat_discount:
-                    total_reward_for_action += (gamma ** k) * r_main
-                else:
-                    total_reward_for_action += r_main
-
-                if sync_opp_reward:
-                    # If rewards is a vector with both agents, use it. Otherwise use -main_reward as fallback.
-                    try:
-                        r_arr = np.asarray(rewards).reshape(-1)
-                        if r_arr.size >= 2:
-                            total_reward_opp_for_action += float(r_arr[1])
-                        else:
-                            total_reward_opp_for_action += -float(r_arr[0])
-                    except Exception:
-                        total_reward_opp_for_action += -r_main
-                else:
-                    total_reward_opp_for_action += self._env.get_reward_agent_two(self._env.get_info_agent_two())
+                total_reward_for_action += float(np.asarray(rewards).reshape(-1)[0])
+                total_reward_opp_for_action += float(self._env.get_reward_agent_two(self._env.get_info_agent_two()))
 
                 done = terminated or truncated
                 if done:

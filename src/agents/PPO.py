@@ -148,12 +148,10 @@ class PPOAgent(AbstractActorCriticAgent):
         self._pink = None
         self.last_pink_noise = None  # will store the noise actually used for this action (ENV-space shift)
 
-        # Advantage clamp: OFF by default (can kill learning). Keep optional.
-        self.adv_clip = getattr(agent_config, "adv_clip", None)  # e.g. 10.0 or None
+        # Advantage clamp: OFF by default 
+        self.adv_clip = getattr(agent_config, "adv_clip", None) 
 
-        self.debug_ppo = bool(getattr(agent_config, "debug_ppo", True))
-
-        # --- action scaling for env bounds (IMPORTANT for Hockey shoot-dim etc.) ---
+        # --- action scaling for env bounds ---
         act_dim = int(action_dim[0])
 
         # train_env might expose 8D action space (two players). We only control first act_dim dims.
@@ -384,11 +382,6 @@ class PPOAgent(AbstractActorCriticAgent):
 
         logp, entropy, value, dbg = self.evaluate_actions(states, actions, pink_noises=pink_noises)
 
-        if os.environ.get("PPO_SHAPE_ASSERT", "0") == "1":
-            assert logp.shape == logp_old.shape, f"logp {logp.shape} vs logp_old {logp_old.shape}"
-            assert value.shape == returns.shape, f"value {value.shape} vs returns {returns.shape}"
-            assert entropy.shape == logp.shape, f"entropy {entropy.shape} vs logp {logp.shape}"
-
         log_ratio = logp - logp_old
         ratio = torch.exp(log_ratio)
 
@@ -457,18 +450,6 @@ class PPOAgent(AbstractActorCriticAgent):
                     "pink_noise_std": float(pink_noises.std(unbiased=False).item()),
                 })
 
-            if self.debug_ppo:
-                metrics.update(
-                    {
-                        "mu_mean": float(dbg["mu_mean"].item()),
-                        "mu_std": float(dbg["mu_std"].item()),
-                        "log_std_mean": float(dbg["log_std_mean"].item()),
-                        "log_std_std": float(dbg["log_std_std"].item()),
-                        "std_mean": float(dbg["std_mean"].item()),
-                    }
-                )
-
-        wandb.log({f"train/{k}": v for k, v in metrics.items()}, step=step)
         return metrics
         
     def load_checkpoint_local(self, path: str | Path) -> int:
@@ -496,7 +477,7 @@ class PPOAgent(AbstractActorCriticAgent):
             self._eval_best_score = -1e9
             best_score_source = "reset(-1e9) [phase-metric mismatch]"
 
-        # ✅ Force LR from current config (optimizer state can override it)
+        # Force LR from current config (optimizer state can override it)
         desired_lr = float(getattr(self.agent_config, "policy_lr", 0.0))
         lr_overridden = False
         try:

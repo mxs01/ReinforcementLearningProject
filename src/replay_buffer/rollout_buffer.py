@@ -87,19 +87,23 @@ class RolloutBuffer(AbstractRolloutBuffer):
         adv = 0.0
         last_value = float(last_value)
 
-        for t in reversed(range(self.rollout_len)):
-            next_v = last_value if t == self.rollout_len - 1 else float(self.values[t + 1, 0])
+        T = self.rollout_len if self.full else self.ptr
+        if T <= 0:
+            return
+
+        for t in reversed(range(T)):
+            next_v = last_value if t == T - 1 else float(self.values[t + 1, 0])
             mask = 1.0 - float(self.dones[t, 0])
             delta = float(self.rewards[t, 0]) + self.gamma * next_v * mask - float(self.values[t, 0])
             adv = delta + self.gamma * self.gae_lambda * mask * adv
             self.advantages[t, 0] = adv
 
-        self.returns[:, 0] = self.advantages[:, 0] + self.values[:, 0]
+        self.returns[:T, 0] = self.advantages[:T, 0] + self.values[:T, 0]
 
-        # ---- debug safety: finite checks ----
-        if not np.isfinite(self.advantages).all():
+        # ---- debug safety: finite checks (nur valid range) ----
+        if not np.isfinite(self.advantages[:T]).all():
             raise ValueError("Non-finite advantages in RolloutBuffer.")
-        if not np.isfinite(self.returns).all():
+        if not np.isfinite(self.returns[:T]).all():
             raise ValueError("Non-finite returns in RolloutBuffer.")
 
     def debug_summary(self) -> dict:
@@ -123,33 +127,24 @@ class RolloutBuffer(AbstractRolloutBuffer):
         }
 
     def _to_torch(self) -> PPORollout:
+        T = self.rollout_len if self.full else self.ptr
+
         return PPORollout(
-            states=torch.tensor(self.states, device=self.device, dtype=torch.float32),
-            actions=torch.tensor(self.actions, device=self.device, dtype=torch.float32),
-            log_probs_old=torch.tensor(self.log_probs[:, 0], device=self.device, dtype=torch.float32),  # <- change
-            values_old=torch.tensor(self.values[:, 0], device=self.device, dtype=torch.float32),        # <- change
-            returns=torch.tensor(self.returns[:, 0], device=self.device, dtype=torch.float32),          # <- change
-            advantages=torch.tensor(self.advantages[:, 0], device=self.device, dtype=torch.float32),    # <- change
-            pink_noises=torch.tensor(self.pink_noises, device=self.device, dtype=torch.float32),
+            states=torch.tensor(self.states[:T], device=self.device, dtype=torch.float32),
+            actions=torch.tensor(self.actions[:T], device=self.device, dtype=torch.float32),
+            log_probs_old=torch.tensor(self.log_probs[:T, 0], device=self.device, dtype=torch.float32),
+            values_old=torch.tensor(self.values[:T, 0], device=self.device, dtype=torch.float32),
+            returns=torch.tensor(self.returns[:T, 0], device=self.device, dtype=torch.float32),
+            advantages=torch.tensor(self.advantages[:T, 0], device=self.device, dtype=torch.float32),
+            pink_noises=torch.tensor(self.pink_noises[:T], device=self.device, dtype=torch.float32),
         )
+
+    def size(self) -> int:
+        return self.rollout_len if self.full else self.ptr
 
     def minibatches(self, batch_size: int):
         roll = self._to_torch()
         N = roll.states.shape[0]
-        # --- DEBUG: one-time shape logging ---
-        if os.environ.get("PPO_BUFFER_SHAPE_DEBUG", "0") == "1":
-            if not hasattr(self, "_logged_shapes"):
-                self._logged_shapes = True
-                print(
-                    "[PPO_BUFFER] shapes:",
-                    "states", tuple(roll.states.shape),
-                    "actions", tuple(roll.actions.shape),
-                    "log_probs_old", tuple(roll.log_probs_old.shape),
-                    "values_old", tuple(roll.values_old.shape),
-                    "returns", tuple(roll.returns.shape),
-                    "advantages", tuple(roll.advantages.shape),
-                    "pink_noises", tuple(roll.pink_noises.shape),
-                )
         idxs = torch.randperm(N, device=self.device)
         for start in range(0, N, batch_size):
             mb = idxs[start: start + batch_size]

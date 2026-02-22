@@ -92,6 +92,8 @@ class PERBuffer(AbstractReplayBuffer):
         return (states_batch, actions_batch, rewards_batch, next_states_batch, dones_batch, idxs_to_sample)
 
     def update_priorities(self, idxs: list[int], td_errors: torch.Tensor) -> None:
+        if isinstance(td_errors, torch.Tensor):
+            td_errors = td_errors.detach().cpu().numpy()
         new_priorities = (np.abs(td_errors) + 1e-6).flatten()  # avoid zero priority
         for idx, priority in zip(idxs, new_priorities):
             self.priorities[idx] = priority

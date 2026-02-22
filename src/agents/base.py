@@ -548,7 +548,6 @@ class AbstractActorCriticAgent(AbstractAgent, ABC):
                     logging.error(f"The model setup is incorrect. The model {name} has no registered trained model")
                     raise RuntimeError(f"The model setup is incorrect. The model {name} has no registered trained model")
 
-    @final
     def _compute_bellmann_target(self, rewards: torch.Tensor, dones: torch.Tensor, next_q_values: torch.Tensor) -> torch.Tensor:
         """Compute the bellmann target with Q-value clamping to prevent divergence.
 

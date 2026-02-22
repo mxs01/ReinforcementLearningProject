@@ -1,6 +1,6 @@
 """
 @author: Selina Mail
-@fileoverview: This module contains the training logic and the arguments parser for the training script.
+@fileoverview: This module contains the training logic and the arguments parser for the training script with an TD3 agent. Implements the TD3 algorithm as proposed in 'Addressing Function Approximation Error in Actor-Critic Methods' by Fujimoto et al.
 """
 
 import gymnasium as gym
@@ -119,8 +119,6 @@ class TD3Agent(AbstractActorCriticAgent):
 
         # Initialize learning rate warmup schedulers for all optimizers
         # self._init_lr_schedulers() # not in combination with A-TD3
-
-        self._initialize_target_networks()
 
     def _select_action_train(self, state: np.ndarray) -> tuple[torch.Tensor, Optional[torch.Tensor]]:
         """Select an action using the deterministic policy with exploration noise.
@@ -260,7 +258,7 @@ class TD3Agent(AbstractActorCriticAgent):
             td_errors = torch.abs(self.networks["critic_1"](states, actions) - bellmann_target).detach().cpu().numpy()
 
         # delayed update of the policy and target network
-        if self.count % self.agent_config.policy_update_freq == 0:
+        if self.count % self.agent_config.update_frequency == 0:
             loss_p = self._update_policy_network(states)
             self._update_target_networks()
 

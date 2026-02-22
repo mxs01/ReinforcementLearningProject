@@ -4,15 +4,15 @@ BaseClass for custom trained opponents in the Hockey environment.
 
 import torch
 import numpy as np
-from typing import Any, Literal
 from hockey.hockey_env import Mode, spaces, HockeyEnv, register
 
 from agents.registry import init_agent
 from configs.agents import Checkpoint
+from typing import Literal, Any
 
 
 class TrainedOpponent:
-    def __init__(self, model_path: str, device: Literal["cuda", "cpu"] = "cuda"):
+    def __init__(self, model_path: str, device: str = "cuda"):
         self.device = device
 
         ckpt_dict = torch.load(model_path, map_location=self.device, weights_only=False)
@@ -56,38 +56,40 @@ class TrainedOpponent:
 
         self.policy_network = self.agent.networks["policy"]
 
-    @torch.no_grad()
-    def act(self, obs: np.ndarray) -> np.ndarray:
-        # obs is from env.obs_agent_two(): shape (18,) if keep_mode
-        x = torch.tensor(obs, dtype=torch.float32, device=self.device).unsqueeze(0)
+@torch.no_grad()
+def act(self, obs: np.ndarray) -> np.ndarray:
+    # obs is from env.obs_agent_two(): shape (18,) if keep_mode
+    x = torch.tensor(obs, dtype=torch.float32, device=self.device).unsqueeze(0)
 
-        output = self.policy_network(x)
+    output = self.policy_network(x)
 
-        # PPO: ActorCritic forward returns (mu, log_std, value) -> use deterministic mu
-        if getattr(self, "agent_mode", None) == "PPO":
-            if not isinstance(output, (tuple, list)) or len(output) < 1:
-                raise RuntimeError(
-                    "Expected PPO policy network to return (mu, log_std, value), "
-                    f"got type={type(output)}"
-                )
-            mu = output[0]
-            if getattr(self, "use_tanh_squash", False):
-                mu = torch.tanh(mu)
-            action = mu.squeeze(0).detach().cpu().numpy()
-            return np.clip(action, -1, 1)
-
-        # expected shape (4,) with keep_mode
-        # policy_network returns (mu, log_std) tuple for SAC; use mu as deterministic action
-        if isinstance(output, (tuple, list)):
-            action = torch.tanh(output[0]).cpu().numpy()[0]  # mu is the first element
-        else:
-            action = output.cpu().numpy()[0]
+    # PPO: ActorCritic forward returns (mu, log_std, value) -> use deterministic mu
+    if self.agent_mode == "PPO":
+        if not isinstance(output, (tuple, list)) or len(output) < 1:
+            raise RuntimeError(
+                "Expected PPO policy network to return (mu, log_std, value), "
+                f"got type={type(output)}"
+            )
+        mu = output[0]
+        if self.use_tanh_squash:
+            mu = torch.tanh(mu)
+        action = mu.squeeze(0).detach().cpu().numpy()
         return np.clip(action, -1, 1)
+
+    # SAC/TD3:
+    # If policy returns (mu, log_std, ...), use mu deterministically
+    if isinstance(output, (tuple, list)):
+        mu = output[0]
+        action = torch.tanh(mu).cpu().numpy()[0]
+    else:
+        action = output.cpu().numpy()[0]
+
+    return np.clip(action, -1, 1)
 
 
 
 class HockeyEnv_TrainedOpponent(HockeyEnv):
-    def __init__(self, model_path: str, mode: Mode = Mode.NORMAL, keep_mode: bool = True):
+    def __init__(self, model_path: str, mode: Literal[0, 1, 2] = Mode.NORMAL, keep_mode: bool = True):
         super().__init__(mode=mode, keep_mode=keep_mode)
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.opponent = TrainedOpponent(model_path, device=self.device)

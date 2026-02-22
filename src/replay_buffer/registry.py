@@ -68,7 +68,7 @@ def init_replay_buffer(config: ReplayBufferConfig, state_dim: None = None, actio
     except KeyError:
         raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(REPLAY_BUFFER_REGISTRY.keys())}")
 
-    signature = inspect.signature(agent_class.__init__)
+    signature = inspect.signature(buffer_class.__init__)
 
     init_args = {"buffer_size": buffer_size}
     if "state_dim" in signature.parameters and state_dim is not None:
@@ -76,7 +76,7 @@ def init_replay_buffer(config: ReplayBufferConfig, state_dim: None = None, actio
     if "action_dim" in signature.parameters and action_dim is not None:
         init_args["action_dim"] = action_dim
     init_args.update(kwargs)
-    return agent_class(**init_args)
+    return buffer_class(**init_args)
 
 # separate initializer for rollout buffer (ON-POLICY / PPO)
 def init_rollout_buffer(config: RolloutBufferConfig, obs_shape: tuple, act_dim: int, device) -> AbstractRolloutBuffer:

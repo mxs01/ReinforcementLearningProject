@@ -56,7 +56,8 @@ class ClassicMatchmaker(AbstractMatchmaker):
         caller_id = agent_id if agent_id is not None else self.main_agent_id
         def _banned(opponent_id: int) -> bool:
             return caller_id == self.main_agent_id and opponent_id in self._banned_for_main
-                # 0) Optional: MAIN plays against live exploiter with fixed probability
+        
+        # 0) Optional: MAIN plays against live exploiter with fixed probability
         if (
             caller_id == self.main_agent_id
             and self._main_live_exploiter_id is not None
@@ -64,7 +65,8 @@ class ClassicMatchmaker(AbstractMatchmaker):
         ):
             if random.random() < self._main_live_exploiter_pct:
                 if not _banned(self._main_live_exploiter_id):
-                    return _record(self._main_live_exploiter_id, "live_exploiter")
+                    return caller_id, self._main_live_exploiter_id
+        
         # --- Stable baseline mix for MAIN only ---
         if (
             self._main_baseline_mix
@@ -78,6 +80,7 @@ class ClassicMatchmaker(AbstractMatchmaker):
             if r < self._main_baseline_weak_pct + self._main_baseline_strong_pct:
                 return caller_id, self._strong_baseline_id
         # --- end baseline mix ---
+        
         # --- bandpass-filter ---
         if self._main_bandpass_enabled and caller_id == self.main_agent_id:
             pm = self.get_payoff_matrix()

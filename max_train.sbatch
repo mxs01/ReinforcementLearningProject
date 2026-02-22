@@ -80,7 +80,7 @@ cd "$project_dir"
 #                                     --train_from_checkpoint \
 #                                     --load_model_path src/opponents/models/SAC.pth
 
-echo "Adapted opponent POOL"
+echo "Distributional SAC with risk-seeking power distortion (eta=1.5, scheduled)"
 
 singularity exec --nv --env-file .env \
                                 -B "$project_dir":/workspace \
@@ -89,10 +89,10 @@ singularity exec --nv --env-file .env \
                                 python3 /workspace/src/train_league.py --no_display \
                                     --timesteps 10000000 \
                                     --batch_size 256 \
-                                    --policy_lr 0.0001 \
+                                    --policy_lr 0.0003 \
                                     --critic_lr 0.0003 \
                                     --tau 0.002 \
-                                    --gamma 0.99 \
+                                    --gamma 0.995 \
                                     --alpha_init 0.5 \
                                     --alpha_lr 0.0001 \
                                     --lr_warmup_steps 1000 \
@@ -104,6 +104,10 @@ singularity exec --nv --env-file .env \
                                     --checkpoint_frequency 50000 \
                                     --main_agent_snapshot_frequency 200 \
                                     --enable_main_exploiter \
-                                    --agent_mode SAC
+                                    --agent_mode DISTRIBUTIONAL_SAC \
+                                    --risk_distortion power \
+                                    --risk_param 1.5 \
+                                    --risk_schedule \
+                                    --risk_schedule_steps 2000000
 
 echo DONE!

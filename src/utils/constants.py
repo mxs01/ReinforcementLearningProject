@@ -39,7 +39,7 @@ CHECKPOINT1_NAME = "HockeyRLAgent"
 
 
 ################################ Model Specific Constants ################################
-AVAILABLE_AGENTS = ["TD3", "SAC", "A_TD3", "PPO"]
+AVAILABLE_AGENTS = ["TD3", "SAC", "A_TD3", "DISTRIBUTIONAL_SAC", "PPO"]
 
 
 ##########################################################################################
@@ -191,7 +191,7 @@ TRAINING_SEEDS = np.loadtxt(SEEDS_DIR / "evaluation_seeds_training.txt", dtype=n
 #     3855447891,
 #     3606838437,
 # ]
-EVALUATION_SEEDS = np.loadtxt(SEEDS_DIR / "small_evaluation_seeds.txt", dtype=np.uint32).astype(np.uint32).tolist()
+EVALUATION_SEEDS = np.loadtxt(SEEDS_DIR / "evaluation_seeds.txt", dtype=np.uint32).astype(np.uint32).tolist()
 
 
 if __name__ == "__main__":
