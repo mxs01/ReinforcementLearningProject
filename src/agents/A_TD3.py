@@ -12,7 +12,7 @@ from configs.agents import TD3AgentConfig
 import logging
 import wandb
 import math
-from agents import register_rl_agent
+from .registry import register_rl_agent
 
 
 def _truncate_weights(ratio: float, param1: float, param2: float) -> float:

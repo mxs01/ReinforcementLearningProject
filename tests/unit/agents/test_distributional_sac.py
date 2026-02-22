@@ -6,7 +6,7 @@ import numpy as np
 import torch
 from pytest_mock import MockerFixture
 
-from agents.distributional_SAC import DistributionalSAC
+from agents import DistributionalSAC
 
 STATE_DIM = (18,)
 ACTION_DIM = (4,)

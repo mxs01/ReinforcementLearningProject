@@ -134,7 +134,7 @@ def add_dataclass_arguments(
         if f.default is not MISSING:
             default = f.default
         elif f.default_factory is not MISSING:
-            default = None  # Can't easily represent factory defaults
+            default = f.default_factory()
         else:
             default = None  # Required field
 

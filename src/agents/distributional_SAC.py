@@ -17,7 +17,7 @@ import torch
 import torch.nn as nn
 from configs.agents import DistributionalSACAgentConfig
 from risk_models import get_risk_distortion, BaseRiskDistortion
-from agents import register_rl_agent
+from .registry import register_rl_agent
 
 
 class SoftQNetworkQuantiles(torch.nn.Module):

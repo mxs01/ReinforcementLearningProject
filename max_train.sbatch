@@ -60,25 +60,6 @@ project_dir="$HOME/documents/ReinforcementLearningProject"
 
 cd "$project_dir"
 
-# singularity exec --nv --env-file .env \
-#                                 -B "$project_dir":/workspace \
-#                                 --pwd /workspace \
-#                                 rl_project.simg \
-#                                 python3 /workspace/src/train_checkpoint_3.py --no_display \
-#                                     --timesteps 4000000 \
-#                                     --batch_size 256 \
-#                                     --policy_lr 0.0003 \
-#                                     --critic_lr 0.0003 \
-#                                     --tau 0.002 \
-#                                     --gamma 0.99 \
-#                                     --warmup_steps 10000 \
-#                                     --update_frequency 1 \
-#                                     --eval_frequency 10000 \
-#                                     --action_repeats 2 \
-#                                     --agent_mode SAC \
-#                                     --checkpoint_frequency 50000 \
-#                                     --train_from_checkpoint \
-#                                     --load_model_path src/opponents/models/SAC.pth
 
 echo "Distributional SAC with risk-seeking power distortion (eta=1.2, 64 quantiles, gamma=0.99, scheduled over 4M steps)"
 
@@ -86,7 +67,7 @@ singularity exec --nv --env-file .env \
                                 -B "$project_dir":/workspace \
                                 --pwd /workspace \
                                 rl_project.simg \
-                                python3 /workspace/src/train_league.py --no_display \
+                                python3 /workspace/src/train_league.py DISTRIBUTIONAL_SAC --no_display \
                                     --timesteps 10000000 \
                                     --batch_size 256 \
                                     --policy_lr 0.0003 \
@@ -97,14 +78,12 @@ singularity exec --nv --env-file .env \
                                     --alpha_lr 0.0001 \
                                     --lr_warmup_steps 1000 \
                                     --warmup_steps 25000 \
-                                    --update_frequency 300 \
                                     --eval_frequency 5000 \
                                     --action_repeats 2 \
                                     --opponent_pool_size 12 \
                                     --checkpoint_frequency 50000 \
                                     --main_agent_snapshot_frequency 200 \
                                     --enable_main_exploiter \
-                                    --agent_mode DISTRIBUTIONAL_SAC \
                                     --num_quantiles 64 \
                                     --risk_distortion power \
                                     --risk_param 1.2 \

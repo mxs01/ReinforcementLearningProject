@@ -18,7 +18,7 @@ import pytest
 from agents.SAC import SACAgent
 from agents.TD3 import TD3Agent
 from agents.A_TD3 import ATD3Agent
-from agents.distributional_SAC import DistributionalSAC
+from agents import DistributionalSAC
 
 from agents.registry import init_agent, AGENT_REGISTRY
 from replay_buffer.registry import init_replay_buffer
