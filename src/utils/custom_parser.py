@@ -23,7 +23,6 @@ from typing import TypeVar
 import logging
 
 from utils.constants import AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS, OPPONENTS_MODEL_DIR
-from risk_models import available_distortions
 from configs import (
     ReplayBufferConfig,
     RolloutBufferConfig,
@@ -36,7 +35,6 @@ from configs.utils import (
     add_dataclass_arguments,
     create_agent_config,
     dataclass_from_dict,
-    get_available_agents,
 )
 from utils.constants import DOWNLOADED_MODELS_DIR
 

@@ -62,7 +62,7 @@ def dataclass_from_dict(cls: Type[T], data: dict[str, Any]) -> T:
     return cls(**filtered)
 
 
-def _get_base_type(type_hint: Any) -> type:
+def _get_base_type(type_hint: Any) -> type:  # noqa: ANN401
     """Extract the base type from a type hint, handling Optional and Union types.
 
     Args:
@@ -125,7 +125,7 @@ def add_dataclass_arguments(
         arg_name = f"--{prefix}{f.name}"
         help_text = f.metadata.get("help", "(no description)")
         choices = f.metadata.get("choices", None)
-        
+
         # Support callable choices (for lazy evaluation to avoid circular imports)
         if callable(choices):
             choices = choices()
@@ -199,7 +199,8 @@ def add_dataclass_arguments(
                     parser.add_argument(arg_name, **kwargs)
         # Skip complex types that can't be parsed from CLI
         else:
-            logging.debug(f"Skipping field '{f.name}' with complex type {f.type}")
+            logging.debug(
+                f"Skipping field '{f.name}' with complex type {f.type}")
 
 
 def create_agent_config(agent_type: str, args: dict[str, Any]) -> AgentConfig:
@@ -235,7 +236,8 @@ def create_agent_config(agent_type: str, args: dict[str, Any]) -> AgentConfig:
 
     # Transform --no_normalize_rewards flag to normalize_rewards=False
     if "no_normalize_rewards" in args_copy:
-        args_copy["normalize_rewards"] = not args_copy.pop("no_normalize_rewards")
+        args_copy["normalize_rewards"] = not args_copy.pop(
+            "no_normalize_rewards")
 
     # Ensure agent_mode is set
     args_copy["agent_mode"] = agent_type
