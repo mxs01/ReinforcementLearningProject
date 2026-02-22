@@ -173,12 +173,12 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
         args.pop("alpha_init", None)
         args.pop("alpha_lr", None)
         args.pop("target_entropy", None)
-        # PPO doesn't use these, so we pop it 
+        # PPO doesn't use these, so we pop it
         args.pop("critic_lr", None)
         args.pop("lr_warmup_steps", None)
         args.pop("normalize_rewards", None)
         args.pop("tau", None)
-        
+
         config = PPOAgentConfig(
             agent_mode="PPO",
             agent_filename=args.get("agent_filename", "default_ppo_agent"),
@@ -196,7 +196,6 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             epsilon=args.pop("epsilon", 1e-6),
             use_tanh_squash=args.pop("use_tanh_squash", True),
             target_kl=args.pop("target_kl", None),
-
             # --- Pink Noise ---
             use_pink_noise=args.pop("use_pink_noise", False),
             pink_scale=args.pop("pink_scale", 0.0),
@@ -213,12 +212,12 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
         args.pop("alpha_init", None)
         args.pop("alpha_lr", None)
         args.pop("target_entropy", None)
-        # PPO doesn't use these, so we pop it 
+        # PPO doesn't use these, so we pop it
         args.pop("critic_lr", None)
         args.pop("lr_warmup_steps", None)
         args.pop("normalize_rewards", None)
         args.pop("tau", None)
-        
+
         config = PPOAgentConfig(
             agent_mode="PPO",
             agent_filename=args.get("agent_filename", "default_ppo_agent"),
@@ -236,7 +235,6 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             epsilon=args.pop("epsilon", 1e-6),
             use_tanh_squash=args.pop("use_tanh_squash", True),
             target_kl=args.pop("target_kl", None),
-
             # --- Pink Noise ---
             use_pink_noise=args.pop("use_pink_noise", False),
             pink_scale=args.pop("pink_scale", 0.0),

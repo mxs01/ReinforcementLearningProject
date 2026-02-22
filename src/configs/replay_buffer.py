@@ -30,6 +30,7 @@ class RolloutBufferConfig:
         rollout_len: number of steps per rollout
         kwargs: additional params (e.g., gamma, gae_lambda)
     """
+
     buffer_name: str
     rollout_len: int
     kwargs: Optional[dict[str, Any]] = None

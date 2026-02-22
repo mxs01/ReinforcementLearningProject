@@ -30,7 +30,7 @@ def train(
         action, _ = agent.select_action(state=state)
         total_reward_for_action = 0.0
         for _ in range(config.action_repeats):
-            next_state, reward, terminated, truncated, info = train_env.step(action=action)
+            next_state, reward, terminated, truncated, _info = train_env.step(action=action)
             total_reward_for_action += reward
             done = terminated or truncated
             if done:
@@ -43,7 +43,7 @@ def train(
             state, _ = train_env.reset()
             # open new loss/reward bucket for next episode
             rewards.append(0.0)
-            logging.info(f"Episode finished after {step+1} timesteps")
+            logging.info(f"Episode finished after {step + 1} timesteps")
         else:
             state = next_state
 

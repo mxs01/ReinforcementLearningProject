@@ -229,14 +229,13 @@ class PayOffMatrix:
 
         i = self.main_agent_matrix_idx
         j = self.agent_id_to_matrix_idx[opponent_id]
-        w = float(self.counts[i, j, 0])
-        d = float(self.counts[i, j, 1])
-        l = float(self.counts[i, j, 2])
-        n = w + d + l
+        wins = float(self.counts[i, j, 0])
+        draws = float(self.counts[i, j, 1])
+        losses = float(self.counts[i, j, 2])
+        n = wins + draws + losses
         if n <= 0:
             return None
-        return (w + 0.5 * d) / n
-
+        return (wins + 0.5 * draws) / n
 
     def list_opponents_with_wr(self) -> list[tuple[int, float]]:
         """List (opponent_id, winrate_main_vs_opponent) for all registered opponents with data."""

@@ -7,6 +7,7 @@ from league.orchestrator.base import Orchestrator
 from league.orchestrator.role_wrapper import RoleWrapper, MainExploiterRole
 
 import logging
+
 # Default action repeats to match standard training behavior
 DEFAULT_ACTION_REPEATS = 2
 
@@ -37,6 +38,7 @@ class TransitionState:
     truncated: Optional[bool] = None
     done_for_gae: Optional[bool] = None
     pink_noise: np.ndarray | None = None
+
 
 class LeagueWorker:
     def __init__(
@@ -181,7 +183,7 @@ class LeagueWorker:
             # IMPORTANT for compatibility:
             # - done (for off-policy) stays "terminated or truncated" (legacy behavior)
             # - done_for_gae is terminated-only (PPO/GAE)
-            done_for_gae = bool(terminated) 
+            done_for_gae = bool(terminated)
             pink_noise = getattr(main_agent, "last_pink_noise", None)
             if pink_noise is not None:
                 pink_noise = np.asarray(pink_noise, dtype=np.float32).copy()

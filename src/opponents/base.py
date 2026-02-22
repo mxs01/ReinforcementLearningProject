@@ -32,10 +32,7 @@ class TrainedOpponent:
 
         missing = allowed - set(filtered.keys())
         if missing:
-            raise KeyError(
-                f"Checkpoint at '{model_path}' is missing required keys: {sorted(missing)}. "
-                f"Available keys: {sorted(list(ckpt_dict.keys()))}"
-            )
+            raise KeyError(f"Checkpoint at '{model_path}' is missing required keys: {sorted(missing)}. Available keys: {sorted(list(ckpt_dict.keys()))}")
 
         checkpoint = Checkpoint(**filtered)
 
@@ -66,10 +63,7 @@ class TrainedOpponent:
         # PPO: ActorCritic forward returns (mu, log_std, value) -> use deterministic mu
         if self.agent_mode == "PPO":
             if not isinstance(output, (tuple, list)) or len(output) < 1:
-                raise RuntimeError(
-                    "Expected PPO policy network to return (mu, log_std, value), "
-                    f"got type={type(output)}"
-                )
+                raise RuntimeError(f"Expected PPO policy network to return (mu, log_std, value), got type={type(output)}")
             mu = output[0]
             if self.use_tanh_squash:
                 mu = torch.tanh(mu)
@@ -85,6 +79,7 @@ class TrainedOpponent:
             action = output.cpu().numpy()[0]
 
         return np.clip(action, -1, 1)
+
 
 class HockeyEnv_TrainedOpponent(HockeyEnv):
     def __init__(self, model_path: str, mode: Literal[0, 1, 2] = Mode.NORMAL, keep_mode: bool = True):

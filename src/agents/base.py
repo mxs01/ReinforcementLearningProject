@@ -372,7 +372,6 @@ class AbstractAgent(ABC):
             else:
                 logging.warning(f"Optimizer '{name}' not found in the current agent. Skipping loading its state.")
 
-    
     def eval(self, step: int, seeds: list[int], prefix: Literal["eval", "test"] = "eval", n_episodes: Optional[int] = None, log_every: int = 0) -> tuple[float, float]:
         """Evaluate the model for step k.
 

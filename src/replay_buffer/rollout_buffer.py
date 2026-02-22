@@ -1,7 +1,9 @@
 """
 @fileoverview: Rollout Buffer for PPO (on-policy).
 """
-import os
+
+from collections.abc import Iterator
+from typing import Sequence
 import numpy as np
 import torch
 from dataclasses import dataclass
@@ -53,7 +55,16 @@ class RolloutBuffer(AbstractRolloutBuffer):
         self.returns = np.zeros((self.rollout_len, 1), dtype=np.float32)
         self.pink_noises = np.zeros((self.rollout_len, self.act_dim), dtype=np.float32)
 
-    def add(self, state, action, reward, done, log_prob, value, pink_noise=None) -> None:
+    def add(
+        self,
+        state: np.ndarray | Sequence[float],
+        action: np.ndarray | Sequence[float],
+        reward: float | np.ndarray,
+        done: bool | float | np.ndarray,
+        log_prob: float | np.ndarray,
+        value: float | np.ndarray,
+        pink_noise: np.ndarray | Sequence[float] | None = None,
+    ) -> None:
         # ---- shape safety ----
         state = np.asarray(state, dtype=np.float32)
         action = np.asarray(action, dtype=np.float32).reshape(self.act_dim)
@@ -108,7 +119,8 @@ class RolloutBuffer(AbstractRolloutBuffer):
 
     def debug_summary(self) -> dict:
         """Quick numeric summary to log when buffer is full."""
-        def _summ(x: np.ndarray):
+
+        def _summ(x: np.ndarray) -> dict[str, float]:
             return {
                 "mean": float(np.mean(x)),
                 "std": float(np.std(x)),
@@ -142,12 +154,12 @@ class RolloutBuffer(AbstractRolloutBuffer):
     def size(self) -> int:
         return self.rollout_len if self.full else self.ptr
 
-    def minibatches(self, batch_size: int):
+    def minibatches(self, batch_size: int) -> Iterator[dict[str, torch.Tensor]]:
         roll = self._to_torch()
         N = roll.states.shape[0]
         idxs = torch.randperm(N, device=self.device)
         for start in range(0, N, batch_size):
-            mb = idxs[start: start + batch_size]
+            mb = idxs[start : start + batch_size]
             yield {
                 "states": roll.states[mb],
                 "actions": roll.actions[mb],

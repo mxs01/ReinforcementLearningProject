@@ -106,7 +106,7 @@ class OpponentPool:
             # Second try: milestone agents (but not never_delete)
             candidates = [agent_id for agent_id in self._agents_ids if agent_id in self.milestones and agent_id not in self.never_delete]
             if not candidates:
-                raise RuntimeError("Cannot prune opponent pool: all agents are marked as never_delete. " "Increase max_pool_size or reduce never_delete agents.")
+                raise RuntimeError("Cannot prune opponent pool: all agents are marked as never_delete. Increase max_pool_size or reduce never_delete agents.")
 
         deleted_agent_id = self._select_most_redundant(candidates, payoff_matrix)
 

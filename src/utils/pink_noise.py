@@ -8,11 +8,11 @@ import numpy as np
 @dataclass
 class PinkNoiseConfig:
     action_dim: int
-    beta: float = 1.0          # 1.0 ~ pink; we keep it for completeness
-    scale: float = 0.05        # overall std multiplier
-    n_stages: int = 6          # number of low-pass stages (more = redder/smoother)
-    min_alpha: float = 0.02    # smallest smoothing factor (slowest stage)
-    max_alpha: float = 0.5     # largest smoothing factor (fastest stage)
+    beta: float = 1.0  # 1.0 ~ pink; we keep it for completeness
+    scale: float = 0.05  # overall std multiplier
+    n_stages: int = 6  # number of low-pass stages (more = redder/smoother)
+    min_alpha: float = 0.02  # smallest smoothing factor (slowest stage)
+    max_alpha: float = 0.5  # largest smoothing factor (fastest stage)
     seed: int | None = None
     reset_on_done: bool = True
 

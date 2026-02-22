@@ -8,8 +8,8 @@ from league.orchestrator.role_wrapper import (
 
 __all__ = [
     "AgentRole",
-    "RoleWrapper",
+    "LeagueExploiterRole",
     "MainAgentRole",
     "MainExploiterRole",
-    "LeagueExploiterRole",
+    "RoleWrapper",
 ]

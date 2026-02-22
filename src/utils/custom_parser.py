@@ -8,14 +8,16 @@ import logging
 from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS, OPPONENTS_MODEL_DIR
 from configs import (
     ReplayBufferConfig,
-    RolloutBufferConfig, TrainingConfig,
+    RolloutBufferConfig,
+    TrainingConfig,
     EvalConfig,
     AgentConfig,
     SACAgentConfig,
     TD3AgentConfig,
     A_TD3AgentConfig,
     DistributionalSACAgentConfig,
-    PPOAgentConfig, LeagueTrainingConfig,
+    PPOAgentConfig,
+    LeagueTrainingConfig,
     create_agent_config,
 )
 from utils.constants import DOWNLOADED_MODELS_DIR
@@ -177,7 +179,7 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--pink_reset_on_done", action="store_true", default=True, help="Reset pink noise process at episode boundaries.")
         # optional: allow disabling reset explicitly
         self.add_argument("--no_pink_reset_on_done", action="store_false", dest="pink_reset_on_done", help="Do not reset pink noise at episode boundaries.")
-        
+
         # --- opponent selection ---
         self.add_argument("--resume_path", type=str, default=None, help="Path to a local .pth checkpoint to resume training from.")
         self.add_argument("--opponent_mode", type=str, default="basic", choices=["basic", "trained", "curriculum"], help="Opponent selection mode.")
@@ -429,43 +431,40 @@ class LeagueCLIParser(TrainingCLIParser):
         self.add_argument("--league_exploiter_min_games_before_snapshot", type=int, default=200, help="Minimum games before league exploiter snapshot.")
 
         # Baseline evaluation settings (Hockey-One-v0)
-        #self.add_argument("--eval_frequency", type=int, default=10000, help="Frequency (in steps) to run baseline evaluation.")
+        # self.add_argument("--eval_frequency", type=int, default=10000, help="Frequency (in steps) to run baseline evaluation.")
 
         # League toggles
         self.add_argument("--enable_main_exploiter", action="store_true", default=False, help="Enable the main exploiter (disabled by default).")
-        self.add_argument("--main_avoid_live_exploiters", action="store_true", default=False, help="If set, the MAIN_AGENT will never be matched against live exploiters (PPO stability). Exploiters can still play against main.")
-        self.add_argument("--timesteps_main_only", action="store_true", default=False, help="If set, training stops when MAIN_AGENT reaches --timesteps (instead of counting env steps across all workers).")
+        self.add_argument(
+            "--main_avoid_live_exploiters",
+            action="store_true",
+            default=False,
+            help="If set, the MAIN_AGENT will never be matched against live exploiters (PPO stability). Exploiters can still play against main.",
+        )
+        self.add_argument(
+            "--timesteps_main_only",
+            action="store_true",
+            default=False,
+            help="If set, training stops when MAIN_AGENT reaches --timesteps (instead of counting env steps across all workers).",
+        )
         self.add_argument("--enable_league_exploiter", action="store_true", default=False, help="Enable the league exploiter (disabled by default).")
         self.add_argument("--enable_exploiters", action="store_true", default=False, help="Enable both exploiters (main and league).")
         self.add_argument("--disable_snapshots", action="store_true", default=False, help="Disable main agent snapshots.")
 
         self.add_argument(
-            "--main_baseline_mix",
-            action="store_true",
-            default=False,
-            help="If set, MAIN_AGENT samples weak/strong baselines with fixed probabilities for stable learning signal."
+            "--main_baseline_mix", action="store_true", default=False, help="If set, MAIN_AGENT samples weak/strong baselines with fixed probabilities for stable learning signal."
         )
 
-        self.add_argument(
-            "--main_baseline_weak_pct",
-            type=float,
-            default=0.25,
-            help="Probability that MAIN_AGENT plays vs WEAK baseline (only if --main_baseline_mix)."
-        )
+        self.add_argument("--main_baseline_weak_pct", type=float, default=0.25, help="Probability that MAIN_AGENT plays vs WEAK baseline (only if --main_baseline_mix).")
 
-        self.add_argument(
-            "--main_baseline_strong_pct",
-            type=float,
-            default=0.15,
-            help="Probability that MAIN_AGENT plays vs STRONG baseline (only if --main_baseline_mix)."
-        )
+        self.add_argument("--main_baseline_strong_pct", type=float, default=0.15, help="Probability that MAIN_AGENT plays vs STRONG baseline (only if --main_baseline_mix).")
 
         self.add_argument(
             "--main_exploiter_snapshot_on_reset",
             action="store_true",
             default=False,
             help="If set, take a snapshot of the MAIN_EXPLOITER right before it resets to main weights. "
-                "This snapshot is added to the opponent pool, so MAIN can learn against it (stable, frozen).",
+            "This snapshot is added to the opponent pool, so MAIN can learn against it (stable, frozen).",
         )
         self.add_argument(
             "--main_live_exploiter_pct",
@@ -477,6 +476,7 @@ class LeagueCLIParser(TrainingCLIParser):
         self.add_argument("--main_bandpass_low", type=float, default=0.30)
         self.add_argument("--main_bandpass_high", type=float, default=0.70)
         self.add_argument("--main_bandpass_alpha", type=float, default=2.0)
+
     def parse_to_dataclass(self) -> LeagueTrainingConfig:
         args = vars(self.parse_args())
         if "agent_mode" not in args or args["agent_mode"] is None:
@@ -491,14 +491,8 @@ class LeagueCLIParser(TrainingCLIParser):
         agent_mode = args.pop("agent_mode")
 
         if agent_mode not in AVAILABLE_AGENTS:
-            logging.error(
-                f"Agent mode '{agent_mode}' is not recognized. "
-                f"Available modes: {list(AVAILABLE_AGENTS)}"
-            )
-            raise ValueError(
-                f"Agent mode '{agent_mode}' is not recognized. "
-                f"Available modes: {list(AVAILABLE_AGENTS)}"
-            )
+            logging.error(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
+            raise ValueError(f"Agent mode '{agent_mode}' is not recognized. Available modes: {list(AVAILABLE_AGENTS)}")
 
         # ---- Agent config ----
         agent_config = create_agent_config(agent_mode, args)
@@ -524,7 +518,7 @@ class LeagueCLIParser(TrainingCLIParser):
             buffer_name=args.pop("replay_buffer"),
             buffer_size=args.pop("buffer_size"),
         )
-        
+
         # Remove args that are not fields of LeagueTrainingConfig
         valid_fields = {f.name for f in fields(LeagueTrainingConfig)}
         unused_keys = set(args.keys()) - valid_fields

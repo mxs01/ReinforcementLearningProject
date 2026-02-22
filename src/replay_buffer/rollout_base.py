@@ -4,7 +4,10 @@
 
 from abc import ABC, abstractmethod
 import numpy as np
+import torch
 from typing import Optional
+
+from collections.abc import Iterator
 
 class AbstractRolloutBuffer(ABC):
     @abstractmethod
@@ -33,6 +36,6 @@ class AbstractRolloutBuffer(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def minibatches(self, batch_size: int):
+    def minibatches(self, batch_size: int) -> Iterator[dict[str, torch.Tensor]]:
         """Yield minibatches as dicts for PPO updates."""
         raise NotImplementedError

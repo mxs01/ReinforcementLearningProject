@@ -4,17 +4,17 @@ from .training import TrainingConfig, EvalConfig, LeagueTrainingConfig
 from .utils import create_agent_config
 
 __all__ = [
-    "AgentConfig",
-    "SACAgentConfig",
-    "TD3AgentConfig",
     "A_TD3AgentConfig",
-    "DistributionalSACAgentConfig",
-    "PPOAgentConfig",
+    "AgentConfig",
     "Checkpoint",
-    "TrainingConfig",
+    "DistributionalSACAgentConfig",
     "EvalConfig",
+    "LeagueTrainingConfig",
+    "PPOAgentConfig",
     "ReplayBufferConfig",
     "RolloutBufferConfig",
-    "LeagueTrainingConfig",
+    "SACAgentConfig",
+    "TD3AgentConfig",
+    "TrainingConfig",
     "create_agent_config",
 ]

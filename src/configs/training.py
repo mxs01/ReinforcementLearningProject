@@ -68,6 +68,7 @@ class TrainingConfig(BaseConfig):
     selfplay_update_every: int = 200000
     selfplay_max_pool: int = 8
 
+
 @dataclass
 class EvalConfig(BaseConfig):
     """Configuration dataclass for Evaluation
@@ -85,6 +86,7 @@ class EvalConfig(BaseConfig):
 @dataclass
 class LeagueTrainingConfig(TrainingConfig):
     """Configuration for league-based training with AlphaStar-inspired architecture."""
+
     # had to add default values
 
     # League structure

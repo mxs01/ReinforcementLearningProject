@@ -6,6 +6,8 @@ import importlib
 import pkgutil
 import inspect
 
+import torch
+
 from configs import ReplayBufferConfig, RolloutBufferConfig
 
 from replay_buffer import AbstractReplayBuffer, AbstractRolloutBuffer
@@ -13,7 +15,7 @@ from replay_buffer import __path__ as replay_buffer_path
 
 SKIPPED_MODULES = ["registry", "abstract_replay_buffer", "rollout_base"]
 REPLAY_BUFFER_REGISTRY: dict[str, object] = {}
-ROLLOUT_BUFFER_REGISTRY: dict[str, object] = {} 
+ROLLOUT_BUFFER_REGISTRY: dict[str, object] = {}
 
 
 def fill_agent_registry_dynamically() -> None:
@@ -78,8 +80,14 @@ def init_replay_buffer(config: ReplayBufferConfig, state_dim: None = None, actio
     init_args.update(kwargs)
     return buffer_class(**init_args)
 
+
 # separate initializer for rollout buffer (ON-POLICY / PPO)
-def init_rollout_buffer(config: RolloutBufferConfig, obs_shape: tuple, act_dim: int, device) -> AbstractRolloutBuffer:
+def init_rollout_buffer(
+    config: RolloutBufferConfig,
+    obs_shape: tuple,
+    act_dim: int,
+    device: torch.device,
+) -> AbstractRolloutBuffer:
     """
     Dynamic Initialization of the Rollout Buffer (ON-POLICY).
     """
@@ -88,10 +96,7 @@ def init_rollout_buffer(config: RolloutBufferConfig, obs_shape: tuple, act_dim: 
         kwargs = config.kwargs if config.kwargs is not None else {}
         buffer_class = ROLLOUT_BUFFER_REGISTRY[mode]
     except KeyError:
-        raise ValueError(
-            f"Rollout buffer mode '{mode}' is not recognized. Available rollout buffers: {list(ROLLOUT_BUFFER_REGISTRY.keys())}"
-        )
-
+        raise ValueError(f"Rollout buffer mode '{mode}' is not recognized. Available rollout buffers: {list(ROLLOUT_BUFFER_REGISTRY.keys())}")
 
     return buffer_class(
         rollout_len=config.rollout_len,

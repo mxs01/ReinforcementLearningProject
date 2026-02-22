@@ -4,16 +4,16 @@
 matchmaker, and agents, and starts the training process using AlphaStar-inspired
 population-based training with PFSP (Prioritized Fictitious Self-Play).
 """
-import sys
+
 import logging
 import os
+from collections.abc import Mapping, Sequence
 from typing import Optional
 import torch.multiprocessing as mp
-import os
 import numpy as np
 import torch
 
-from hockey.hockey_env import HockeyEnv_BasicOpponent, HockeyEnv
+from hockey.hockey_env import HockeyEnv_BasicOpponent
 import wandb
 from agents import init_agent
 from agents.A_TD3 import ATD3Agent
@@ -36,6 +36,7 @@ def _is_loggable_role(role_name: str) -> bool:
     """Return True if role should create W&B dashboard entries."""
     return role_name in {"main_agent", "main_exploiter", "league_exploiter"}
 
+
 def _wandb_log(data: dict, step: int, total_steps: int | None = None, main_steps: int | None = None) -> None:
     if not data:
         return
@@ -45,7 +46,14 @@ def _wandb_log(data: dict, step: int, total_steps: int | None = None, main_steps
         data["main_steps"] = main_steps
     wandb.log(data, step=step)
 
-def _logprob_consistency_check_ppo(agent, rollout_buffer, step: int, role_name: str, n: int = 256) -> None:
+
+def _logprob_consistency_check_ppo(
+    agent: object,
+    rollout_buffer: object,
+    step: int,
+    role_name: str,
+    n: int = 256,
+) -> None:
     """
     Recompute logp under CURRENT policy for stored (state, action) and compare to stored logp_old.
     If mismatch is huge, actions/logp storage is inconsistent (e.g., tanh-squash mismatch).
@@ -94,6 +102,7 @@ def _logprob_consistency_check_ppo(agent, rollout_buffer, step: int, role_name: 
         step=step,
     )
 
+
 def train_league(
     orchestrator: Orchestrator,
     main_worker: LeagueWorker,
@@ -132,13 +141,17 @@ def train_league(
         train_league._wandb_step_ref = {"step": 0}  # mutable ref for current step
         _orig_wandb_log = wandb.log
 
-        def _wandb_log_with_step(data=None, *args, **kwargs):
+        def _wandb_log_with_step(
+            data: Mapping[str, float] | None = None,
+            *args: Sequence[object],
+            **kwargs: object,
+        ) -> None:
             # If caller didn't pass step, enforce our global step
-            if data is None:
-                data = {}
+            data_dict: dict[str, float] = {} if data is None else dict(data)
             if "step" not in kwargs or kwargs["step"] is None:
                 kwargs["step"] = int(train_league._wandb_step_ref["step"])
-            return _orig_wandb_log(data, *args, **kwargs)
+            _orig_wandb_log(data_dict, *args, **kwargs)
+            return None
 
         wandb.log = _wandb_log_with_step  # type: ignore[attr-defined]
 
@@ -174,11 +187,7 @@ def train_league(
             agent_steps[agent_id] += result["steps"]
             total_episodes += 1
             # --- Consistent step axis ---
-            global_step = (
-                agent_steps[main_agent_id]
-                if config.timesteps_main_only
-                else total_steps
-            )
+            global_step = agent_steps[main_agent_id] if config.timesteps_main_only else total_steps
             # update global step for patched wandb.log (affects logs inside agents too)
             if logging_enabled and hasattr(train_league, "_wandb_step_ref"):
                 train_league._wandb_step_ref["step"] = int(global_step)
@@ -211,10 +220,10 @@ def train_league(
                 logging.info(f"Snapshot taken for agent {agent_id}")
                 if logging_enabled:
                     _wandb_log(
-                    {"snapshots/count": len(orchestrator.get_opponent_pool().get_agent_ids())},
-                    step=global_step,
-                    total_steps=total_steps,
-                    main_steps=agent_steps[main_agent_id],
+                        {"snapshots/count": len(orchestrator.get_opponent_pool().get_agent_ids())},
+                        step=global_step,
+                        total_steps=total_steps,
+                        main_steps=agent_steps[main_agent_id],
                     )
 
             if config.agent.agent_mode.upper() == "PPO":
@@ -251,10 +260,10 @@ def train_league(
 
                     last_obs_for_bootstrap = transition.next_state
                     last_terminated = bool(transition.terminated) if transition.terminated is not None else False
-                    last_truncated  = bool(transition.truncated)  if transition.truncated  is not None else False
+                    _last_truncated = bool(transition.truncated) if transition.truncated is not None else False
                     # Keep latest end-of-step info for end-of-training flush
                     last_bootstrap_obs[agent_id] = transition.next_state
-                    last_bootstrap_terminated[agent_id] = last_terminated    
+                    last_bootstrap_terminated[agent_id] = last_terminated
 
                     # PPO update whenever rollout buffer is full
                     if rollout_buffer.is_full():
@@ -315,15 +324,11 @@ def train_league(
                 if agent_steps[agent_id] > config.warmup_steps:
                     num_train_steps = max(1, result["steps"] // config.train_frequency)
 
-                    # give every gradient update a unique wandb step
-                    base_log_step = int(global_step)
-
-                    # W&B step MUST stay monotonic with the run’s global_step.
+                    # W&B step MUST stay monotonic with the run's global_step.
                     # Keep all gradient-update logs on the same global_step to avoid W&B dropping later logs.
                     for _ in range(num_train_steps):
                         # keep update counter (only for debug/logging)
                         train_league._train_updates[agent_id] = train_league._train_updates.get(agent_id, 0) + 1
-                        upd_step = train_league._train_updates[agent_id]
 
                         # use env-step for agent schedules
                         step_for_agent = agent_steps[agent_id]
@@ -431,7 +436,7 @@ def train_league(
 
             # Track best model based on strong opponent win rate
             strong_win_rate = eval_metrics.get("eval/strong/win_rate", 0.0)
-            logging.info(f"Eval: weak={eval_metrics.get('eval/weak/win_rate', 0):.2%}, " f"strong={strong_win_rate:.2%}")
+            logging.info(f"Eval: weak={eval_metrics.get('eval/weak/win_rate', 0):.2%}, strong={strong_win_rate:.2%}")
 
         # Save checkpoint independently (step-based)
         if global_step - train_league._last_checkpoint_step >= config.checkpoint_frequency and global_step > config.warmup_steps and logging_enabled:
@@ -466,7 +471,7 @@ def train_league(
             if logging_enabled:
                 _wandb_log(elo_scores, step=global_step, total_steps=total_steps, main_steps=agent_steps[main_agent_id])
 
-    # PPO FLUSH: update on remaining partial rollout 
+    # PPO FLUSH: update on remaining partial rollout
     if config.agent.agent_mode.upper() == "PPO" and rollout_buffers is not None:
         for worker in all_workers:
             agent_id = worker.get_role().agent_id
@@ -489,7 +494,7 @@ def train_league(
 
             rb.compute_returns_and_advantages(last_value=last_value)
 
-            flush_size = rb.size()  
+            flush_size = rb.size()
 
             metrics = {}
             for epoch in range(int(agent.ppo_epochs)):
@@ -519,6 +524,7 @@ def train_league(
                 )
 
     logging.info(f"Training completed after {total_steps} steps and {total_episodes} episodes")
+
 
 def _train_worker_league(
     rank: int,
@@ -762,9 +768,7 @@ def main() -> None:
     if config.enable_league_exploiter:
         min_opponent_pool_size += 1
     if config.opponent_pool_size < min_opponent_pool_size:
-        raise ValueError(
-            f"Argument opponent_pool_size ({config.opponent_pool_size}) must be at least {min_opponent_pool_size}."
-        )
+        raise ValueError(f"Argument opponent_pool_size ({config.opponent_pool_size}) must be at least {min_opponent_pool_size}.")
 
     # Setup the Hockey environment for two-player league play
     # Direct interaction to ignore OrderEnforcing wrapper
@@ -831,9 +835,7 @@ def main() -> None:
             wandb.finish()
         # Track best model based on strong opponent win rate
         strong_win_rate = eval_metrics.get("eval/strong/win_rate", 0.0)
-        logging.info(
-            f"Eval: weak={eval_metrics.get('eval/weak/win_rate', 0):.2%}, " f"strong={strong_win_rate:.2%}"
-        )
+        logging.info(f"Eval: weak={eval_metrics.get('eval/weak/win_rate', 0):.2%}, strong={strong_win_rate:.2%}")
         return
 
     else:
@@ -1046,6 +1048,7 @@ def main() -> None:
             evaluator.close()
             train_env.close()
             wandb.finish()
+
 
 if __name__ == "__main__":
     # with wandb.init(project=PROJECT_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING):

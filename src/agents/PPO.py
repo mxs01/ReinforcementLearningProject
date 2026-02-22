@@ -3,11 +3,9 @@
 @fileoverview: PPO Agent implementation (on-policy Actor-Critic).
 """
 
-import os
 import shutil
 import logging
 from pathlib import Path
-from dataclasses import asdict
 
 import gymnasium as gym
 import numpy as np
@@ -15,6 +13,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import wandb
+from typing import NoReturn
 
 from agents.base import AbstractActorCriticAgent
 from utils.pink_noise import PinkNoiseConfig, PinkNoiseProcess
@@ -108,9 +107,7 @@ class PPOAgent(AbstractActorCriticAgent):
         )
 
         # PPO: Adam (no weight decay)
-        self.optimizers["policy"] = torch.optim.Adam(
-            self.networks["policy"].parameters(), lr=agent_config.policy_lr
-        )
+        self.optimizers["policy"] = torch.optim.Adam(self.networks["policy"].parameters(), lr=agent_config.policy_lr)
 
         # Hyperparameters
         self.gamma = float(agent_config.gamma)
@@ -148,8 +145,8 @@ class PPOAgent(AbstractActorCriticAgent):
         self._pink = None
         self.last_pink_noise = None  # will store the noise actually used for this action (ENV-space shift)
 
-        # Advantage clamp: OFF by default 
-        self.adv_clip = getattr(agent_config, "adv_clip", None) 
+        # Advantage clamp: OFF by default
+        self.adv_clip = getattr(agent_config, "adv_clip", None)
 
         # --- action scaling for env bounds ---
         act_dim = int(action_dim[0])
@@ -195,12 +192,10 @@ class PPOAgent(AbstractActorCriticAgent):
     def _update_policy_network(self, states: torch.Tensor) -> torch.Tensor:
         raise NotImplementedError
 
-    def _update_critic_networks(
-        self, states: torch.Tensor, actions: torch.Tensor, soft_bellmann_target: torch.Tensor, weights: torch.Tensor = None
-    ):
+    def _update_critic_networks(self, states: torch.Tensor, actions: torch.Tensor, soft_bellmann_target: torch.Tensor, weights: torch.Tensor = None) -> NoReturn:
         raise NotImplementedError
 
-    def _dist_and_value(self, states: torch.Tensor):
+    def _dist_and_value(self, states: torch.Tensor) -> tuple[torch.distributions.Normal, torch.Tensor, torch.Tensor, torch.Tensor]:
         mu, log_std, value = self.networks["policy"](states)
         log_std = torch.clamp(log_std, min=self.log_lower_bound, max=self.log_upper_bound)
         std = log_std.exp()
@@ -224,7 +219,12 @@ class PPOAgent(AbstractActorCriticAgent):
         _, value, _, _ = self._dist_and_value(state_t)
         return value.squeeze(0).squeeze(-1).detach().cpu().numpy()
 
-    def evaluate_actions(self, states: torch.Tensor, actions: torch.Tensor, pink_noises: torch.Tensor | None = None):
+    def evaluate_actions(
+        self,
+        states: torch.Tensor,
+        actions: torch.Tensor,
+        pink_noises: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, dict[str, torch.Tensor]]:
         """
         IMPORTANT CONTRACT:
         - `actions` are expected to be in *ENV SPACE* (i.e. exactly what was sent to env.step()).
@@ -275,8 +275,8 @@ class PPOAgent(AbstractActorCriticAgent):
             # If you run without tanh, ensure the actor outputs env-space directly
             # OR set _needs_rescale=False. Here we treat `actions` as in the same
             # space as dist (after optional env->action mapping above).
-            logp = dist.log_prob(actions).sum(dim=-1)     # [B]
-            entropy = dist.entropy().sum(dim=-1)          # [B]
+            logp = dist.log_prob(actions).sum(dim=-1)  # [B]
+            entropy = dist.entropy().sum(dim=-1)  # [B]
 
         dbg = {
             "mu_mean": mu.mean(),
@@ -293,22 +293,22 @@ class PPOAgent(AbstractActorCriticAgent):
         value = value.squeeze(-1)  # [B]
         return logp, entropy, value, dbg
 
-    def _select_action_train(self, state: np.ndarray):
+    def _select_action_train(self, state: np.ndarray) -> tuple[torch.Tensor, torch.Tensor]:
         state_t = torch.tensor(state, dtype=torch.float32, device=self.device)
         if state_t.dim() == 1:
             state_t = state_t.unsqueeze(0)
 
         # base dist
-        dist, value, mu, log_std = self._dist_and_value(state_t)
-        std = log_std.exp() # shape [B, act_dim]
+        dist, _value, mu, log_std = self._dist_and_value(state_t)
+        std = log_std.exp()  # shape [B, act_dim]
 
         # --- PINK NOISE (Contribution) ---
         eps_env_np = None
         if self._pink is not None:
-            eps = self._pink.sample()  # (act_dim,) 
+            eps = self._pink.sample()  # (act_dim,)
             if self.pink_scale_shoot is not None and self.pink_scale_shoot > 0.0 and eps.shape[0] >= 1:
                 eps = eps.copy()
-                eps[-1] *= (self.pink_scale_shoot / max(self.pink_scale, 1e-8))
+                eps[-1] *= self.pink_scale_shoot / max(self.pink_scale, 1e-8)
             eps_env_np = eps
 
             eps_env = torch.tensor(eps, device=self.device, dtype=torch.float32).unsqueeze(0)  # [1, act_dim]
@@ -346,7 +346,7 @@ class PPOAgent(AbstractActorCriticAgent):
         """
         Deterministic eval action in ENV SPACE.
         """
-        self.last_pink_noise = None # just to be sure
+        self.last_pink_noise = None  # just to be sure
         state_t = torch.tensor(state, dtype=torch.float32, device=self.device)
         if state_t.dim() == 1:
             state_t = state_t.unsqueeze(0)
@@ -364,11 +364,11 @@ class PPOAgent(AbstractActorCriticAgent):
         self._sanity_check_networks()
         self._set_model_to_train()
 
-        states  = batch["states"].to(self.device).float()
-        actions = batch["actions"].to(self.device).float()               # ENV SPACE actions
+        states = batch["states"].to(self.device).float()
+        actions = batch["actions"].to(self.device).float()  # ENV SPACE actions
         logp_old = batch["log_probs_old"].to(self.device).float().view(-1)  # [B]
-        returns  = batch["returns"].to(self.device).float().view(-1)        # [B]
-        adv      = batch["advantages"].to(self.device).float().view(-1)     # [B]
+        returns = batch["returns"].to(self.device).float().view(-1)  # [B]
+        adv = batch["advantages"].to(self.device).float().view(-1)  # [B]
 
         if self.adv_clip is not None:
             adv = torch.clamp(adv, -float(self.adv_clip), float(self.adv_clip))
@@ -380,7 +380,7 @@ class PPOAgent(AbstractActorCriticAgent):
         if pink_noises is not None:
             pink_noises = pink_noises.to(self.device).float()
 
-        logp, entropy, value, dbg = self.evaluate_actions(states, actions, pink_noises=pink_noises)
+        logp, entropy, value, _dbg = self.evaluate_actions(states, actions, pink_noises=pink_noises)
 
         log_ratio = logp - logp_old
         ratio = torch.exp(log_ratio)
@@ -392,9 +392,7 @@ class PPOAgent(AbstractActorCriticAgent):
         value_clip_active = False
         if self.clip_value_loss and "values_old" in batch:
             values_old = batch["values_old"].to(self.device).float().view(-1)
-            value_clipped = values_old + torch.clamp(
-                value - values_old, -self.value_clip_eps, self.value_clip_eps
-            )
+            value_clipped = values_old + torch.clamp(value - values_old, -self.value_clip_eps, self.value_clip_eps)
             value_clip_active = True
 
             if self.use_huber_value_loss:
@@ -445,13 +443,15 @@ class PPOAgent(AbstractActorCriticAgent):
             }
 
             if pink_noises is not None:
-                metrics.update({
-                    "pink_noise_abs_mean": float(pink_noises.abs().mean().item()),
-                    "pink_noise_std": float(pink_noises.std(unbiased=False).item()),
-                })
+                metrics.update(
+                    {
+                        "pink_noise_abs_mean": float(pink_noises.abs().mean().item()),
+                        "pink_noise_std": float(pink_noises.std(unbiased=False).item()),
+                    }
+                )
 
         return metrics
-        
+
     def load_checkpoint_local(self, path: str | Path) -> int:
         """Resume training from a local .pth checkpoint."""
         path = Path(path)
@@ -491,8 +491,8 @@ class PPOAgent(AbstractActorCriticAgent):
         step = int(ckpt.get("step", 0))
         logging.info(
             f"[CKPT] loaded {path} (step={step}) "
-            f"eval_win_ratio={getattr(self,'_eval_win_ratio',None)} "
-            f"best_score={getattr(self,'_eval_best_score',None)} "
+            f"eval_win_ratio={getattr(self, '_eval_win_ratio', None)} "
+            f"best_score={getattr(self, '_eval_best_score', None)} "
             f"best_score_source={best_score_source} "
             f"lr_override={'yes' if lr_overridden else 'no'} desired_lr={desired_lr}"
         )
@@ -557,10 +557,7 @@ class PPOAgent(AbstractActorCriticAgent):
 
         logging.info(f"[CKPT] saved : {step_path}")
         logging.info(f"[CKPT] latest: {latest_path}")
-        logging.info(
-            f"[CKPT] best?={is_best} selection_score={float(selection_score):.4f} "
-            f"(prev_best={current_best:.4f})"
-        )
+        logging.info(f"[CKPT] best?={is_best} selection_score={float(selection_score):.4f} (prev_best={current_best:.4f})")
         if is_best:
             logging.info(f"[CKPT] best : {best_path}")
 
@@ -598,5 +595,13 @@ class PPOAgent(AbstractActorCriticAgent):
         art.add_file(step_path, name=f"{artifact_name}.pth")
         wandb.log_artifact(art, aliases=aliases)
 
-    def _train(self, states, actions, rewards, next_states, dones, weights=None):
+    def _train(
+        self,
+        states: torch.Tensor,
+        actions: torch.Tensor,
+        rewards: torch.Tensor,
+        next_states: torch.Tensor,
+        dones: torch.Tensor,
+        weights: torch.Tensor | None = None,
+    ) -> NoReturn:
         raise NotImplementedError("Use training_step_rollout(...) for PPO.")

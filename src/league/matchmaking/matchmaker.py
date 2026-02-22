@@ -54,47 +54,38 @@ class ClassicMatchmaker(AbstractMatchmaker):
 
     def sample_opponent(self, role: Optional[AgentRole] = None, agent_id: Optional[int] = None) -> tuple[int, int]:
         caller_id = agent_id if agent_id is not None else self.main_agent_id
+
         def _banned(opponent_id: int) -> bool:
             return caller_id == self.main_agent_id and opponent_id in self._banned_for_main
-        
+
         # 0) Optional: MAIN plays against live exploiter with fixed probability
-        if (
-            caller_id == self.main_agent_id
-            and self._main_live_exploiter_id is not None
-            and self._main_live_exploiter_pct > 0.0
-        ):
+        if caller_id == self.main_agent_id and self._main_live_exploiter_id is not None and self._main_live_exploiter_pct > 0.0:
             if random.random() < self._main_live_exploiter_pct:
                 if not _banned(self._main_live_exploiter_id):
                     return caller_id, self._main_live_exploiter_id
-        
+
         # --- Stable baseline mix for MAIN only ---
-        if (
-            self._main_baseline_mix
-            and caller_id == self.main_agent_id
-            and self._weak_baseline_id is not None
-            and self._strong_baseline_id is not None
-        ):
+        if self._main_baseline_mix and caller_id == self.main_agent_id and self._weak_baseline_id is not None and self._strong_baseline_id is not None:
             r = random.random()
             if r < self._main_baseline_weak_pct:
                 return caller_id, self._weak_baseline_id
             if r < self._main_baseline_weak_pct + self._main_baseline_strong_pct:
                 return caller_id, self._strong_baseline_id
         # --- end baseline mix ---
-        
+
         # --- bandpass-filter ---
         if self._main_bandpass_enabled and caller_id == self.main_agent_id:
             pm = self.get_payoff_matrix()
             candidates = pm.list_opponents_with_wr()
 
-            band = [(oid, wr) for (oid, wr) in candidates
-                    if self._main_bandpass_low <= wr <= self._main_bandpass_high]
+            band = [(oid, wr) for (oid, wr) in candidates if self._main_bandpass_low <= wr <= self._main_bandpass_high]
 
             if band:
                 weights = []
                 ids = []
                 for oid, wr in band:
                     base = max(0.0, 1.0 - (abs(wr - 0.5) / 0.5))
-                    w = base ** self._main_bandpass_alpha
+                    w = base**self._main_bandpass_alpha
                     if w > 0:
                         ids.append(oid)
                         weights.append(w)
@@ -104,7 +95,7 @@ class ClassicMatchmaker(AbstractMatchmaker):
                     if not _banned(opp):
                         self._last_opponent_by_caller[caller_id] = opp
                         return caller_id, opp
-        # --- bandpass-filter end ---       
+        # --- bandpass-filter end ---
 
         if role is not None and role == AgentRole.MAIN_EXPLOITER:
             return caller_id, self.main_agent_id
