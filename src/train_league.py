@@ -147,6 +147,10 @@ def train_league(
     all_workers = [main_worker, *exploiter_workers]
     agent_steps = {worker.get_role().agent_id: 0 for worker in all_workers}
 
+    # PPO: track last transition end-state per training agent for correct flush bootstrapping
+    last_bootstrap_obs: dict[int, np.ndarray] = {}
+    last_bootstrap_terminated: dict[int, bool] = {}
+
     # Off-policy: count gradient updates per agent (monotonic logging step)
     if not hasattr(train_league, "_train_updates"):
         train_league._train_updates = {aid: 0 for aid in agent_steps.keys()}
@@ -248,7 +252,10 @@ def train_league(
                     last_obs_for_bootstrap = transition.next_state
                     last_terminated = bool(transition.terminated) if transition.terminated is not None else False
                     last_truncated  = bool(transition.truncated)  if transition.truncated  is not None else False
-                    
+                    # Keep latest end-of-step info for end-of-training flush
+                    last_bootstrap_obs[agent_id] = transition.next_state
+                    last_bootstrap_terminated[agent_id] = last_terminated    
+
                     # PPO update whenever rollout buffer is full
                     if rollout_buffer.is_full():
                         if last_terminated:
@@ -257,7 +264,8 @@ def train_league(
                         else:
                             # truncated OR ongoing episode -> bootstrap
                             last_value = float(np.asarray(agent.get_value(last_obs_for_bootstrap)).reshape(-1)[0])
-                            rollout_buffer.compute_returns_and_advantages(last_value=last_value)
+
+                        rollout_buffer.compute_returns_and_advantages(last_value=last_value)
                         # PPO epochs/minibatches
                         for epoch in range(int(agent.ppo_epochs)):
                             stop_early = False
@@ -481,6 +489,8 @@ def train_league(
 
             rb.compute_returns_and_advantages(last_value=last_value)
 
+            flush_size = rb.size()  
+
             metrics = {}
             for epoch in range(int(agent.ppo_epochs)):
                 stop_early = False
@@ -500,7 +510,7 @@ def train_league(
                 _wandb_log(
                     {
                         f"{role_name}/ppo_flush": 1,
-                        f"{role_name}/ppo_flush_size": rb.size(),  # will be 0 after reset
+                        f"{role_name}/ppo_flush_size": flush_size,
                         f"{role_name}/loss_policy": metrics.get("loss_policy", 0.0),
                         f"{role_name}/loss_value": metrics.get("loss_value", 0.0),
                         f"{role_name}/approx_kl": metrics.get("approx_kl", 0.0),
@@ -898,8 +908,6 @@ def main() -> None:
         # Main Exploiter - focuses on finding weaknesses in the main agent
         if not config.enable_main_exploiter:
             logging.info("Main Exploiter disabled (use --enable_main_exploiter or --enable_exploiters to enable).")
-            if hasattr(matchmaker, "set_main_live_exploiter"):
-                matchmaker.set_main_live_exploiter(None, 0.0)
         else:
             logging.info("Initializing Main Exploiter...")
             exploiter_env = EnvCls()

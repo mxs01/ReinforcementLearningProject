@@ -56,37 +56,35 @@ class TrainedOpponent:
 
         self.policy_network = self.agent.networks["policy"]
 
-@torch.no_grad()
-def act(self, obs: np.ndarray) -> np.ndarray:
-    # obs is from env.obs_agent_two(): shape (18,) if keep_mode
-    x = torch.tensor(obs, dtype=torch.float32, device=self.device).unsqueeze(0)
+    @torch.no_grad()
+    def act(self, obs: np.ndarray) -> np.ndarray:
+        # obs is from env.obs_agent_two(): shape (18,) if keep_mode
+        x = torch.tensor(obs, dtype=torch.float32, device=self.device).unsqueeze(0)
 
-    output = self.policy_network(x)
+        output = self.policy_network(x)
 
-    # PPO: ActorCritic forward returns (mu, log_std, value) -> use deterministic mu
-    if self.agent_mode == "PPO":
-        if not isinstance(output, (tuple, list)) or len(output) < 1:
-            raise RuntimeError(
-                "Expected PPO policy network to return (mu, log_std, value), "
-                f"got type={type(output)}"
-            )
-        mu = output[0]
-        if self.use_tanh_squash:
-            mu = torch.tanh(mu)
-        action = mu.squeeze(0).detach().cpu().numpy()
+        # PPO: ActorCritic forward returns (mu, log_std, value) -> use deterministic mu
+        if self.agent_mode == "PPO":
+            if not isinstance(output, (tuple, list)) or len(output) < 1:
+                raise RuntimeError(
+                    "Expected PPO policy network to return (mu, log_std, value), "
+                    f"got type={type(output)}"
+                )
+            mu = output[0]
+            if self.use_tanh_squash:
+                mu = torch.tanh(mu)
+            action = mu.squeeze(0).detach().cpu().numpy()
+            return np.clip(action, -1, 1)
+
+        # SAC/TD3:
+        # If policy returns (mu, log_std, ...), use mu deterministically
+        if isinstance(output, (tuple, list)):
+            mu = output[0]
+            action = torch.tanh(mu).cpu().numpy()[0]
+        else:
+            action = output.cpu().numpy()[0]
+
         return np.clip(action, -1, 1)
-
-    # SAC/TD3:
-    # If policy returns (mu, log_std, ...), use mu deterministically
-    if isinstance(output, (tuple, list)):
-        mu = output[0]
-        action = torch.tanh(mu).cpu().numpy()[0]
-    else:
-        action = output.cpu().numpy()[0]
-
-    return np.clip(action, -1, 1)
-
-
 
 class HockeyEnv_TrainedOpponent(HockeyEnv):
     def __init__(self, model_path: str, mode: Literal[0, 1, 2] = Mode.NORMAL, keep_mode: bool = True):

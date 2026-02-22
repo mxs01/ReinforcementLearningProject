@@ -127,10 +127,23 @@ class ClassicMatchmaker(AbstractMatchmaker):
                 return result
             except RuntimeError:
                 pass
+        # --- PFSP sampling ---
+        # Keep main-branch behavior when no bans are active:
+        # exactly one payoff_matrix.sample_match() call.
+        if caller_id != self.main_agent_id or not self._banned_for_main:
+            agent_id_sampled, opponent_id = self.payoff_matrix.sample_match()
+            if opponent_id is None:
+                self._last_opponent_by_caller[caller_id] = agent_id_sampled
+                return agent_id_sampled, agent_id_sampled
+            self._last_opponent_by_caller[caller_id] = opponent_id
+            return agent_id_sampled, opponent_id
+
+        # If bans are active for MAIN, try a few times to find a non-banned opponent.
         for _ in range(10):
             agent_id_sampled, opponent_id = self.payoff_matrix.sample_match()
             if opponent_id is None:
                 opponent_id = agent_id_sampled
+                agent_id_sampled = opponent_id
             if not _banned(opponent_id):
                 self._last_opponent_by_caller[caller_id] = opponent_id
                 return agent_id_sampled, opponent_id
