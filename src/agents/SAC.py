@@ -455,4 +455,4 @@ class SACAgent(AbstractActorCriticAgent):
             "alpha": alpha_value,
             "alpha_loss": alpha_loss_value,
             "loss": (loss_q1 + loss_q2 + loss_p).item(),
-        }, td_errors
+        }, td_errors.cpu().numpy()
