@@ -11,6 +11,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from agents.base import AbstractActorCriticAgent
+from agents.registry import register_rl_agent
 from configs import SACAgentConfig
 
 
@@ -98,6 +99,7 @@ class SoftQNetwork(torch.nn.Module):
         return out
 
 
+@register_rl_agent("SAC")
 class SACAgent(AbstractActorCriticAgent):
     def __init__(self, agent_config: SACAgentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
         """Constructor for an SAC Agent
@@ -130,28 +132,41 @@ class SACAgent(AbstractActorCriticAgent):
             "target_soft_qnet_2", SoftQNetwork, action_dim, state_dim, hidden_sizes=hidden_sizes)
 
         # temperature (alpha) handling
-        # Default target entropy: -0.5 * action_dim (standard SAC heuristic).
-        # The full convention is -action_dim but -0.5*dim is a common relaxation
-        # for environments where fully deterministic policies are not needed.
-        # With the widened alpha clamp range [exp(-5), exp(2)], the optimizer
-        # can now freely adjust alpha to achieve this target.
-        self.target_entropy = torch.tensor(
-            agent_config.target_entropy if agent_config.target_entropy is not None else -0.5 * float(action_dim[0]), device=self.device)
-        if agent_config.auto_alpha:
-            init_log_alpha = float(np.log(agent_config.alpha_init))
-            self.log_alpha = torch.tensor(
-                init_log_alpha, dtype=torch.float32, device=self.device, requires_grad=True)
-            self.alpha_optimizer = torch.optim.Adam(
-                [self.log_alpha], lr=agent_config.alpha_lr)
-        else:
-            self.log_alpha = None
-            self.alpha_optimizer = None
+        self._init_alpha(action_dim)
 
         # Synchronize target networks with online networks at initialization
         self._initialize_target_networks()
 
         # Initialize learning rate warmup schedulers for all optimizers
         self._init_lr_schedulers()
+
+    def _init_alpha(self, action_dim: tuple) -> None:
+        """Initialize temperature (alpha) for entropy-regularized policy optimization.
+
+        Sets up:
+        - target_entropy: Target entropy for the policy (default: -0.5 * action_dim)
+        - log_alpha: Learnable log temperature parameter (if auto_alpha=True)
+        - alpha_optimizer: Adam optimizer for log_alpha (if auto_alpha=True)
+
+        Args:
+            action_dim: Action dimension tuple, used to compute default target entropy.
+        """
+        # Default target entropy: -0.5 * action_dim (standard SAC heuristic).
+        # The full convention is -action_dim but -0.5*dim is a common relaxation
+        # for environments where fully deterministic policies are not needed.
+        self.target_entropy = torch.tensor(
+            self.agent_config.target_entropy if self.agent_config.target_entropy is not None else -0.5 * float(action_dim[0]),
+            device=self.device,
+        )
+        if self.agent_config.auto_alpha:
+            init_log_alpha = float(np.log(self.agent_config.alpha_init))
+            self.log_alpha = torch.tensor(
+                init_log_alpha, dtype=torch.float32, device=self.device, requires_grad=True)
+            self.alpha_optimizer = torch.optim.Adam(
+                [self.log_alpha], lr=self.agent_config.alpha_lr)
+        else:
+            self.log_alpha = None
+            self.alpha_optimizer = None
 
     def _compute_mu_sigma(self, state: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute mu and sigma for a given state (used during evaluation)
@@ -455,4 +470,4 @@ class SACAgent(AbstractActorCriticAgent):
             "alpha": alpha_value,
             "alpha_loss": alpha_loss_value,
             "loss": (loss_q1 + loss_q2 + loss_p).item(),
-        }, td_errors.cpu().numpy()
+        }, td_errors

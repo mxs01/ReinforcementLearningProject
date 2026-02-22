@@ -18,6 +18,7 @@ from typing import NoReturn
 from agents.base import AbstractActorCriticAgent
 from utils.pink_noise import PinkNoiseConfig, PinkNoiseProcess
 from configs import PPOAgentConfig
+from agents.registry import register_rl_agent
 
 
 class ActorCriticNetwork(nn.Module):
@@ -81,6 +82,7 @@ def _tanh_squash_action_and_logprob(
     return a, logp
 
 
+@register_rl_agent("PPO")
 class PPOAgent(AbstractActorCriticAgent):
     def __init__(
         self,
@@ -107,7 +109,8 @@ class PPOAgent(AbstractActorCriticAgent):
         )
 
         # PPO: Adam (no weight decay)
-        self.optimizers["policy"] = torch.optim.Adam(self.networks["policy"].parameters(), lr=agent_config.policy_lr)
+        self.optimizers["policy"] = torch.optim.Adam(
+            self.networks["policy"].parameters(), lr=agent_config.policy_lr)
 
         # Hyperparameters
         self.gamma = float(agent_config.gamma)
@@ -129,21 +132,28 @@ class PPOAgent(AbstractActorCriticAgent):
         self.target_kl = agent_config.target_kl  # None or float
 
         # Critic stability: default ON for sanity
-        self.clip_value_loss = bool(getattr(agent_config, "clip_value_loss", True))
-        self.value_clip_eps = float(getattr(agent_config, "value_clip_eps", self.clip_eps))
+        self.clip_value_loss = bool(
+            getattr(agent_config, "clip_value_loss", True))
+        self.value_clip_eps = float(
+            getattr(agent_config, "value_clip_eps", self.clip_eps))
 
         # Optional Huber value loss (often more stable than pure MSE)
-        self.use_huber_value_loss = bool(getattr(agent_config, "use_huber_value_loss", True))
+        self.use_huber_value_loss = bool(
+            getattr(agent_config, "use_huber_value_loss", True))
         self.huber_delta = float(getattr(agent_config, "huber_delta", 10.0))
 
-        self.use_pink_noise = bool(getattr(agent_config, "use_pink_noise", False))
+        self.use_pink_noise = bool(
+            getattr(agent_config, "use_pink_noise", False))
         self.pink_scale = float(getattr(agent_config, "pink_scale", 0.0))
         self.pink_beta = float(getattr(agent_config, "pink_beta", 1.0))
-        self.pink_scale_shoot = float(getattr(agent_config, "pink_scale_shoot", 0.0))
-        self.pink_reset_on_done = bool(getattr(agent_config, "pink_reset_on_done", True))
+        self.pink_scale_shoot = float(
+            getattr(agent_config, "pink_scale_shoot", 0.0))
+        self.pink_reset_on_done = bool(
+            getattr(agent_config, "pink_reset_on_done", True))
 
         self._pink = None
-        self.last_pink_noise = None  # will store the noise actually used for this action (ENV-space shift)
+        # will store the noise actually used for this action (ENV-space shift)
+        self.last_pink_noise = None
 
         # Advantage clamp: OFF by default
         self.adv_clip = getattr(agent_config, "adv_clip", None)
@@ -153,18 +163,25 @@ class PPOAgent(AbstractActorCriticAgent):
 
         # train_env might expose 8D action space (two players). We only control first act_dim dims.
         if hasattr(train_env, "action_space") and hasattr(train_env.action_space, "low"):
-            low = np.asarray(train_env.action_space.low, dtype=np.float32).reshape(-1)
-            high = np.asarray(train_env.action_space.high, dtype=np.float32).reshape(-1)
+            low = np.asarray(train_env.action_space.low,
+                             dtype=np.float32).reshape(-1)
+            high = np.asarray(train_env.action_space.high,
+                              dtype=np.float32).reshape(-1)
 
             if low.shape[0] < act_dim or high.shape[0] < act_dim:
-                raise ValueError(f"Env action_space has dim {low.shape[0]} but agent act_dim={act_dim}")
+                raise ValueError(
+                    f"Env action_space has dim {low.shape[0]} but agent act_dim={act_dim}")
 
-            self._act_low = torch.tensor(low[:act_dim], device=self.device, dtype=torch.float32)
-            self._act_high = torch.tensor(high[:act_dim], device=self.device, dtype=torch.float32)
+            self._act_low = torch.tensor(
+                low[:act_dim], device=self.device, dtype=torch.float32)
+            self._act_high = torch.tensor(
+                high[:act_dim], device=self.device, dtype=torch.float32)
         else:
             # fallback: assume [-1,1]
-            self._act_low = torch.full((act_dim,), -1.0, device=self.device, dtype=torch.float32)
-            self._act_high = torch.full((act_dim,), 1.0, device=self.device, dtype=torch.float32)
+            self._act_low = torch.full(
+                (act_dim,), -1.0, device=self.device, dtype=torch.float32)
+            self._act_high = torch.full(
+                (act_dim,), 1.0, device=self.device, dtype=torch.float32)
 
         self._scale = (self._act_high - self._act_low) / 2.0
         self._bias = (self._act_high + self._act_low) / 2.0
@@ -186,7 +203,8 @@ class PPOAgent(AbstractActorCriticAgent):
             self._pink = None
 
         # if scale is exactly 1 and bias 0, env bounds are already [-1,1]
-        self._needs_rescale = bool(torch.any(torch.abs(self._scale - 1.0) > 1e-6) or torch.any(torch.abs(self._bias) > 1e-6))
+        self._needs_rescale = bool(torch.any(torch.abs(
+            self._scale - 1.0) > 1e-6) or torch.any(torch.abs(self._bias) > 1e-6))
 
     # Off-policy interface not used
     def _update_policy_network(self, states: torch.Tensor) -> torch.Tensor:
@@ -197,7 +215,8 @@ class PPOAgent(AbstractActorCriticAgent):
 
     def _dist_and_value(self, states: torch.Tensor) -> tuple[torch.distributions.Normal, torch.Tensor, torch.Tensor, torch.Tensor]:
         mu, log_std, value = self.networks["policy"](states)
-        log_std = torch.clamp(log_std, min=self.log_lower_bound, max=self.log_upper_bound)
+        log_std = torch.clamp(
+            log_std, min=self.log_lower_bound, max=self.log_upper_bound)
         std = log_std.exp()
         dist = torch.distributions.Normal(mu, std)
         return dist, value, mu, log_std
@@ -243,7 +262,8 @@ class PPOAgent(AbstractActorCriticAgent):
                 pink_noises = pink_noises.unsqueeze(0)
 
             if getattr(self, "_needs_rescale", False):
-                eps_pre = pink_noises / self._scale.unsqueeze(0).clamp_min(1e-8)
+                eps_pre = pink_noises / \
+                    self._scale.unsqueeze(0).clamp_min(1e-8)
             else:
                 eps_pre = pink_noises
 
@@ -311,7 +331,9 @@ class PPOAgent(AbstractActorCriticAgent):
                 eps[-1] *= self.pink_scale_shoot / max(self.pink_scale, 1e-8)
             eps_env_np = eps
 
-            eps_env = torch.tensor(eps, device=self.device, dtype=torch.float32).unsqueeze(0)  # [1, act_dim]
+            eps_env = torch.tensor(
+                # [1, act_dim]
+                eps, device=self.device, dtype=torch.float32).unsqueeze(0)
             if getattr(self, "_needs_rescale", False):
                 eps_pre = eps_env / self._scale.unsqueeze(0).clamp_min(1e-8)
             else:
@@ -366,7 +388,8 @@ class PPOAgent(AbstractActorCriticAgent):
 
         states = batch["states"].to(self.device).float()
         actions = batch["actions"].to(self.device).float()  # ENV SPACE actions
-        logp_old = batch["log_probs_old"].to(self.device).float().view(-1)  # [B]
+        logp_old = batch["log_probs_old"].to(
+            self.device).float().view(-1)  # [B]
         returns = batch["returns"].to(self.device).float().view(-1)  # [B]
         adv = batch["advantages"].to(self.device).float().view(-1)  # [B]
 
@@ -380,24 +403,30 @@ class PPOAgent(AbstractActorCriticAgent):
         if pink_noises is not None:
             pink_noises = pink_noises.to(self.device).float()
 
-        logp, entropy, value, _dbg = self.evaluate_actions(states, actions, pink_noises=pink_noises)
+        logp, entropy, value, _dbg = self.evaluate_actions(
+            states, actions, pink_noises=pink_noises)
 
         log_ratio = logp - logp_old
         ratio = torch.exp(log_ratio)
 
         unclipped = ratio * adv
-        clipped = torch.clamp(ratio, 1.0 - self.clip_eps, 1.0 + self.clip_eps) * adv
+        clipped = torch.clamp(ratio, 1.0 - self.clip_eps,
+                              1.0 + self.clip_eps) * adv
         loss_policy = -torch.min(unclipped, clipped).mean()
 
         value_clip_active = False
         if self.clip_value_loss and "values_old" in batch:
             values_old = batch["values_old"].to(self.device).float().view(-1)
-            value_clipped = values_old + torch.clamp(value - values_old, -self.value_clip_eps, self.value_clip_eps)
+            value_clipped = values_old + \
+                torch.clamp(value - values_old, -
+                            self.value_clip_eps, self.value_clip_eps)
             value_clip_active = True
 
             if self.use_huber_value_loss:
-                v1 = F.huber_loss(value, returns, delta=self.huber_delta, reduction="none")
-                v2 = F.huber_loss(value_clipped, returns, delta=self.huber_delta, reduction="none")
+                v1 = F.huber_loss(
+                    value, returns, delta=self.huber_delta, reduction="none")
+                v2 = F.huber_loss(value_clipped, returns,
+                                  delta=self.huber_delta, reduction="none")
                 loss_value = torch.max(v1, v2).mean()
             else:
                 loss_v1 = (value - returns).pow(2)
@@ -405,7 +434,8 @@ class PPOAgent(AbstractActorCriticAgent):
                 loss_value = 0.5 * torch.max(loss_v1, loss_v2).mean()
         else:
             if self.use_huber_value_loss:
-                loss_value = F.huber_loss(value, returns, delta=self.huber_delta)
+                loss_value = F.huber_loss(
+                    value, returns, delta=self.huber_delta)
             else:
                 loss_value = F.mse_loss(value, returns)
 
@@ -414,7 +444,8 @@ class PPOAgent(AbstractActorCriticAgent):
 
         self.optimizers["policy"].zero_grad(set_to_none=True)
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(self.networks["policy"].parameters(), self.max_grad_norm)
+        torch.nn.utils.clip_grad_norm_(
+            self.networks["policy"].parameters(), self.max_grad_norm)
         self.optimizers["policy"].step()
 
         with torch.no_grad():
@@ -557,7 +588,8 @@ class PPOAgent(AbstractActorCriticAgent):
 
         logging.info(f"[CKPT] saved : {step_path}")
         logging.info(f"[CKPT] latest: {latest_path}")
-        logging.info(f"[CKPT] best?={is_best} selection_score={float(selection_score):.4f} (prev_best={current_best:.4f})")
+        logging.info(
+            f"[CKPT] best?={is_best} selection_score={float(selection_score):.4f} (prev_best={current_best:.4f})")
         if is_best:
             logging.info(f"[CKPT] best : {best_path}")
 
@@ -590,7 +622,8 @@ class PPOAgent(AbstractActorCriticAgent):
             name=artifact_name,
             type="model",
             description="Trained PPO Agent (local checkpoint uploaded)",
-            metadata={"step": int(step), "val_reward": float(avg_eval_reward), "win_ratio": float(avg_eval_win_ratio)},
+            metadata={"step": int(step), "val_reward": float(
+                avg_eval_reward), "win_ratio": float(avg_eval_win_ratio)},
         )
         art.add_file(step_path, name=f"{artifact_name}.pth")
         wandb.log_artifact(art, aliases=aliases)

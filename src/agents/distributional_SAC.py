@@ -18,7 +18,7 @@ import torch
 import torch.nn as nn
 from configs.agents import DistributionalSACAgentConfig
 from risk_models import get_risk_distortion, BaseRiskDistortion
-
+from agents import register_rl_agent
 
 class SoftQNetworkQuantiles(torch.nn.Module):
     def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: list[int], num_quantiles: int = 32) -> None:
@@ -61,6 +61,7 @@ class SoftQNetworkQuantiles(torch.nn.Module):
         return out
 
 
+@register_rl_agent("DISTRIBUTIONAL_SAC")
 class DistributionalSAC(SACAgent):
     def __init__(self, agent_config: DistributionalSACAgentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
         """Constructor for a Distributional SAC Agent.
@@ -109,21 +110,8 @@ class DistributionalSAC(SACAgent):
         self._register_component("target_soft_qnet_2", SoftQNetworkQuantiles, action_dim,
                                  state_dim, hidden_sizes=hidden_sizes, num_quantiles=num_quantiles)
 
-        # Temperature (alpha) handling — same as SACAgent
-        self.target_entropy = torch.tensor(
-            agent_config.target_entropy if agent_config.target_entropy is not None else -
-            0.5 * float(action_dim[0]),
-            device=self.device,
-        )
-        if agent_config.auto_alpha:
-            init_log_alpha = float(np.log(agent_config.alpha_init))
-            self.log_alpha = torch.tensor(
-                init_log_alpha, dtype=torch.float32, device=self.device, requires_grad=True)
-            self.alpha_optimizer = torch.optim.Adam(
-                [self.log_alpha], lr=agent_config.alpha_lr)
-        else:
-            self.log_alpha = None
-            self.alpha_optimizer = None
+        # Temperature (alpha) handling — reuse SACAgent's implementation
+        self._init_alpha(action_dim)
 
         # Quantile midpoints tau_i = (2*i + 1) / (2*N) for i in [0, N-1]
         # Shape: [1, num_quantiles] for broadcasting against [batch, num_quantiles, num_quantiles]

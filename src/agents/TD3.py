@@ -12,7 +12,7 @@ from agents.base import AbstractActorCriticAgent
 from typing import Optional
 
 from configs.agents import TD3AgentConfig
-
+from agents.registry import register_rl_agent
 
 class ActorNetwork(nn.Module):
     def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: Optional[list[int]] = None) -> None:
@@ -50,7 +50,6 @@ class ActorNetwork(nn.Module):
             torch.Tensor: selected actions
         """
         return self.mlp(states)
-
 
 class CriticNetwork(torch.nn.Module):
     def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: Optional[list[int]] = None) -> None:
@@ -91,6 +90,7 @@ class CriticNetwork(torch.nn.Module):
         return self.mlp(state_action)
 
 
+@register_rl_agent("TD3")
 class TD3Agent(AbstractActorCriticAgent):
     def __init__(self, agent_config: TD3AgentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
         """Constructor for a TD3 Agent
