@@ -33,7 +33,6 @@ from configs.replay_buffer import ReplayBufferConfig
 from configs.utils import create_agent_config
 
 from replay_buffer.standard import ReplayBuffer
-from replay_buffer.prioritized import PrioritizedReplayBuffer
 
 from league.opponent_pool.opponent_pool import OpponentPool
 from league.matchmaking.payoff_matrix import PayOffMatrix
@@ -140,26 +139,6 @@ class TestAgentTrainingStepIntegration:
         batch = buffer.sample_batch(batch_size=32)
         loss, td_errors = agent.training_step(batch, step=0)
         assert isinstance(loss, float)
-
-    def test_sac_with_prioritized_buffer(self) -> None:
-        """SAC agent can train from a prioritized replay buffer with weights."""
-        config = SACAgentConfig(
-            agent_mode="SAC",
-            agent_filename="test",
-            policy_lr=3e-4,
-            critic_lr=3e-4,
-            tau=0.005,
-            gamma=0.99,
-        )
-        agent = SACAgent(agent_config=config, state_dim=STATE_DIM, action_dim=ACTION_DIM, train_env=None, eval_env=None)
-        buffer = PrioritizedReplayBuffer(buffer_size=200)
-        self._fill_buffer(buffer, n=64)
-
-        # PrioritizedReplayBuffer.sample_batch returns (samples, idxs, weights)
-        samples, idxs, weights = buffer.sample_batch(batch_size=32)
-        loss, td_errors = agent.training_step(samples, step=0, weights=weights)
-        assert isinstance(loss, float)
-
 
 # ============================================================================
 # Agent registry integration
@@ -268,11 +247,6 @@ class TestReplayBufferRegistryIntegration:
         config = ReplayBufferConfig(buffer_name="standard", buffer_size=100)
         buffer = init_replay_buffer(config)
         assert isinstance(buffer, ReplayBuffer)
-
-    def test_init_prioritized_buffer(self) -> None:
-        config = ReplayBufferConfig(buffer_name="prioritized", buffer_size=100)
-        buffer = init_replay_buffer(config)
-        assert isinstance(buffer, PrioritizedReplayBuffer)
 
     def test_init_unknown_buffer_raises(self) -> None:
         config = ReplayBufferConfig(buffer_name="nonexistent", buffer_size=100)

@@ -338,20 +338,11 @@ def train_league(
                         if logging_enabled and hasattr(train_league, "_wandb_step_ref"):
                             train_league._wandb_step_ref["step"] = int(global_step)
 
-                        if config.replay_buffer.buffer_name == "PRIORITIZED":
-                            batch, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
-                            loss, td_errors = agent.training_step(
-                                batch=batch,
-                                step=step_for_agent,
-                                weights=weights,
-                            )
-                            replay_buffer.update_priorities(idxs=idxs, td_errors=td_errors)
-                        else:
-                            batch = replay_buffer.sample_batch(batch_size=config.batch_size)
-                            loss, _ = agent.training_step(
-                                batch=batch,
-                                step=step_for_agent,
-                            )
+                        batch = replay_buffer.sample_batch(batch_size=config.batch_size)
+                        loss, _ = agent.training_step(
+                            batch=batch,
+                            step=step_for_agent,
+                        )
 
                     # optional: restore to episode step
                     if logging_enabled and hasattr(train_league, "_wandb_step_ref"):
