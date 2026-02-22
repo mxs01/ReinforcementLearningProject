@@ -146,9 +146,6 @@ class ClassicMatchmaker(AbstractMatchmaker):
         self._last_opponent_by_caller[caller_id] = caller_id
         return caller_id, caller_id
 
-    def set_banned_for_main(self, banned_ids: list[int]) -> None:
-        self._banned_for_main = set(int(x) for x in banned_ids if x is not None)
-
     def set_main_baseline_mix(
         self,
         enabled: bool,
