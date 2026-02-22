@@ -11,7 +11,6 @@ functions: power, upper CVaR, and Wang transform. The critic always learns the t
 """
 
 from .SAC import SACAgent, ActorNetwork
-from typing import Optional
 import gymnasium as gym
 import numpy as np
 import torch
@@ -19,6 +18,7 @@ import torch.nn as nn
 from configs.agents import DistributionalSACAgentConfig
 from risk_models import get_risk_distortion, BaseRiskDistortion
 from agents import register_rl_agent
+
 
 class SoftQNetworkQuantiles(torch.nn.Module):
     def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: list[int], num_quantiles: int = 32) -> None:
@@ -90,25 +90,19 @@ class DistributionalSAC(SACAgent):
 
         # TODO: Remove this check once SACAgentConfig is refactored to have hidden_sizes as a required field
         if not agent_config.hidden_sizes:
-            raise ValueError(
-                "hidden_sizes must be specified in the agent_config for DistributionalSAC.")
+            raise ValueError("hidden_sizes must be specified in the agent_config for DistributionalSAC.")
 
         hidden_sizes = agent_config.hidden_sizes
         num_quantiles = agent_config.num_quantiles
 
         # Register policy network (reuses SAC's ActorNetwork)
-        self._register_component("policy", ActorNetwork, action_dim,
-                                 state_dim, agent_config.policy_lr, hidden_sizes=hidden_sizes)
+        self._register_component("policy", ActorNetwork, action_dim, state_dim, agent_config.policy_lr, hidden_sizes=hidden_sizes)
 
         # Register quantile critic networks
-        self._register_component("soft_qnet_1", SoftQNetworkQuantiles, action_dim, state_dim,
-                                 agent_config.critic_lr, hidden_sizes=hidden_sizes, num_quantiles=num_quantiles)
-        self._register_component("soft_qnet_2", SoftQNetworkQuantiles, action_dim, state_dim,
-                                 agent_config.critic_lr, hidden_sizes=hidden_sizes, num_quantiles=num_quantiles)
-        self._register_component("target_soft_qnet_1", SoftQNetworkQuantiles, action_dim,
-                                 state_dim, hidden_sizes=hidden_sizes, num_quantiles=num_quantiles)
-        self._register_component("target_soft_qnet_2", SoftQNetworkQuantiles, action_dim,
-                                 state_dim, hidden_sizes=hidden_sizes, num_quantiles=num_quantiles)
+        self._register_component("soft_qnet_1", SoftQNetworkQuantiles, action_dim, state_dim, agent_config.critic_lr, hidden_sizes=hidden_sizes, num_quantiles=num_quantiles)
+        self._register_component("soft_qnet_2", SoftQNetworkQuantiles, action_dim, state_dim, agent_config.critic_lr, hidden_sizes=hidden_sizes, num_quantiles=num_quantiles)
+        self._register_component("target_soft_qnet_1", SoftQNetworkQuantiles, action_dim, state_dim, hidden_sizes=hidden_sizes, num_quantiles=num_quantiles)
+        self._register_component("target_soft_qnet_2", SoftQNetworkQuantiles, action_dim, state_dim, hidden_sizes=hidden_sizes, num_quantiles=num_quantiles)
 
         # Temperature (alpha) handling — reuse SACAgent's implementation
         self._init_alpha(action_dim)
@@ -131,16 +125,13 @@ class DistributionalSAC(SACAgent):
 
         # Risk-sensitivity bookkeeping ------------------------------------------
         # Initialize risk distortion instance from registry
-        self._risk_distortion: BaseRiskDistortion = get_risk_distortion(
-            agent_config.risk_distortion
-        )
+        self._risk_distortion: BaseRiskDistortion = get_risk_distortion(agent_config.risk_distortion)
         # Internal training step counter for risk parameter scheduling.
         self._risk_train_steps: int = 0
 
         # Pre-compute and cache the risk weights tensor (recomputed when the
         # schedule changes the effective parameter).  Starts risk-neutral.
-        self._cached_risk_weights: torch.Tensor = self._build_risk_weights(
-            self._effective_risk_param())
+        self._cached_risk_weights: torch.Tensor = self._build_risk_weights(self._effective_risk_param())
 
     def _effective_risk_param(self) -> float:
         """Compute the effective risk distortion parameter for the current training step, accounting for scheduling if enabled.
@@ -156,8 +147,7 @@ class DistributionalSAC(SACAgent):
             return target
 
         neutral = self._risk_distortion.neutral_param
-        progress = min(self._risk_train_steps /
-                       max(cfg.risk_schedule_steps, 1), 1.0)
+        progress = min(self._risk_train_steps / max(cfg.risk_schedule_steps, 1), 1.0)
         return neutral + (target - neutral) * progress
 
     def _build_risk_weights(self, param: float) -> torch.Tensor:
@@ -172,11 +162,9 @@ class DistributionalSAC(SACAgent):
         return self._risk_distortion.compute_weights(self._quantile_tau, param)
 
     def _update_risk_weights(self) -> None:
-        """Update the risk weights, based on the effective risk parameters, if a risk scheduler is attached.
-        """
+        """Update the risk weights, based on the effective risk parameters, if a risk scheduler is attached."""
         if self.agent_config.risk_schedule:
-            self._cached_risk_weights = self._build_risk_weights(
-                self._effective_risk_param())
+            self._cached_risk_weights = self._build_risk_weights(self._effective_risk_param())
 
     def _debug_risk_weights_entropy(self) -> float:
         """Debug function to check wether risk modelling moves the distribution from neutral to risk model
@@ -237,8 +225,7 @@ class DistributionalSAC(SACAgent):
 
         self.optimizers["policy"].zero_grad()
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(
-            self.networks["policy"].parameters(), max_norm=self.agent_config.grad_clip_norm)
+        torch.nn.utils.clip_grad_norm_(self.networks["policy"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["policy"].step()
         return loss, log_prob_action.detach()
 
@@ -270,13 +257,11 @@ class DistributionalSAC(SACAgent):
         # to avoid PyTorch broadcasting warnings from smooth_l1_loss when
         # input and target have different shapes ([batch,N,1] vs [batch,1,N]).
         abs_td = td_errors.abs()
-        huber_loss = torch.where(
-            abs_td <= 1.0, 0.5 * td_errors.pow(2), abs_td - 0.5)
+        huber_loss = torch.where(abs_td <= 1.0, 0.5 * td_errors.pow(2), abs_td - 0.5)
 
         # Quantile weights: |tau_i - 1(delta < 0)|
         tau = self._quantile_tau.unsqueeze(2)  # [1, N, 1]
-        quantile_weight = torch.abs(
-            tau - (td_errors.detach() < 0).float())  # [batch, N, N]
+        quantile_weight = torch.abs(tau - (td_errors.detach() < 0).float())  # [batch, N, N]
 
         per_sample_loss = (quantile_weight * huber_loss).mean(dim=2).sum(dim=1)
 
@@ -305,16 +290,13 @@ class DistributionalSAC(SACAgent):
         q2_pred = self.networks["soft_qnet_2"](states, actions)
 
         # Compute per-sample and scalar losses for both critics
-        per_sample_loss_1, _ = self._compute_quantile_loss(
-            q1_pred, soft_bellmann_target)
-        per_sample_loss_2, _ = self._compute_quantile_loss(
-            q2_pred, soft_bellmann_target)
+        per_sample_loss_1, _ = self._compute_quantile_loss(q1_pred, soft_bellmann_target)
+        per_sample_loss_2, _ = self._compute_quantile_loss(q2_pred, soft_bellmann_target)
 
         # Apply PER importance sampling weights before batch mean
         if weights is not None:
             # [batch]
-            weights_flat = weights.squeeze(
-                -1) if weights.dim() > 1 else weights
+            weights_flat = weights.squeeze(-1) if weights.dim() > 1 else weights
             quantile_loss_1 = (weights_flat * per_sample_loss_1).mean()
             quantile_loss_2 = (weights_flat * per_sample_loss_2).mean()
         else:
@@ -324,23 +306,27 @@ class DistributionalSAC(SACAgent):
         # Optimize soft Q-network 1
         self.optimizers["soft_qnet_1"].zero_grad()
         quantile_loss_1.backward()
-        torch.nn.utils.clip_grad_norm_(
-            self.networks["soft_qnet_1"].parameters(), self.agent_config.grad_clip_norm)
+        torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_1"].parameters(), self.agent_config.grad_clip_norm)
         self.optimizers["soft_qnet_1"].step()
 
         # Optimize soft Q-network 2
         self.optimizers["soft_qnet_2"].zero_grad()
         quantile_loss_2.backward()
-        torch.nn.utils.clip_grad_norm_(
-            self.networks["soft_qnet_2"].parameters(), self.agent_config.grad_clip_norm)
+        torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_2"].parameters(), self.agent_config.grad_clip_norm)
         self.optimizers["soft_qnet_2"].step()
 
         # PER priority: average of per-sample losses from both critics
         # This is consistent with the actual QR loss being optimized, unlike
         # the previous element-wise MAE which ignored the cross-product structure.
-        td_errors = ((per_sample_loss_1.detach() +
-                     # [batch, 1]
-                      per_sample_loss_2.detach()) / 2).unsqueeze(-1)
+        td_errors = (
+            (
+                per_sample_loss_1.detach()
+                +
+                # [batch, 1]
+                per_sample_loss_2.detach()
+            )
+            / 2
+        ).unsqueeze(-1)
 
         return quantile_loss_1.item(), quantile_loss_2.item(), td_errors
 
@@ -365,12 +351,10 @@ class DistributionalSAC(SACAgent):
         self._update_risk_weights()
 
         # Compute next actions and log probabilities
-        next_actions, log_prob_next_actions = self._soft_policy_evaluation(
-            next_states)
+        next_actions, log_prob_next_actions = self._soft_policy_evaluation(next_states)
 
         # Compute target quantile values: each [batch, num_quantiles]
-        target_q1, target_q2 = self._compute_target_q_values(
-            next_states, next_actions)
+        target_q1, target_q2 = self._compute_target_q_values(next_states, next_actions)
 
         # Select the more pessimistic target network (lower mean Q) per sample,
         # and use ALL its quantiles. Element-wise min would mix quantiles from
@@ -380,15 +364,12 @@ class DistributionalSAC(SACAgent):
         mean_q2 = target_q2.mean(dim=-1, keepdim=True)
 
         # check if q1 is more pessimistic than q2 for each sample, resulting in a boolean mask of shape [batch, num_quantiles]
-        use_q1 = (mean_q1 <= mean_q2).expand_as(
-            target_q1)  # [batch, num_quantiles]
+        use_q1 = (mean_q1 <= mean_q2).expand_as(target_q1)  # [batch, num_quantiles]
         q_target = torch.where(use_q1, target_q1, target_q2)
 
-        soft_bellmann_target = self._compute_soft_bellmann_target(
-            rewards, dones, q_target, log_prob_next_actions).detach()
+        soft_bellmann_target = self._compute_soft_bellmann_target(rewards, dones, q_target, log_prob_next_actions).detach()
 
-        loss_q1, loss_q2, td_errors = self._update_critic_networks(
-            states, actions, soft_bellmann_target, weights)
+        loss_q1, loss_q2, td_errors = self._update_critic_networks(states, actions, soft_bellmann_target, weights)
 
         loss_p, log_prob_action = self._update_policy_network(states)
 

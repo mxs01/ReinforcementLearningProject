@@ -14,6 +14,7 @@ from typing import Optional
 from configs.agents import TD3AgentConfig
 from agents.registry import register_rl_agent
 
+
 class ActorNetwork(nn.Module):
     def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: Optional[list[int]] = None) -> None:
         """Implementation of an Actor Network as descibed in Addressing Function Approximation Error in Actor-Critic Methods (Fujimoto et al., 2018)
@@ -50,6 +51,7 @@ class ActorNetwork(nn.Module):
             torch.Tensor: selected actions
         """
         return self.mlp(states)
+
 
 class CriticNetwork(torch.nn.Module):
     def __init__(self, state_dim: np.ndarray, action_dim: np.ndarray, hidden_sizes: Optional[list[int]] = None) -> None:

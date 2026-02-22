@@ -67,20 +67,22 @@ class TestBaseRiskDistortion:
 
     def test_subclass_must_implement_neutral_param(self) -> None:
         """Subclasses must implement neutral_param property."""
+
         class IncompleteDistortion(BaseRiskDistortion):
             def compute_weights(self, tau: torch.Tensor, param: float) -> torch.Tensor:
                 return torch.ones_like(tau)
-        
+
         with pytest.raises(TypeError):
             IncompleteDistortion()
 
     def test_subclass_must_implement_compute_weights(self) -> None:
         """Subclasses must implement compute_weights method."""
+
         class IncompleteDistortion(BaseRiskDistortion):
             @property
             def neutral_param(self) -> float:
                 return 1.0
-        
+
         with pytest.raises(TypeError):
             IncompleteDistortion()
 
@@ -294,17 +296,14 @@ class TestWangDistortion:
         beta = 0.5
         N = 8
         tau = torch.arange(0.5 / N, 1.0, 1.0 / N).unsqueeze(0)
-        
+
         # Compute expected weights using scipy, matching the implementation
         # Note: Implementation uses g(τ) = Φ(Φ⁻¹(τ) - β)
         boundaries = torch.linspace(1e-6, 1.0 - 1e-6, N + 1)
-        g_boundaries = torch.tensor([
-            stats.norm.cdf(stats.norm.ppf(float(t)) - beta)
-            for t in boundaries
-        ])
+        g_boundaries = torch.tensor([stats.norm.cdf(stats.norm.ppf(float(t)) - beta) for t in boundaries])
         expected_weights = (g_boundaries[1:] - g_boundaries[:-1]).unsqueeze(0)
         expected_weights = expected_weights / expected_weights.sum()
-        
+
         actual_weights = distortion.compute_weights(tau, beta)
         torch.testing.assert_close(actual_weights, expected_weights.float(), atol=1e-5, rtol=1e-4)
 
@@ -315,45 +314,46 @@ class TestCustomDistortion:
     def test_register_custom_distortion(self) -> None:
         """Custom distortions can be registered and retrieved."""
         from risk_models.registry import register_risk_distortion
-        
+
         @register_risk_distortion("test_custom")
         class TestCustomDistortion(BaseRiskDistortion):
             @property
             def neutral_param(self) -> float:
                 return 42.0
-            
+
             def compute_weights(self, tau: torch.Tensor, param: float) -> torch.Tensor:
                 return torch.ones_like(tau) / tau.shape[1]
-        
+
         assert "test_custom" in available_distortions()
         instance = get_risk_distortion("test_custom")
         assert instance.neutral_param == 42.0
-        
+
         # Clean up
         del RISK_DISTORTION_REGISTRY["test_custom"]
 
     def test_duplicate_registration_raises(self) -> None:
         """Registering with the same name should raise ValueError."""
         from risk_models.registry import register_risk_distortion
-        
+
         @register_risk_distortion("test_duplicate")
         class First(BaseRiskDistortion):
             @property
             def neutral_param(self) -> float:
                 return 1.0
-            
+
             def compute_weights(self, tau: torch.Tensor, param: float) -> torch.Tensor:
                 return torch.ones_like(tau)
-        
+
         with pytest.raises(ValueError, match="already registered"):
+
             @register_risk_distortion("test_duplicate")
             class Second(BaseRiskDistortion):
                 @property
                 def neutral_param(self) -> float:
                     return 2.0
-                
+
                 def compute_weights(self, tau: torch.Tensor, param: float) -> torch.Tensor:
                     return torch.zeros_like(tau)
-        
+
         # Clean up
         del RISK_DISTORTION_REGISTRY["test_duplicate"]

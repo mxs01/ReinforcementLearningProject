@@ -12,7 +12,7 @@ from risk_models.base import BaseRiskDistortion
 RISK_DISTORTION_REGISTRY: dict[str, Type[BaseRiskDistortion]] = {}
 
 
-def register_risk_distortion(name: str):
+def register_risk_distortion(name: str)->callable:
     """Decorator to register a risk distortion class.
 
     Usage:
@@ -29,11 +29,13 @@ def register_risk_distortion(name: str):
     Raises:
         ValueError: If a distortion with the same name is already registered.
     """
+
     def decorator(cls: Type[BaseRiskDistortion]) -> Type[BaseRiskDistortion]:
         if name in RISK_DISTORTION_REGISTRY:
             raise ValueError(f"Risk distortion '{name}' is already registered.")
         RISK_DISTORTION_REGISTRY[name] = cls
         return cls
+
     return decorator
 
 
@@ -51,9 +53,7 @@ def get_risk_distortion(name: str) -> BaseRiskDistortion:
     """
     if name not in RISK_DISTORTION_REGISTRY:
         available = list(RISK_DISTORTION_REGISTRY.keys())
-        raise ValueError(
-            f"Unknown risk distortion '{name}'. Available: {available}"
-        )
+        raise ValueError(f"Unknown risk distortion '{name}'. Available: {available}")
     return RISK_DISTORTION_REGISTRY[name]()
 
 

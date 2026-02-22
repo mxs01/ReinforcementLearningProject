@@ -3,8 +3,6 @@
 @description: This module defines a registry for RL agents, allowing for dynamic instantiation based on string identifiers. It includes a decorator for registering agents and a utility function to initialize agents from configurations.
 """
 
-import importlib
-import pkgutil
 from typing import Optional
 
 from configs.agents import Checkpoint, DistributionalSACAgentConfig
@@ -13,13 +11,12 @@ import torch.nn as nn
 from configs import AgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig, PPOAgentConfig
 
 from agents import AbstractAgent
-from agents import __path__ as agents_path
 
 # Registry to hold all available RL Agents
 AGENT_REGISTRY: dict[str, nn.Module] = {}
 
 
-def register_rl_agent(name: str):
+def register_rl_agent(name: str) -> callable:
     """Decorator to register a new RL Agent in the AGENT_REGISTRY.
 
     Usage:
@@ -36,11 +33,13 @@ def register_rl_agent(name: str):
     Raises:
         ValueError: If an agent with the same name is already registered.
     """
+
     def decorator(cls: type[AbstractAgent]) -> type[AbstractAgent]:
         if name in AGENT_REGISTRY:
             raise ValueError(f"Agent '{name}' is already registered.")
         AGENT_REGISTRY[name] = cls
         return cls
+
     return decorator
 
 
@@ -94,10 +93,8 @@ def init_agent(
     try:
         agent_class: type[AbstractAgent] = AGENT_REGISTRY[mode]
     except KeyError:
-        raise ValueError(
-            f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
-    agent = agent_class(agent_config=agent_config, state_dim=state_dim,
-                        action_dim=action_dim, train_env=train_env, eval_env=eval_env)
+        raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
+    agent = agent_class(agent_config=agent_config, state_dim=state_dim, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
     if checkpoint is not None:
         agent.load_checkpoint(checkpoint)
     return agent

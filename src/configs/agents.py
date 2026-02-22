@@ -64,7 +64,7 @@ class SACAgentConfig(AgentCriticConfig):
     """
 
     alpha: float = 0.2
-    hidden_sizes:list[int] = field(default_factory=lambda: [256, 256])
+    hidden_sizes: list[int] = field(default_factory=lambda: [256, 256])
     log_lower_bound: float = -5.0
     log_upper_bound: float = 2.0
     auto_alpha: bool = True

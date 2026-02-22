@@ -1,6 +1,6 @@
 """
 @fileoverview: Conditional Value-at-Risk (CVaR) distortion.
-@description: Implements upper CVaR(α) distortion for risk-sensitive policy optimization.
+@description: Implements upper CVaR(alpha) distortion for risk-sensitive policy optimization.
 """
 
 import torch
