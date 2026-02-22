@@ -1,249 +1,253 @@
-from configs.agents import AgentConfig, DistributionalSACAgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig, PPOAgentConfig
-from dataclasses import fields
-from configs import LeagueTrainingConfig
+"""
+Utility functions for creating agent configurations from CLI arguments.
+
+This module provides:
+- dataclass_from_dict(): Create dataclass instances from dicts, using only matching fields
+- add_dataclass_arguments(): Auto-generate argparse arguments from dataclass fields
+- create_agent_config(): Factory for creating agent configs
+"""
+
+from argparse import ArgumentParser
+from dataclasses import fields, MISSING
+from typing import Any, Type, TypeVar, get_origin, get_args, Union
 import logging
 
+from configs.agents import (
+    AgentConfig,
+    DistributionalSACAgentConfig,
+    SACAgentConfig,
+    TD3AgentConfig,
+    A_TD3AgentConfig,
+    PPOAgentConfig,
+)
 
-def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
-    """Utility factory method to create agent configs
+T = TypeVar("T")
+
+# Registry mapping agent type strings to their config classes
+AGENT_CONFIG_MAP: dict[str, Type[AgentConfig]] = {
+    "SAC": SACAgentConfig,
+    "TD3": TD3AgentConfig,
+    "A_TD3": A_TD3AgentConfig,
+    "DISTRIBUTIONAL_SAC": DistributionalSACAgentConfig,
+    "PPO": PPOAgentConfig,
+}
+
+
+def dataclass_from_dict(cls: Type[T], data: dict[str, Any]) -> T:
+    """Create a dataclass instance using only fields defined in the class.
+
+    Automatically extracts matching fields from the data dict and ignores the rest.
+    This eliminates the need for manual pop() calls to filter out irrelevant arguments.
 
     Args:
-            agent_type (str): Type of agent
-
-    Raises:
-            ValueError: If the agent type is unsupported
+        cls: The dataclass type to instantiate.
+        data: Dictionary containing potential field values.
 
     Returns:
-            AgentConfig: The created agent configuration
+        An instance of cls with fields populated from data.
+
+    Raises:
+        TypeError: If required fields are missing from data.
+
+    Example:
+        >>> @dataclass
+        ... class Config:
+        ...     a: int
+        ...     b: str = "default"
+        >>> dataclass_from_dict(Config, {"a": 1, "b": "hello", "c": "ignored"})
+        Config(a=1, b='hello')
     """
-    # Parse hidden_sizes from args (may be a list of ints from CLI)
-    hidden_sizes = args.pop("hidden_sizes", None)
-    lr_warmup_steps = args.pop("lr_warmup_steps", 1000)
-    # --no_normalize_rewards flag inverts to normalize_rewards=False
-    no_normalize_rewards = args.pop("no_normalize_rewards", False)
-    normalize_rewards = not no_normalize_rewards
+    valid_field_names = {f.name for f in fields(cls)}
+    filtered = {k: v for k, v in data.items() if k in valid_field_names}
+    return cls(**filtered)
 
-    if agent_type == "SAC":
-        # Pop A-TD3-specific args that may have been added by the CLI parser
-        (args.pop("adaptive_weights_actor", None),)
-        (args.pop("smoothing_coeff_beta_actor", None),)
-        (args.pop("actor_weight_xi1", None),)
-        (args.pop("actor_weight_xi2", None),)
-        (args.pop("adaptive_weights_critic", None),)
-        (args.pop("smoothing_coeff_beta_critic", None),)
-        (args.pop("critic_weight_eta1", None),)
-        (args.pop("critic_weight_eta2", None),)
-        config = SACAgentConfig(
-            agent_mode="SAC",
-            agent_filename=args.get("agent_filename", "default_sac_agent"),
-            policy_lr=args.pop("policy_lr"),
-            critic_lr=args.pop("critic_lr"),
-            tau=args.pop("tau"),
-            gamma=args.pop("gamma"),
-            alpha=args.pop("alpha", 0.2),
-            auto_alpha=args.pop("auto_alpha", True),
-            alpha_init=args.pop("alpha_init", 0.5),
-            alpha_lr=args.pop("alpha_lr", 1e-4),
-            target_entropy=args.pop("target_entropy", None),
-            log_lower_bound=args.pop("log_lower_bound", -5.0),
-            log_upper_bound=args.pop("log_upper_bound", 2.0),
-            lr_warmup_steps=lr_warmup_steps,
-            normalize_rewards=normalize_rewards,
-        )
-        if hidden_sizes is not None:
-            config.hidden_sizes = hidden_sizes
-        _caller_keys = {"buffer_size", "replay_buffer"}
-        unused_keys = set(args.keys()) - {f.name for f in fields(LeagueTrainingConfig)} - _caller_keys
-        for key in unused_keys:
-            logging.warning(f"Argument '{key}' is not used in LeagueTrainingConfig and will be ignored.")
-            args.pop(key)
-        return config
-    elif agent_type == "TD3":
-        # Pop SAC-specific args that may have been added by the CLI parser
-        args.pop("alpha", None)
-        args.pop("auto_alpha", None)
-        args.pop("alpha_init", None)
-        args.pop("alpha_lr", None)
-        args.pop("target_entropy", None)
-        args.pop("log_lower_bound", None)
-        args.pop("log_upper_bound", None)
-        # Pop A-TD3-specific args that may have been added by the CLI parser
-        (args.pop("adaptive_weights_actor", None),)
-        (args.pop("smoothing_coeff_beta_actor", None),)
-        (args.pop("actor_weight_xi1", None),)
-        (args.pop("actor_weight_xi2", None),)
-        (args.pop("adaptive_weights_critic", None),)
-        (args.pop("smoothing_coeff_beta_critic", None),)
-        (args.pop("critic_weight_eta1", None),)
-        (args.pop("critic_weight_eta2", None),)
-        config = TD3AgentConfig(
-            agent_mode="TD3",
-            agent_filename=args.get("agent_filename", "default_td3_agent"),
-            policy_lr=args.pop("policy_lr"),
-            critic_lr=args.pop("critic_lr"),
-            tau=args.pop("tau"),
-            gamma=args.pop("gamma"),
-            update_frequency=args.pop("update_frequency"),
-            exploration_noise=args.pop("exploration_noise"),
-            policy_noise=args.pop("policy_noise"),
-            noise_clip=args.pop("noise_clip"),
-        )
-        if hidden_sizes is not None:
-            config.hidden_sizes = hidden_sizes
-        _caller_keys = {"buffer_size", "replay_buffer"}
-        unused_keys = set(args.keys()) - {f.name for f in fields(LeagueTrainingConfig)} - _caller_keys
-        for key in unused_keys:
-            logging.warning(f"Argument '{key}' is not used in LeagueTrainingConfig and will be ignored.")
-            args.pop(key)
-        return config
-    elif agent_type == "A_TD3":
-        # Pop SAC-specific args that may have been added by the CLI parser
-        args.pop("alpha", None)
-        args.pop("auto_alpha", None)
-        args.pop("alpha_init", None)
-        args.pop("alpha_lr", None)
-        args.pop("target_entropy", None)
-        args.pop("log_lower_bound", None)
-        args.pop("log_upper_bound", None)
-        config = A_TD3AgentConfig(
-            agent_mode=agent_type,
-            agent_filename=args["agent_filename"],
-            policy_lr=args.pop("policy_lr"),
-            critic_lr=args.pop("critic_lr"),
-            gamma=args.pop("gamma"),
-            tau=args.pop("tau"),
-            update_frequency=args.pop("update_frequency"),
-            exploration_noise=args.pop("exploration_noise"),
-            policy_noise=args.pop("policy_noise"),
-            noise_clip=args.pop("noise_clip"),
-            adaptive_weights_actor=args.pop("adaptive_weights_actor"),
-            smoothing_coeff_beta_actor=args.pop("smoothing_coeff_beta_actor"),
-            actor_weight_xi1=args.pop("actor_weight_xi1"),
-            actor_weight_xi2=args.pop("actor_weight_xi2"),
-            adaptive_weights_critic=args.pop("adaptive_weights_critic"),
-            smoothing_coeff_beta_critic=args.pop("smoothing_coeff_beta_critic"),
-            critic_weight_eta1=args.pop("critic_weight_eta1"),
-            critic_weight_eta2=args.pop("critic_weight_eta2"),
-        )
-        if hidden_sizes is not None:
-            config.hidden_sizes = hidden_sizes
-        _caller_keys = {"buffer_size", "replay_buffer"}
-        unused_keys = set(args.keys()) - {f.name for f in fields(LeagueTrainingConfig)} - _caller_keys
-        for key in unused_keys:
-            logging.warning(f"Argument '{key}' is not used in LeagueTrainingConfig and will be ignored.")
-            args.pop(key)
-        return config
 
-    elif agent_type == "DISTRIBUTIONAL_SAC":
-        (args.pop("adaptive_weights_actor", None),)
-        (args.pop("smoothing_coeff_beta_actor", None),)
-        (args.pop("actor_weight_xi1", None),)
-        (args.pop("actor_weight_xi2", None),)
-        (args.pop("adaptive_weights_critic", None),)
-        (args.pop("smoothing_coeff_beta_critic", None),)
-        (args.pop("critic_weight_eta1", None),)
-        (args.pop("critic_weight_eta2", None),)
-        config = DistributionalSACAgentConfig(
-            agent_mode="DISTRIBUTIONAL_SAC",
-            agent_filename=args.get("agent_filename", "default_distributional_sac_agent"),
-            policy_lr=args.pop("policy_lr"),
-            critic_lr=args.pop("critic_lr"),
-            tau=args.pop("tau"),
-            gamma=args.pop("gamma"),
-            alpha=args.pop("alpha", 0.2),
-            auto_alpha=args.pop("auto_alpha", True),
-            alpha_init=args.pop("alpha_init", 0.5),
-            alpha_lr=args.pop("alpha_lr", 1e-4),
-            target_entropy=args.pop("target_entropy", None),
-            log_lower_bound=args.pop("log_lower_bound", -5.0),
-            log_upper_bound=args.pop("log_upper_bound", 2.0),
-            lr_warmup_steps=lr_warmup_steps,
-            normalize_rewards=normalize_rewards,
-            risk_distortion=args.pop("risk_distortion", "neutral"),
-            risk_param=args.pop("risk_param", 1.0),
-            risk_schedule=args.pop("risk_schedule", False),
-            risk_schedule_steps=args.pop("risk_schedule_steps", 2_000_000),
-        )
-        if hidden_sizes is not None:
-            config.hidden_sizes = hidden_sizes
-        return config
-    elif agent_type == "PPO":
-        args.pop("alpha", None)
-        args.pop("auto_alpha", None)
-        args.pop("alpha_init", None)
-        args.pop("alpha_lr", None)
-        args.pop("target_entropy", None)
-        # PPO doesn't use these, so we pop it
-        args.pop("critic_lr", None)
-        args.pop("lr_warmup_steps", None)
-        args.pop("normalize_rewards", None)
-        args.pop("tau", None)
+def _get_base_type(type_hint: Any) -> type:
+    """Extract the base type from a type hint, handling Optional and Union types.
 
-        config = PPOAgentConfig(
-            agent_mode="PPO",
-            agent_filename=args.get("agent_filename", "default_ppo_agent"),
-            policy_lr=args.pop("policy_lr"),
-            gamma=args.pop("gamma"),
-            gae_lambda=args.pop("gae_lambda", 0.95),
-            clip_eps=args.pop("clip_eps", 0.2),
-            ent_coef=args.pop("ent_coef", 0.0),
-            vf_coef=args.pop("vf_coef", 0.5),
-            ppo_epochs=args.pop("ppo_epochs", 10),
-            minibatch_size=args.pop("minibatch_size", 64),
-            max_grad_norm=args.pop("max_grad_norm", 0.5),
-            log_lower_bound=args.pop("log_lower_bound", -5.0),
-            log_upper_bound=args.pop("log_upper_bound", 2.0),
-            epsilon=args.pop("epsilon", 1e-6),
-            use_tanh_squash=args.pop("use_tanh_squash", True),
-            target_kl=args.pop("target_kl", None),
-            # --- Pink Noise ---
-            use_pink_noise=args.pop("use_pink_noise", False),
-            pink_scale=args.pop("pink_scale", 0.0),
-            pink_beta=args.pop("pink_beta", 1.0),
-            pink_scale_shoot=args.pop("pink_scale_shoot", 0.0),
-            pink_reset_on_done=args.pop("pink_reset_on_done", True),
-        )
-        if hidden_sizes is not None:
-            config.hidden_sizes = hidden_sizes
-        return config
-    elif agent_type == "PPO":
-        args.pop("alpha", None)
-        args.pop("auto_alpha", None)
-        args.pop("alpha_init", None)
-        args.pop("alpha_lr", None)
-        args.pop("target_entropy", None)
-        # PPO doesn't use these, so we pop it
-        args.pop("critic_lr", None)
-        args.pop("lr_warmup_steps", None)
-        args.pop("normalize_rewards", None)
-        args.pop("tau", None)
+    Args:
+        type_hint: A type annotation (e.g., int, Optional[float], list[int])
 
-        config = PPOAgentConfig(
-            agent_mode="PPO",
-            agent_filename=args.get("agent_filename", "default_ppo_agent"),
-            policy_lr=args.pop("policy_lr"),
-            gamma=args.pop("gamma"),
-            gae_lambda=args.pop("gae_lambda", 0.95),
-            clip_eps=args.pop("clip_eps", 0.2),
-            ent_coef=args.pop("ent_coef", 0.0),
-            vf_coef=args.pop("vf_coef", 0.5),
-            ppo_epochs=args.pop("ppo_epochs", 10),
-            minibatch_size=args.pop("minibatch_size", 64),
-            max_grad_norm=args.pop("max_grad_norm", 0.5),
-            log_lower_bound=args.pop("log_lower_bound", -5.0),
-            log_upper_bound=args.pop("log_upper_bound", 2.0),
-            epsilon=args.pop("epsilon", 1e-6),
-            use_tanh_squash=args.pop("use_tanh_squash", True),
-            target_kl=args.pop("target_kl", None),
-            # --- Pink Noise ---
-            use_pink_noise=args.pop("use_pink_noise", False),
-            pink_scale=args.pop("pink_scale", 0.0),
-            pink_beta=args.pop("pink_beta", 1.0),
-            pink_scale_shoot=args.pop("pink_scale_shoot", 0.0),
-            pink_reset_on_done=args.pop("pink_reset_on_done", True),
+    Returns:
+        The base type suitable for argparse (e.g., int, float, None for complex types)
+    """
+    origin = get_origin(type_hint)
+
+    # Handle Optional[X] which is Union[X, None]
+    if origin is Union:
+        args = get_args(type_hint)
+        # Filter out NoneType
+        non_none_args = [a for a in args if a is not type(None)]
+        if len(non_none_args) == 1:
+            return _get_base_type(non_none_args[0])
+        return None  # Complex union, can't determine single type
+
+    # Handle list[X], etc. - return None to skip type= in argparse
+    if origin is not None:
+        return None
+
+    return type_hint
+
+
+def add_dataclass_arguments(
+    parser: ArgumentParser,
+    config_cls: Type,
+    exclude: set[str] | None = None,
+    prefix: str = "",
+) -> None:
+    """Auto-generate argparse arguments from dataclass fields.
+
+    For each field in the dataclass:
+    - Uses field type for argument type
+    - Uses field default for default value
+    - Uses field.metadata["help"] for help text (falls back to "(no description)")
+    - Uses field.metadata["choices"] for argument choices (if provided)
+    - Handles bool fields as --flag (store_true) / --no_flag (store_false)
+    - Handles list fields with nargs="+"
+    - Skips fields with complex types that can't be parsed from CLI
+
+    Args:
+        parser: The ArgumentParser (or subparser) to add arguments to.
+        config_cls: The dataclass type to extract fields from.
+        exclude: Set of field names to skip (e.g., {"agent", "replay_buffer"}).
+        prefix: Optional prefix for argument names (e.g., "agent_" -> --agent_policy_lr).
+
+    Example:
+        >>> parser = ArgumentParser()
+        >>> add_dataclass_arguments(parser, SACAgentConfig, exclude={"agent_mode"})
+    """
+    exclude = exclude or set()
+
+    for f in fields(config_cls):
+        if f.name in exclude:
+            continue
+
+        arg_name = f"--{prefix}{f.name}"
+        help_text = f.metadata.get("help", "(no description)")
+        choices = f.metadata.get("choices", None)
+        
+        # Support callable choices (for lazy evaluation to avoid circular imports)
+        if callable(choices):
+            choices = choices()
+
+        # Get default value
+        if f.default is not MISSING:
+            default = f.default
+        elif f.default_factory is not MISSING:
+            default = None  # Can't easily represent factory defaults
+        else:
+            default = None  # Required field
+
+        # Determine base type
+        base_type = _get_base_type(f.type)
+
+        # Handle boolean fields specially
+        if base_type == bool:
+            # Only add if not already present (avoid duplicates from inheritance)
+            if arg_name not in [a.option_strings[0] for a in parser._actions if a.option_strings]:
+                parser.add_argument(
+                    arg_name,
+                    action="store_true",
+                    default=default if default is not None else False,
+                    help=help_text,
+                )
+                # Add --no_<name> variant to allow disabling
+                no_arg_name = f"--no_{prefix}{f.name}"
+                parser.add_argument(
+                    no_arg_name,
+                    action="store_false",
+                    dest=f"{prefix}{f.name}" if prefix else f.name,
+                    help=f"Disable {f.name}",
+                )
+        # Handle list fields
+        elif get_origin(f.type) is list:
+            inner_args = get_args(f.type)
+            inner_type = inner_args[0] if inner_args else str
+            if arg_name not in [a.option_strings[0] for a in parser._actions if a.option_strings]:
+                parser.add_argument(
+                    arg_name,
+                    type=inner_type,
+                    nargs="+",
+                    default=default,
+                    help=help_text,
+                )
+        # Handle simple types (int, float, str)
+        elif base_type in (int, float, str):
+            if arg_name not in [a.option_strings[0] for a in parser._actions if a.option_strings]:
+                kwargs = {
+                    "type": base_type,
+                    "default": default,
+                    "help": help_text,
+                }
+                if choices is not None:
+                    kwargs["choices"] = choices
+                parser.add_argument(arg_name, **kwargs)
+        # Handle Optional[simple_type]
+        elif base_type is None and get_origin(f.type) is Union:
+            # Try to get the non-None type
+            args = get_args(f.type)
+            non_none = [a for a in args if a is not type(None)]
+            if len(non_none) == 1 and non_none[0] in (int, float, str):
+                if arg_name not in [a.option_strings[0] for a in parser._actions if a.option_strings]:
+                    kwargs = {
+                        "type": non_none[0],
+                        "default": default,
+                        "help": help_text,
+                    }
+                    if choices is not None:
+                        kwargs["choices"] = choices
+                    parser.add_argument(arg_name, **kwargs)
+        # Skip complex types that can't be parsed from CLI
+        else:
+            logging.debug(f"Skipping field '{f.name}' with complex type {f.type}")
+
+
+def create_agent_config(agent_type: str, args: dict[str, Any]) -> AgentConfig:
+    """Factory method to create agent configurations from a dictionary of arguments.
+
+    Uses dataclass_from_dict() to automatically filter arguments to only those
+    defined in the corresponding agent config class.
+
+    Args:
+        agent_type: Type of agent ("SAC", "TD3", "A_TD3", "DISTRIBUTIONAL_SAC", "PPO").
+        args: Dictionary of arguments (typically from argparse).
+
+    Returns:
+        The appropriate AgentConfig subclass instance.
+
+    Raises:
+        ValueError: If agent_type is not recognized.
+
+    Example:
+        >>> args = {"policy_lr": 1e-4, "critic_lr": 3e-4, "gamma": 0.99, ...}
+        >>> config = create_agent_config("SAC", args)
+    """
+    if agent_type not in AGENT_CONFIG_MAP:
+        raise ValueError(
+            f"Unsupported agent type: {agent_type}. "
+            f"Available types: {list(AGENT_CONFIG_MAP.keys())}"
         )
-        if hidden_sizes is not None:
-            config.hidden_sizes = hidden_sizes
-        return config
-    else:
-        raise ValueError(f"Unsupported agent type: {agent_type}")
+
+    config_cls = AGENT_CONFIG_MAP[agent_type]
+
+    # Handle special argument transformations
+    args_copy = args.copy()
+
+    # Transform --no_normalize_rewards flag to normalize_rewards=False
+    if "no_normalize_rewards" in args_copy:
+        args_copy["normalize_rewards"] = not args_copy.pop("no_normalize_rewards")
+
+    # Ensure agent_mode is set
+    args_copy["agent_mode"] = agent_type
+
+    # Create config using only fields defined in the dataclass
+    return dataclass_from_dict(config_cls, args_copy)
+
+
+def get_available_agents() -> list[str]:
+    """Return list of available agent types.
+
+    Returns:
+        List of agent type strings that can be used with create_agent_config().
+    """
+    return list(AGENT_CONFIG_MAP.keys())

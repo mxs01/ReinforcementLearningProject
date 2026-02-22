@@ -4,11 +4,11 @@ Tests for configs.utils.create_agent_config factory function.
 Covers:
 - All four agent type branches (SAC, TD3, A_TD3, DISTRIBUTIONAL_SAC)
 - Unknown agent type raises ValueError
-- Cross-agent key cleanup (pop of irrelevant keys)
+- Extra keys are automatically filtered (dataclass_from_dict ignores irrelevant keys)
 - hidden_sizes override vs default
 - normalize_rewards flag inversion
 - lr_warmup_steps default and override
-- Missing required keys raise KeyError
+- Missing required keys raise TypeError (from dataclass constructor)
 - Risk-related defaults for distributional SAC
 """
 
@@ -198,10 +198,10 @@ class TestCreateATD3Config:
         assert isinstance(cfg, A_TD3AgentConfig)
 
     def test_a_td3_missing_required_key_raises(self) -> None:
-        """A_TD3 uses args['agent_filename'] (bracket access); missing it raises KeyError."""
+        """A_TD3 missing required field raises TypeError from dataclass constructor."""
         args = _a_td3_args()
         del args["agent_filename"]
-        with pytest.raises(KeyError):
+        with pytest.raises(TypeError):
             create_agent_config("A_TD3", args)
 
     def test_a_td3_hidden_sizes_override(self) -> None:
@@ -259,11 +259,13 @@ class TestCreateAgentConfigErrors:
             create_agent_config("UNKNOWN", {})
 
     def test_sac_missing_policy_lr_raises(self) -> None:
+        """SAC missing required field raises TypeError from dataclass constructor."""
         args = {"agent_filename": "test", "critic_lr": 3e-4, "tau": 0.005, "gamma": 0.99}
-        with pytest.raises(KeyError):
+        with pytest.raises(TypeError):
             create_agent_config("SAC", args)
 
     def test_td3_missing_gamma_raises(self) -> None:
+        """TD3 missing required field raises TypeError from dataclass constructor."""
         args = {"agent_filename": "test", "policy_lr": 3e-4, "critic_lr": 3e-4, "tau": 0.005}
-        with pytest.raises(KeyError):
+        with pytest.raises(TypeError):
             create_agent_config("TD3", args)
