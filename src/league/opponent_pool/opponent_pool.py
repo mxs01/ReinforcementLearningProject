@@ -18,6 +18,11 @@ from league.matchmaking import PayOffMatrix
 
 class OpponentPool:
     def __init__(self, max_pool_size: int) -> None:
+        """Opponent pool used to train a multi-agent RL system
+
+        Args:
+            max_pool_size (int): max agents buffer to sample from
+        """
         self.max_pool_size = max_pool_size
 
         self.agents: dict[int, AbstractAgent] = {}
@@ -27,17 +32,34 @@ class OpponentPool:
 
         self.milestones: set[int] = set()
         # Agents that should never be removed
+        # very important to keep weak and strong bot in the pool to prevent forgetting.
         self.never_delete: set[int] = set()
 
     @final
     def get_opponent(self, agent_id: int) -> AbstractAgent:
+        """Getter for an agent in the pool
+
+        Args:
+            agent_id (int): agent id
+
+        Raises:
+            RuntimeError: If the agent is not in the opponent pool
+
+        Returns:
+            AbstractAgent: agent instance
+        """
         if agent_id not in self._agents_ids:
-            raise RuntimeError(f"Agent id {agent_id} not found in opponent pool.")
+            raise RuntimeError(
+                f"Agent id {agent_id} not found in opponent pool.")
         return self.agents[agent_id]
 
     @final
     def get_agent_ids(self) -> list[int]:
-        """Return a copy of current agent ids to prevent external mutation."""
+        """Getter for all agent ids in the pool
+
+        Returns:
+            list[int]: list of agent ids
+        """
         return list(self._agents_ids)
 
     @final
@@ -100,15 +122,19 @@ class OpponentPool:
             RuntimeError: If all agents are marked as never_delete.
         """
         # First try: non-milestone, non-never_delete agents
-        candidates = [agent_id for agent_id in self._agents_ids if agent_id not in self.milestones and agent_id not in self.never_delete]
+        candidates = [
+            agent_id for agent_id in self._agents_ids if agent_id not in self.milestones and agent_id not in self.never_delete]
 
         if not candidates:
             # Second try: milestone agents (but not never_delete)
-            candidates = [agent_id for agent_id in self._agents_ids if agent_id in self.milestones and agent_id not in self.never_delete]
+            candidates = [
+                agent_id for agent_id in self._agents_ids if agent_id in self.milestones and agent_id not in self.never_delete]
             if not candidates:
-                raise RuntimeError("Cannot prune opponent pool: all agents are marked as never_delete. Increase max_pool_size or reduce never_delete agents.")
+                raise RuntimeError(
+                    "Cannot prune opponent pool: all agents are marked as never_delete. Increase max_pool_size or reduce never_delete agents.")
 
-        deleted_agent_id = self._select_most_redundant(candidates, payoff_matrix)
+        deleted_agent_id = self._select_most_redundant(
+            candidates, payoff_matrix)
 
         if deleted_agent_id in self.milestones:
             self.milestones.remove(deleted_agent_id)
@@ -116,12 +142,21 @@ class OpponentPool:
         self.agents.pop(deleted_agent_id)
         self._agents_ids.remove(deleted_agent_id)
         self.available_ids.add(deleted_agent_id)
-        logging.info(f"Pruned agent {deleted_agent_id} from opponent pool (redundancy-based)")
+        logging.info(
+            f"Pruned agent {deleted_agent_id} from opponent pool (redundancy-based)")
         return deleted_agent_id
 
     @staticmethod
     def _cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
-        """Cosine similarity between two vectors, returning 0 if either is zero."""
+        """utility function to compute cosine similarity between two vectors
+
+        Args:
+            a (np.ndarray): vector 1
+            b (np.ndarray): vector 2
+
+        Returns:
+            float: cosine similarity between a and b
+        """
         dot = np.dot(a, b)
         norm_a = np.linalg.norm(a)
         norm_b = np.linalg.norm(b)
@@ -130,9 +165,17 @@ class OpponentPool:
         return float(dot / (norm_a * norm_b))
 
     def _select_most_redundant(self, candidates: list[int], payoff_matrix: Optional[PayOffMatrix]) -> int:
-        """Among candidates, pick the most redundant agent using payoff matrix
-        cosine similarity. Falls back to oldest (first in list) if payoff
-        matrix is unavailable or there is only one candidate."""
+        """Select the agent to prune if, no free spaces are available. We are using cosine similarity to find 
+        a promising candidate. If none can't be deleted, we use the oldest agent, which is not in self.never_delete.
+        
+
+        Args:
+            candidates (list[int]): list of candidate agent ids to consider for pruning
+            payoff_matrix (Optional[PayOffMatrix]): payoff matrix to use for similarity computation
+
+        Returns:
+            int: the id of the agent selected for pruning
+        """
         if len(candidates) == 1 or payoff_matrix is None:
             return candidates[0]
 
