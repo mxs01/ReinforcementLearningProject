@@ -30,9 +30,18 @@ class TrainedOpponent:
         }
         filtered = {k: ckpt_dict[k] for k in allowed if k in ckpt_dict}
 
-        missing = allowed - set(filtered.keys())
-        if missing:
-            raise KeyError(f"Checkpoint at '{model_path}' is missing required keys: {sorted(missing)}. Available keys: {sorted(list(ckpt_dict.keys()))}")
+        # For inference we only require these fields.
+        required = {"agent_config", "action_dim", "state_dim"}
+        missing_required = required - set(filtered.keys())
+        if missing_required:
+            raise KeyError(
+                f"Checkpoint at '{model_path}' is missing required keys: {sorted(missing_required)}. "
+                f"Available keys: {sorted(list(ckpt_dict.keys()))}"
+            )
+
+        # Optional fields: provide defaults so Checkpoint(...) stays compatible.
+        filtered.setdefault("networks_state_dict", {})
+        filtered.setdefault("optimizers_state_dict", {})
 
         checkpoint = Checkpoint(**filtered)
 
