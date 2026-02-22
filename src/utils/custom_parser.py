@@ -105,7 +105,8 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--agent_mode", type=str, default="TD3", required=False, help="Mode of the agent. (filename without .py)")
         self.add_argument("--hidden_sizes", type=int, nargs="+", default=None, help="Hidden layer sizes for actor/critic networks. E.g. --hidden_sizes 256 256")
 
-        # Distributional SAC risk-sensitivity arguments
+        # Distributional SAC arguments
+        self.add_argument("--num_quantiles", type=int, default=32, help="Number of quantiles for the distributional critic (default: 32).")
         self.add_argument(
             "--risk_distortion",
             type=str,
@@ -265,6 +266,7 @@ class TrainingCLIParser(BaseCLIParser):
                 risk_param=args.pop("risk_param", 1.0),
                 risk_schedule=args.pop("risk_schedule", False),
                 risk_schedule_steps=args.pop("risk_schedule_steps", 2_000_000),
+                num_quantiles=args.pop("num_quantiles", 32),
             )
             if hidden_sizes is not None:
                 agent_config.hidden_sizes = hidden_sizes

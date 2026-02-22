@@ -80,7 +80,7 @@ cd "$project_dir"
 #                                     --train_from_checkpoint \
 #                                     --load_model_path src/opponents/models/SAC.pth
 
-echo "Distributional SAC with risk-seeking power distortion (eta=1.5, scheduled)"
+echo "Distributional SAC with risk-seeking power distortion (eta=1.2, 64 quantiles, gamma=0.99, scheduled over 4M steps)"
 
 singularity exec --nv --env-file .env \
                                 -B "$project_dir":/workspace \
@@ -92,7 +92,7 @@ singularity exec --nv --env-file .env \
                                     --policy_lr 0.0003 \
                                     --critic_lr 0.0003 \
                                     --tau 0.002 \
-                                    --gamma 0.995 \
+                                    --gamma 0.99 \
                                     --alpha_init 0.5 \
                                     --alpha_lr 0.0001 \
                                     --lr_warmup_steps 1000 \
@@ -105,9 +105,10 @@ singularity exec --nv --env-file .env \
                                     --main_agent_snapshot_frequency 200 \
                                     --enable_main_exploiter \
                                     --agent_mode DISTRIBUTIONAL_SAC \
+                                    --num_quantiles 64 \
                                     --risk_distortion power \
-                                    --risk_param 1.5 \
+                                    --risk_param 1.2 \
                                     --risk_schedule \
-                                    --risk_schedule_steps 2000000
+                                    --risk_schedule_steps 4000000
 
 echo DONE!
