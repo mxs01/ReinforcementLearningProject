@@ -1,5 +1,6 @@
 """
-@fileoverview: Factory Module for Dynamic RL Agent Initialization
+@fileoverview: Registry module for RL Agents. Provides a decorator to register new agents and a dynamic initialization function.
+@description: This module defines a registry for RL agents, allowing for dynamic instantiation based on string identifiers. It includes a decorator for registering agents and a utility function to initialize agents from configurations.
 """
 
 import importlib
@@ -41,6 +42,7 @@ def register_rl_agent(name: str):
         AGENT_REGISTRY[name] = cls
         return cls
     return decorator
+
 
 def transform_dict_to_agent_config(agent_dict: dict) -> AgentConfig:
     """Utility Method to transform a dictionary to an AgentConfig dataclass.
@@ -92,9 +94,10 @@ def init_agent(
     try:
         agent_class: type[AbstractAgent] = AGENT_REGISTRY[mode]
     except KeyError:
-        raise ValueError(f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
-    agent = agent_class(agent_config=agent_config, state_dim=state_dim, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
+        raise ValueError(
+            f"Agent mode '{mode}' is not recognized. Available agents: {list(AGENT_REGISTRY.keys())}")
+    agent = agent_class(agent_config=agent_config, state_dim=state_dim,
+                        action_dim=action_dim, train_env=train_env, eval_env=eval_env)
     if checkpoint is not None:
         agent.load_checkpoint(checkpoint)
     return agent
-
