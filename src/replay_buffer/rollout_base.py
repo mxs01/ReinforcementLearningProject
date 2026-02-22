@@ -9,6 +9,7 @@ from typing import Optional
 
 from collections.abc import Iterator
 
+
 class AbstractRolloutBuffer(ABC):
     @abstractmethod
     def reset(self) -> None:
