@@ -148,21 +148,15 @@ class DistributionalSAC(SACAgent):
         )
         # Internal training step counter for risk parameter scheduling.
         self._risk_train_steps: int = 0
+
         # Pre-compute and cache the risk weights tensor (recomputed when the
         # schedule changes the effective parameter).  Starts risk-neutral.
         self._cached_risk_weights: torch.Tensor = self._build_risk_weights(
             self._effective_risk_param())
 
-    # ------------------------------------------------------------------
-    # Risk-sensitive utilities
-    # ------------------------------------------------------------------
-
     def _effective_risk_param(self) -> float:
-        """Return the current risk parameter, possibly annealed by the schedule.
-
-        When ``risk_schedule`` is enabled the effective parameter linearly
-        interpolates from the mode's neutral baseline toward the configured
-        ``risk_param`` over ``risk_schedule_steps`` training steps.
+        """Compute the effective risk distortion parameter for the current training step, accounting for scheduling if enabled.
+        It linearly anneals from the neutral parameter toward the configured target over the specified number of training steps.
 
         Returns:
             float: effective risk parameter for the current training step.
@@ -179,35 +173,28 @@ class DistributionalSAC(SACAgent):
         return neutral + (target - neutral) * progress
 
     def _build_risk_weights(self, param: float) -> torch.Tensor:
-        """Build normalised quantile weights for the given distortion parameter.
-
-        The weights are used **only** in the actor objective — the critic
-        continues to learn the undistorted return distribution.
+        """Compute the risk weights for the quantile weighting
 
         Args:
-            param: the effective distortion parameter (interpretation depends on
-                ``self.agent_config.risk_distortion``).
+            param (float): the quantile parameter to scale
 
         Returns:
-            torch.Tensor: normalised weights of shape ``[1, num_quantiles]``.
+            torch.Tensor: quantile weights
         """
         return self._risk_distortion.compute_weights(self._quantile_tau, param)
 
     def _update_risk_weights(self) -> None:
-        """Recompute cached risk weights if the schedule changes the parameter.
-
-        Called once per ``_train`` invocation.  Only rebuilds the tensor when
-        the schedule is active (otherwise the weights are static).
+        """Update the risk weights, based on the effective risk parameters, if a risk scheduler is attached.
         """
         if self.agent_config.risk_schedule:
             self._cached_risk_weights = self._build_risk_weights(
                 self._effective_risk_param())
 
-    def _risk_weights_entropy(self) -> float:
-        """Shannon entropy of the current risk weight vector (in nats).
+    def _debug_risk_weights_entropy(self) -> float:
+        """Debug function to check wether risk modelling moves the distribution from neutral to risk model
 
-        A value of ``ln(N)`` corresponds to uniform / risk-neutral weights.
-        Lower values indicate more concentrated (risk-distorted) weighting.
+        Returns:
+            float: _description_
         """
         w = self._cached_risk_weights.squeeze(0)
         # Clamp to avoid log(0)
@@ -231,45 +218,6 @@ class DistributionalSAC(SACAgent):
             torch.Tensor: per-quantile Bellman targets [batch_size, num_quantiles]
         """
         return rewards + self.agent_config.gamma * (1 - dones) * next_q_values
-
-    def _compute_target_q_values(self, next_states: torch.Tensor, next_actions: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        """Compute target Q-value quantiles from the target networks.
-
-        Args:
-            next_states (torch.Tensor): batch of next states [batch_size, state_dim]
-            next_actions (torch.Tensor): batch of next actions [batch_size, action_dim]
-
-        Returns:
-            tuple[torch.Tensor, torch.Tensor]: target quantiles from each network,
-                each of shape [batch_size, num_quantiles]
-        """
-        with torch.no_grad():
-            target_q1 = self.networks["target_soft_qnet_1"](
-                next_states, next_actions)
-            target_q2 = self.networks["target_soft_qnet_2"](
-                next_states, next_actions)
-        return target_q1, target_q2
-
-    def _compute_soft_bellmann_target(self, rewards: torch.Tensor, dones: torch.Tensor, min_q_target: torch.Tensor, log_prob_next_actions: torch.Tensor) -> torch.Tensor:
-        """Compute per-quantile soft Bellman targets using learned alpha.
-
-        Delegates the r + gamma * (1 - d) * V computation to the parent's
-        _compute_bellmann_target to avoid duplicating clipping logic.
-
-        Args:
-            rewards (torch.Tensor): [batch_size, 1]
-            dones (torch.Tensor): [batch_size, 1]
-            min_q_target (torch.Tensor): [batch_size, num_quantiles] element-wise min of target quantiles
-            log_prob_next_actions (torch.Tensor): [batch_size, 1]
-
-        Returns:
-            torch.Tensor: per-quantile Bellman targets [batch_size, num_quantiles]
-        """
-        alpha = self._current_alpha().detach()
-        # Entropy bonus is scalar per sample, broadcast across quantiles
-        v_tilde = min_q_target - alpha * \
-            log_prob_next_actions  # [batch, num_quantiles]
-        return self._compute_bellmann_target(rewards=rewards, dones=dones, next_q_values=v_tilde)
 
     def _update_policy_network(self, states: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Policy network update using risk-weighted quantile Q-values.
@@ -424,7 +372,7 @@ class DistributionalSAC(SACAgent):
         Returns:
             tuple[dict, np.ndarray]: training metrics dict, TD errors for PER priority updates
         """
-        # Advance risk schedule and recompute weights if needed
+        # update the risk weights to anneal the risk distortion if a schedule is attached
         self._risk_train_steps += 1
         self._update_risk_weights()
 
@@ -440,27 +388,23 @@ class DistributionalSAC(SACAgent):
         # and use ALL its quantiles. Element-wise min would mix quantiles from
         # both networks, destroying the distributional structure and creating
         # a systematically downward-biased target that collapses Q-values.
-        mean_q1 = target_q1.mean(dim=-1, keepdim=True)  # [batch, 1]
-        mean_q2 = target_q2.mean(dim=-1, keepdim=True)  # [batch, 1]
+        mean_q1 = target_q1.mean(dim=-1, keepdim=True)
+        mean_q2 = target_q2.mean(dim=-1, keepdim=True)
+
+        # check if q1 is more pessimistic than q2 for each sample, resulting in a boolean mask of shape [batch, num_quantiles]
         use_q1 = (mean_q1 <= mean_q2).expand_as(
             target_q1)  # [batch, num_quantiles]
         q_target = torch.where(use_q1, target_q1, target_q2)
 
-        # Per-quantile soft Bellman target: [batch, num_quantiles]
-        # .detach() is defensive — all inputs are already gradient-free, but this
-        # guarantees no future refactor can accidentally leak gradients into the
-        # critic loss through the target.
         soft_bellmann_target = self._compute_soft_bellmann_target(
             rewards, dones, q_target, log_prob_next_actions).detach()
 
-        # Update critic networks and get PER priorities from the actual QR loss
         loss_q1, loss_q2, td_errors = self._update_critic_networks(
             states, actions, soft_bellmann_target, weights)
 
-        # Update policy network
         loss_p, log_prob_action = self._update_policy_network(states)
 
-        # Update entropy temperature (alpha)
+        # apply auto alpha scaling if enabled, using the log probabilities from the current policy update step
         alpha_loss, alpha = self._update_alpha(log_prob_action)
 
         # Polyak-update target networks
@@ -481,6 +425,6 @@ class DistributionalSAC(SACAgent):
             "alpha": alpha_value,
             "alpha_loss": alpha_loss_value,
             "risk_param_effective": self._effective_risk_param(),
-            "risk_weights_entropy": self._risk_weights_entropy(),
+            "risk_weights_entropy": self._debug_risk_weights_entropy(),
             "loss": (loss_q1 + loss_q2 + loss_p.item()),
         }, td_errors.cpu().numpy()

@@ -261,11 +261,11 @@ class SACAgent(AbstractActorCriticAgent):
             tuple[torch.Tensor, torch.Tensor]: target_q1_values, target_q2_values
         """
         with torch.no_grad():
-            target_q1_values = self.networks["target_soft_qnet_1"](
+            target_q1 = self.networks["target_soft_qnet_1"](
                 next_states, next_actions)
-            target_q2_values = self.networks["target_soft_qnet_2"](
+            target_q2 = self.networks["target_soft_qnet_2"](
                 next_states, next_actions)
-        return target_q1_values, target_q2_values
+        return target_q1, target_q2
 
     def _update_policy_network(self, states: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Policy network update step
