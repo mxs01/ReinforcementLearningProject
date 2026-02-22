@@ -45,7 +45,7 @@ AVAILABLE_AGENTS = ["TD3", "SAC", "A_TD3", "DISTRIBUTIONAL_SAC", "PPO"]
 ##########################################################################################
 
 ################################ Replay Buffer Constants #################################
-AVAILABLE_REPLAY_BUFFERS = ["STANDARD", "PRIORITIZED", "PER"]
+AVAILABLE_REPLAY_BUFFERS = ["STANDARD"]
 
 ##########################################################################################
 

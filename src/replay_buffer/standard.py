@@ -4,9 +4,11 @@
 
 import numpy as np
 
-from replay_buffer import AbstractReplayBuffer
+from replay_buffer.base import AbstractReplayBuffer
+from replay_buffer.registry import REPLAY_BUFFERS
 
 
+@REPLAY_BUFFERS.register("STANDARD")
 class ReplayBuffer(AbstractReplayBuffer):
     def __init__(self, buffer_size: int):
         super().__init__(buffer_size)
