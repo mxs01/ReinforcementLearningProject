@@ -1,7 +1,7 @@
 """
 @fileoverview: Rollout Buffer for PPO (on-policy).
 """
-
+import os
 import numpy as np
 import torch
 from dataclasses import dataclass
@@ -16,6 +16,7 @@ class PPORollout:
     values_old: torch.Tensor
     returns: torch.Tensor
     advantages: torch.Tensor
+    pink_noises: torch.Tensor
 
 
 class RolloutBuffer(AbstractRolloutBuffer):
@@ -50,11 +51,17 @@ class RolloutBuffer(AbstractRolloutBuffer):
 
         self.advantages = np.zeros((self.rollout_len, 1), dtype=np.float32)
         self.returns = np.zeros((self.rollout_len, 1), dtype=np.float32)
+        self.pink_noises = np.zeros((self.rollout_len, self.act_dim), dtype=np.float32)
 
-    def add(self, state, action, reward, done, log_prob, value) -> None:
+    def add(self, state, action, reward, done, log_prob, value, pink_noise=None) -> None:
         # ---- shape safety ----
         state = np.asarray(state, dtype=np.float32)
         action = np.asarray(action, dtype=np.float32).reshape(self.act_dim)
+
+        if pink_noise is None:
+            pink_noise = np.zeros((self.act_dim,), dtype=np.float32)
+        else:
+            pink_noise = np.asarray(pink_noise, dtype=np.float32).reshape(self.act_dim)
 
         reward = float(np.asarray(reward).reshape(-1)[0])
         log_prob = float(np.asarray(log_prob).reshape(-1)[0])
@@ -66,6 +73,7 @@ class RolloutBuffer(AbstractRolloutBuffer):
         self.dones[self.ptr, 0] = float(done)
         self.log_probs[self.ptr, 0] = log_prob
         self.values[self.ptr, 0] = value
+        self.pink_noises[self.ptr] = pink_noise
 
         self.ptr += 1
         if self.ptr >= self.rollout_len:
@@ -118,15 +126,30 @@ class RolloutBuffer(AbstractRolloutBuffer):
         return PPORollout(
             states=torch.tensor(self.states, device=self.device, dtype=torch.float32),
             actions=torch.tensor(self.actions, device=self.device, dtype=torch.float32),
-            log_probs_old=torch.tensor(self.log_probs, device=self.device, dtype=torch.float32),
-            values_old=torch.tensor(self.values, device=self.device, dtype=torch.float32),
-            returns=torch.tensor(self.returns, device=self.device, dtype=torch.float32),
-            advantages=torch.tensor(self.advantages, device=self.device, dtype=torch.float32),
+            log_probs_old=torch.tensor(self.log_probs[:, 0], device=self.device, dtype=torch.float32),  # <- change
+            values_old=torch.tensor(self.values[:, 0], device=self.device, dtype=torch.float32),        # <- change
+            returns=torch.tensor(self.returns[:, 0], device=self.device, dtype=torch.float32),          # <- change
+            advantages=torch.tensor(self.advantages[:, 0], device=self.device, dtype=torch.float32),    # <- change
+            pink_noises=torch.tensor(self.pink_noises, device=self.device, dtype=torch.float32),
         )
 
     def minibatches(self, batch_size: int):
         roll = self._to_torch()
         N = roll.states.shape[0]
+        # --- DEBUG: one-time shape logging ---
+        if os.environ.get("PPO_BUFFER_SHAPE_DEBUG", "0") == "1":
+            if not hasattr(self, "_logged_shapes"):
+                self._logged_shapes = True
+                print(
+                    "[PPO_BUFFER] shapes:",
+                    "states", tuple(roll.states.shape),
+                    "actions", tuple(roll.actions.shape),
+                    "log_probs_old", tuple(roll.log_probs_old.shape),
+                    "values_old", tuple(roll.values_old.shape),
+                    "returns", tuple(roll.returns.shape),
+                    "advantages", tuple(roll.advantages.shape),
+                    "pink_noises", tuple(roll.pink_noises.shape),
+                )
         idxs = torch.randperm(N, device=self.device)
         for start in range(0, N, batch_size):
             mb = idxs[start: start + batch_size]
@@ -137,4 +160,5 @@ class RolloutBuffer(AbstractRolloutBuffer):
                 "values_old": roll.values_old[mb],
                 "returns": roll.returns[mb],
                 "advantages": roll.advantages[mb],
+                "pink_noises": roll.pink_noises[mb],
             }

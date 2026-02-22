@@ -127,7 +127,6 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             agent_mode="PPO",
             agent_filename=args.get("agent_filename", "default_ppo_agent"),
             policy_lr=args.pop("policy_lr"),
-            #critic_lr=args.pop("critic_lr"),
             gamma=args.pop("gamma"),
             gae_lambda=args.pop("gae_lambda", 0.95),
             clip_eps=args.pop("clip_eps", 0.2),
@@ -141,8 +140,13 @@ def create_agent_config(agent_type: str, args: dict) -> AgentConfig:
             epsilon=args.pop("epsilon", 1e-6),
             use_tanh_squash=args.pop("use_tanh_squash", True),
             target_kl=args.pop("target_kl", None),
-            #lr_warmup_steps=lr_warmup_steps,
-            #normalize_rewards=normalize_rewards,
+
+            # --- Pink Noise ---
+            use_pink_noise=args.pop("use_pink_noise", False),
+            pink_scale=args.pop("pink_scale", 0.0),
+            pink_beta=args.pop("pink_beta", 1.0),
+            pink_scale_shoot=args.pop("pink_scale_shoot", 0.0),
+            pink_reset_on_done=args.pop("pink_reset_on_done", True),
         )
         if hidden_sizes is not None:
             config.hidden_sizes = hidden_sizes

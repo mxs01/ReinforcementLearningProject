@@ -1,11 +1,12 @@
 from typing import final, Optional, Literal, TypedDict
 from hockey.hockey_env import HockeyEnv
 import numpy as np
+import torch
 from dataclasses import dataclass
 from league.orchestrator.base import Orchestrator
 from league.orchestrator.role_wrapper import RoleWrapper, MainExploiterRole
 import os
-
+import logging
 # Default action repeats to match standard training behavior
 DEFAULT_ACTION_REPEATS = 2
 
@@ -35,7 +36,7 @@ class TransitionState:
     terminated: Optional[bool] = None
     truncated: Optional[bool] = None
     done_for_gae: Optional[bool] = None
-
+    pink_noise: np.ndarray | None = None
 
 class LeagueWorker:
     def __init__(
@@ -86,9 +87,28 @@ class LeagueWorker:
         main_agent_id = agent_id
         role_enum = self._role.role if self._role else None
         opponent_agent_id = self.get_orchestrator().get_matchmaker().sample_opponent(role_enum, agent_id=main_agent_id)[1]
+        # ===== SANITY: force fixed opponent (weak/strong or explicit id) =====
+        force = os.environ.get("LEAGUE_FORCE_OPPONENT", "").strip().lower()
+        force_id = os.environ.get("LEAGUE_FORCE_OPPONENT_ID", "").strip()
+
+        if force_id != "":
+            try:
+                opponent_agent_id = int(force_id)
+                logging.info(f"[FORCE_OPPONENT] forcing opponent_id={opponent_agent_id} (via LEAGUE_FORCE_OPPONENT_ID)")
+            except ValueError:
+                logging.warning(f"[FORCE_OPPONENT] invalid LEAGUE_FORCE_OPPONENT_ID={force_id!r} (ignored)")
+
+        elif force in ("weak", "strong"):
+            opponent_agent_id = 0 if force == "weak" else 1
+            logging.info(f"[FORCE_OPPONENT] forcing opponent_id={opponent_agent_id} ({force})")
+        # ================================================================
 
         main_agent = self._orchestrator.get_opponent_pool().get_opponent(main_agent_id)
         opponent_agent = self._orchestrator.get_opponent_pool().get_opponent(opponent_agent_id)
+
+        # --- reset temporally correlated exploration at episode start ---
+        if hasattr(main_agent, "reset_exploration"):
+            main_agent.reset_exploration()
 
         # Main agent stays in TRAIN mode for exploration during data collection!
         # Only opponent is set to eval mode (deterministic behavior)
@@ -108,15 +128,31 @@ class LeagueWorker:
             # Note: select_action returns (action, log_prob) tuple in train mode,
             # but only action array in eval mode
             action_main_result = main_agent.select_action(obs_main)
+            if isinstance(action_main_result, tuple):
+                lp = np.asarray(action_main_result[1])
+                if lp.ndim > 0 and lp.size > 1:
+                    logging.warning(f"[PPO] log_prob shape={lp.shape} (likely per-dim). You MUST sum over dims!")
 
             # Extract action array (handle both tuple and array returns)
             action_main = action_main_result[0] if isinstance(action_main_result, tuple) else action_main_result
+            # ensure numpy action for env + storage
+            if isinstance(action_main, torch.Tensor):
+                action_main_np = action_main.detach().cpu().numpy().astype(np.float32)
+            else:
+                action_main_np = np.asarray(action_main, dtype=np.float32)
 
+            action_main = action_main_np
             # PPO: store log_prob + value if available (on-policy training)
             log_prob_main = None
             value_main = None
             if isinstance(action_main_result, tuple) and len(action_main_result) >= 2:
-                log_prob_main = float(np.asarray(action_main_result[1]).reshape(-1)[0])
+                lp = action_main_result[1]
+                # robust: torch scalar / numpy scalar / python float
+                if isinstance(lp, torch.Tensor):
+                    log_prob_main = float(lp.detach().cpu().item())
+                else:
+                    log_prob_main = float(np.asarray(lp).item())
+
                 if hasattr(main_agent, "get_value"):
                     value_main = float(np.asarray(main_agent.get_value(obs_main)).reshape(-1)[0])
 
@@ -139,8 +175,23 @@ class LeagueWorker:
                 obs_opponent = self._env.obs_agent_two()
                 action_opponent_result = opponent_agent.select_action(obs_opponent)
                 action_opponent = action_opponent_result[0] if isinstance(action_opponent_result, tuple) else action_opponent_result
-
+                if isinstance(action_opponent, torch.Tensor):
+                    action_opponent = action_opponent.detach().cpu().numpy().astype(np.float32)
+                else:
+                    action_opponent = np.asarray(action_opponent, dtype=np.float32)
                 combined_action = np.hstack([action_main, action_opponent]).astype(np.float32)
+                if os.environ.get("LEAGUE_ACTION_STEP_SANITY", "0") == "1":
+                    # only log very rarely to avoid overhead
+                    if np.random.rand() < 0.001:
+                        low = np.asarray(self._env.action_space.low, dtype=np.float32).reshape(-1)
+                        high = np.asarray(self._env.action_space.high, dtype=np.float32).reshape(-1)
+                        ca = combined_action
+                        oob = np.logical_or(ca < low - 1e-6, ca > high + 1e-6)
+                        logging.info(
+                            f"[ACTION_SANITY] main_id={main_agent_id} opp_id={opponent_agent_id} "
+                            f"ca_min={ca.min():.3f} ca_max={ca.max():.3f} "
+                            f"oob_frac={oob.mean():.3f} oob_any={bool(oob.any())}"
+                        )
                 next_state, rewards, terminated, truncated, info = self._env.step(combined_action)
 
                 r_main = float(np.asarray(rewards).reshape(-1)[0])
@@ -175,17 +226,23 @@ class LeagueWorker:
             # IMPORTANT for compatibility:
             # - done (for off-policy) stays "terminated or truncated" (legacy behavior)
             # - done_for_gae is terminated-only (PPO/GAE)
+            done_for_gae = bool(terminated) 
+            pink_noise = getattr(main_agent, "last_pink_noise", None)
+            if pink_noise is not None:
+                pink_noise = np.asarray(pink_noise, dtype=np.float32).copy()
+
             transition = TransitionState(
                 state=obs_main,
                 action=action_main,
                 reward=total_reward_for_action,
                 next_state=next_state,
-                done=bool(terminated or truncated),
+                done=done,
                 log_prob=log_prob_main,
                 value=value_main,
                 terminated=bool(terminated),
                 truncated=bool(truncated),
-                done_for_gae=bool(terminated),
+                done_for_gae=done_for_gae,
+                pink_noise=pink_noise,
             )
             self._transition.append(transition)
 

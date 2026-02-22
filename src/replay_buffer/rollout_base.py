@@ -4,7 +4,7 @@
 
 from abc import ABC, abstractmethod
 import numpy as np
-
+from typing import Optional
 
 class AbstractRolloutBuffer(ABC):
     @abstractmethod
@@ -20,6 +20,7 @@ class AbstractRolloutBuffer(ABC):
         done: bool,
         log_prob: np.ndarray,
         value: np.ndarray,
+        pink_noise: Optional[np.ndarray] = None,
     ) -> None:
         raise NotImplementedError
 

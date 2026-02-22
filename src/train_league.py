@@ -4,7 +4,7 @@
 matchmaker, and agents, and starts the training process using AlphaStar-inspired
 population-based training with PFSP (Prioritized Fictitious Self-Play).
 """
-
+import sys
 import logging
 from typing import Optional
 
@@ -12,7 +12,7 @@ import os
 import numpy as np
 import torch
 
-from hockey.hockey_env import HockeyEnv_BasicOpponent
+from hockey.hockey_env import HockeyEnv_BasicOpponent, HockeyEnv
 import wandb
 
 from agents import init_agent
@@ -34,6 +34,14 @@ def _is_loggable_role(role_name: str) -> bool:
     """Return True if role should create W&B dashboard entries."""
     return role_name in {"main_agent", "main_exploiter", "league_exploiter"}
 
+def _wandb_log(data: dict, step: int, total_steps: int | None = None, main_steps: int | None = None) -> None:
+    if data is None:
+        return
+    if total_steps is not None:
+        data["total_steps"] = total_steps
+    if main_steps is not None:
+        data["main_steps"] = main_steps
+    wandb.log(data, step=step)
 
 def _logprob_consistency_check_ppo(agent, rollout_buffer, step: int, role_name: str, n: int = 256) -> None:
     """
@@ -56,13 +64,19 @@ def _logprob_consistency_check_ppo(agent, rollout_buffer, step: int, role_name: 
     st = torch.tensor(states[idx], device=agent.device, dtype=torch.float32)
     ac = torch.tensor(actions[idx], device=agent.device, dtype=torch.float32)
     lp_old = torch.tensor(logp_old[idx], device=agent.device, dtype=torch.float32)
+    lp_old = lp_old.view(-1)
 
     with torch.no_grad():
-        out = agent.evaluate_actions(st, ac)
+        pink = getattr(rollout_buffer, "pink_noises", None)
+        pnk = None
+        if pink is not None:
+            pnk = torch.tensor(pink[idx], device=agent.device, dtype=torch.float32)
+        out = agent.evaluate_actions(st, ac, pink_noises=pnk)
 
         # Support both (logp, entropy, value, dbg) and (logp, entropy, value)
         if isinstance(out, (tuple, list)) and len(out) >= 1:
             lp_new = out[0]
+            lp_new = lp_new.view(-1)
         else:
             return
 
@@ -112,7 +126,7 @@ def train_league(
     all_workers = [main_worker, *exploiter_workers]
     agent_steps = {worker.get_role().agent_id: 0 for worker in all_workers}
 
-    while total_steps < config.timesteps:
+    while (agent_steps[main_agent_id] < config.timesteps) if config.timesteps_main_only else (total_steps < config.timesteps):
         # Run episodes for all workers
         for worker in all_workers:
             agent_id = worker.get_role().agent_id
@@ -130,6 +144,12 @@ def train_league(
             total_steps += result["steps"]
             agent_steps[agent_id] += result["steps"]
             total_episodes += 1
+            # --- Consistent step axis ---
+            global_step = (
+                agent_steps[main_agent_id]
+                if config.timesteps_main_only
+                else total_steps
+            )
 
             # Log episode results
             logging.info(
@@ -142,20 +162,23 @@ def train_league(
             # main_agent, main_exploiter, league_exploiter
             role_name = worker.get_role().role.name.lower()
             if _is_loggable_role(role_name):
-                wandb.log(
+                _wandb_log(
                     {
                         f"{role_name}/episode_score": result["score_main"],
                         f"{role_name}/opponent_score": result["score_opponent"],
                         f"{role_name}/episode_steps": result["steps"],
                         f"{role_name}/win_rate": worker.get_role().win_rate,
-                        "total_steps": total_steps,
                         "total_episodes": total_episodes,
-                    }
+                    },
+                    step=global_step,
                 )
 
             if result["snapshot_taken"]:
                 logging.info(f"Snapshot taken for agent {agent_id}")
-                wandb.log({"snapshots/count": len(orchestrator.get_opponent_pool().get_agent_ids())})
+                _wandb_log(
+                    {"snapshots/count": len(orchestrator.get_opponent_pool().get_agent_ids())},
+                    step=global_step,
+                )
 
             if config.agent.agent_mode.upper() == "PPO":
                 if rollout_buffers is None:
@@ -173,6 +196,11 @@ def train_league(
                     if transition.log_prob is None or transition.value is None:
                         raise ValueError("PPO transition is missing log_prob/value. Check LeagueWorker.run_episode().")
 
+                    pink = None
+                    if agent_id == main_agent_id:
+                        # PPOAgent sets this in _select_action_train; None if disabled
+                        pink = getattr(transition, "pink_noise", None)
+
                     rollout_buffer.add(
                         state=transition.state,
                         action=transition.action,
@@ -180,11 +208,40 @@ def train_league(
                         done=getattr(transition, "done_for_gae", transition.done),
                         log_prob=transition.log_prob,
                         value=transition.value,
+                        pink_noise=pink,
                     )
 
                     last_obs_for_bootstrap = transition.next_state
                     last_terminated = bool(getattr(transition, "terminated", getattr(transition, "done_for_gae", transition.done)))
+                    # --- DEBUG: action/logp sanity on full rollout ---
+                    if os.environ.get("PPO_ACTION_SANITY", "0") == "1":
+                        summ = rollout_buffer.debug_summary()  # includes actions/log_probs min/max
+                        # log env action bounds (first 4 dims)
+                        try:
+                            low = np.asarray(worker.get_env().action_space.low, dtype=np.float32).reshape(-1)[:agent.action_dim[0]]
+                            high = np.asarray(worker.get_env().action_space.high, dtype=np.float32).reshape(-1)[:agent.action_dim[0]]
+                            env_bounds = {
+                                "env_act_low_min": float(low.min()),
+                                "env_act_low_max": float(low.max()),
+                                "env_act_high_min": float(high.min()),
+                                "env_act_high_max": float(high.max()),
+                            }
+                        except Exception:
+                            env_bounds = {}
 
+                        _wandb_log(
+                            {
+                                f"{role_name}/sanity/actions_mean": summ["actions"]["mean"],
+                                f"{role_name}/sanity/actions_std": summ["actions"]["std"],
+                                f"{role_name}/sanity/actions_min": summ["actions"]["min"],
+                                f"{role_name}/sanity/actions_max": summ["actions"]["max"],
+                                f"{role_name}/sanity/logp_mean": summ["log_probs"]["mean"],
+                                f"{role_name}/sanity/logp_min": summ["log_probs"]["min"],
+                                f"{role_name}/sanity/logp_max": summ["log_probs"]["max"],
+                                **{f"{role_name}/sanity/{k}": v for k, v in env_bounds.items()},
+                            },
+                            step=global_step,
+                        )
                     # PPO update whenever rollout buffer is full
                     if rollout_buffer.is_full():
                         if last_terminated:
@@ -198,7 +255,7 @@ def train_league(
                             _logprob_consistency_check_ppo(
                                 agent=agent,
                                 rollout_buffer=rollout_buffer,
-                                step=total_steps,
+                                step=global_step,
                                 role_name=role_name,
                                 n=256,
                             )
@@ -207,7 +264,7 @@ def train_league(
                         for epoch in range(int(agent.ppo_epochs)):
                             stop_early = False
                             for mb in rollout_buffer.minibatches(int(agent.minibatch_size)):
-                                metrics = agent.training_step_rollout(mb, step=total_steps)
+                                metrics = agent.training_step_rollout(mb, step=global_step)
                                 if agent.target_kl is not None:
                                     if metrics.get("approx_kl", 0.0) > 2.0 * float(agent.target_kl):
                                         stop_early = True
@@ -222,15 +279,17 @@ def train_league(
                         train_league._ppo_updates += 1
 
                         if _is_loggable_role(role_name):
-                            wandb.log(
+                            _wandb_log(
                                 {
                                     f"{role_name}/ppo_updates": train_league._ppo_updates,
                                     f"{role_name}/loss_policy": metrics.get("loss_policy", 0.0),
                                     f"{role_name}/loss_value": metrics.get("loss_value", 0.0),
+                                    f"{role_name}/loss_entropy": metrics.get("loss_entropy", 0.0),
+                                    f"{role_name}/loss": metrics.get("loss", 0.0),
                                     f"{role_name}/approx_kl": metrics.get("approx_kl", 0.0),
                                     f"{role_name}/clip_frac": metrics.get("clip_frac", 0.0),
-                                    "total_steps": total_steps,
-                                }
+                                },
+                                step=global_step,
                             )
             else:
                 # Add transitions to replay buffer
@@ -279,6 +338,19 @@ def train_league(
             if worker.check_exploiter_reset():
                 logging.info(f"Resetting MainExploiter {agent_id} to main agent weights")
                 main_agent = orchestrator.get_opponent_pool().get_opponent(main_agent_id)
+                # Optional: snapshot exploiter before reset so MAIN can train against the frozen exploit later
+                if getattr(config, "main_exploiter_snapshot_on_reset", False):
+                    try:
+                        orchestrator.snapshot(agent_id)
+                        logging.info(f"[LEAGUE] Snapshot taken for MAIN_EXPLOITER {agent_id} before reset")
+                        _wandb_log(
+                            {"snapshots/count": len(orchestrator.get_opponent_pool().get_agent_ids())},
+                            step=global_step,
+                            total_steps=total_steps,
+                            main_steps=agent_steps[main_agent_id],
+                        )
+                    except Exception as e:
+                        logging.warning(f"[LEAGUE] Failed to snapshot MAIN_EXPLOITER {agent_id} before reset: {e}")
                 agent.copy_weights_from(main_agent)
                 # Clear stale replay data collected under old policy to avoid
                 # distribution shift that destabilises the freshly-reset network
@@ -293,6 +365,8 @@ def train_league(
                 if evaluator is not None:
                     evaluator.update_exploiter(agent)
 
+        # Use consistent step axis for eval/checkpoint/logging
+        global_step = agent_steps[main_agent_id] if config.timesteps_main_only else total_steps
         # === EVALUATION & CHECKPOINTING (outside worker loop, only for main agent) ===
         # Track last eval/checkpoint steps to ensure we don't miss any
         if not hasattr(train_league, "_last_eval_step"):
@@ -300,11 +374,11 @@ def train_league(
             train_league._last_checkpoint_step = 0
 
         # Periodic evaluation of main agent against baselines (step-based)
-        if evaluator is not None and total_steps - train_league._last_eval_step >= config.eval_frequency and total_steps > config.warmup_steps:
-            train_league._last_eval_step = total_steps
-            logging.info(f"Running baseline evaluation at step {total_steps}...")
+        if evaluator is not None and global_step - train_league._last_eval_step >= config.eval_frequency and global_step > config.warmup_steps:
+            train_league._last_eval_step = global_step
+            logging.info(f"Running baseline evaluation at step {global_step}...")
             main_agent = orchestrator.get_opponent_pool().get_opponent(main_agent_id)
-            eval_metrics = evaluator.evaluate_all(main_agent, step=total_steps)
+            eval_metrics = evaluator.evaluate_all(main_agent, step=global_step)
 
             # Log entropy diagnostics alongside eval metrics (SAC only)
             if hasattr(main_agent, "get_entropy_diagnostics"):
@@ -312,26 +386,31 @@ def train_league(
                 for key, value in entropy_diag.items():
                     eval_metrics[f"eval/entropy/{key}"] = value
 
-            wandb.log(eval_metrics)
+            _wandb_log(eval_metrics, step=global_step, total_steps=total_steps, main_steps=agent_steps[main_agent_id])
 
             # Track best model based on strong opponent win rate
             strong_win_rate = eval_metrics.get("eval/strong/win_rate", 0.0)
             logging.info(f"Eval: weak={eval_metrics.get('eval/weak/win_rate', 0):.2%}, " f"strong={strong_win_rate:.2%}")
 
         # Save checkpoint independently (step-based)
-        if total_steps - train_league._last_checkpoint_step >= config.checkpoint_frequency and total_steps > config.warmup_steps:
-            train_league._last_checkpoint_step = total_steps
+        if global_step - train_league._last_checkpoint_step >= config.checkpoint_frequency and global_step > config.warmup_steps:
+            train_league._last_checkpoint_step = global_step
             main_agent = orchestrator.get_opponent_pool().get_opponent(main_agent_id)
-            logging.info(f"Saving checkpoint at step {total_steps}...")
+            logging.info(f"Saving checkpoint at step {global_step}...")
             main_agent.save_checkpoint_without_eval(
                 artifact_name=f"{config.agent.agent_mode}_main_agent",
-                step=total_steps,
+                step=global_step,
                 avg_eval_reward=0.0,
                 avg_eval_win_ratio=0.0,
             )
 
-        # Log league statistics periodically
-        if total_episodes % 100 == 0:
+        # Log league statistics periodically (every 100 episodes)
+        if not hasattr(train_league, "_next_elo_log_ep"):
+            train_league._next_elo_log_ep = 100
+
+        if total_episodes >= train_league._next_elo_log_ep:
+            train_league._next_elo_log_ep += 100
+
             elo_scores = {}
             for aid in orchestrator.get_opponent_pool().get_agent_ids():
                 if aid == main_agent_id:
@@ -343,7 +422,7 @@ def train_league(
                 else:
                     elo_scores[f"elo/agent_{aid}"] = orchestrator.get_matchmaker().get_elo_scorer().get_elo_score(aid)
 
-            wandb.log(elo_scores)
+            _wandb_log(elo_scores, step=global_step, total_steps=total_steps, main_steps=agent_steps[main_agent_id])
 
     logging.info(f"Training completed after {total_steps} steps and {total_episodes} episodes")
 
@@ -351,7 +430,14 @@ def train_league(
 def main() -> None:
     """Entry point for league-based training."""
     config = LeagueCLIParser().parse_to_dataclass()
-    setup_logger(config.log_level, config.file_logging)
+    level = getattr(logging, str(config.log_level).upper(), logging.INFO)
+
+    logging.basicConfig(
+        level=level,
+        format="%(asctime)s | %(name)s:%(lineno)d | %(levelname)s | %(message)s",
+        handlers=[logging.StreamHandler(sys.stderr)],
+        force=True,   # IMPORTANT: override any existing handlers (e.g. wandb)
+    )
 
     # Store CLI config as run config
     wandb.config.update(vars(config))
@@ -402,10 +488,40 @@ def main() -> None:
     elo_scorer.add_agent(strong_id)
     logging.info(f"  Strong opponent added with ID {strong_id} (never_delete=True)")
 
+    # Optional: baseline mix (MAIN only)
+    matchmaker.set_main_baseline_mix(
+        enabled=config.main_baseline_mix,
+        weak_id=weak_id,
+        strong_id=strong_id,
+        weak_pct=config.main_baseline_weak_pct,
+        strong_pct=config.main_baseline_strong_pct,
+    )
+    logging.info(
+        f"[LEAGUE] main_baseline_mix={config.main_baseline_mix} "
+        f"weak_pct={config.main_baseline_weak_pct} strong_pct={config.main_baseline_strong_pct} "
+        f"weak_id={weak_id} strong_id={strong_id}"
+    )
+
+    matchmaker.set_main_bandpass_sampling(
+        enabled=config.main_bandpass_sampling,
+        low=config.main_bandpass_low,
+        high=config.main_bandpass_high,
+        alpha=config.main_bandpass_alpha,
+    )
+    logging.info(
+        f"[LEAGUE] main_bandpass_sampling={config.main_bandpass_sampling} "
+        f"band=[{config.main_bandpass_low},{config.main_bandpass_high}] alpha={config.main_bandpass_alpha}"
+    )
+
     # Setup the Hockey environment for two-player league play
     # Direct interaction to ignore OrderEnforcing wrapper
-    train_env = HockeyEnv_BasicOpponent()
+    train_env = HockeyEnv()
     state_shape = train_env.observation_space.shape
+
+    assert train_env.action_space.shape[0] == 8, (
+        f"[LEAGUE BUG] Expected 2-player HockeyEnv with 8D action_space, got {train_env.action_space.shape}. "
+        "You are likely using HockeyEnv_BasicOpponent which only expects 4D and computes opponent internally."
+    )
 
     # Each agent controls ONE player with 4D actions (fx, fy, torque, shoot).
     # The 8D combined action for env.step() is constructed by LeagueWorker
@@ -452,9 +568,11 @@ def main() -> None:
     # Main Exploiter - focuses on finding weaknesses in the main agent
     if not config.enable_main_exploiter:
         logging.info("Main Exploiter disabled (use --enable_main_exploiter or --enable_exploiters to enable).")
+        # Ensure live exploiter sampling is disabled
+        matchmaker.set_main_live_exploiter(None, 0.0)
     else:
         logging.info("Initializing Main Exploiter...")
-        exploiter_env = HockeyEnv_BasicOpponent()
+        exploiter_env = HockeyEnv()
         main_exploiter = init_agent(
             agent_config=config.agent,
             state_dim=state_shape,
@@ -469,6 +587,23 @@ def main() -> None:
         payoff_matrix.add_agent(me_id)
         elo_scorer.add_agent(me_id)
         main_exploiter_id = me_id
+
+        # Register live exploiter probability for MAIN (disabled if avoid_live_exploiters is enabled)
+        live_pct = float(getattr(config, "main_live_exploiter_pct", 0.0))
+        if getattr(config, "main_avoid_live_exploiters", False) and live_pct > 0.0:
+            logging.warning(
+                "[LEAGUE] main_avoid_live_exploiters=True -> forcing main_live_exploiter_pct to 0.0 "
+                f"(was {live_pct})"
+            )
+            live_pct = 0.0
+
+        matchmaker.set_main_live_exploiter(
+            exploiter_id=main_exploiter_id,
+            pct=live_pct,
+        )
+        logging.info(
+            f"[LEAGUE] main_live_exploiter_pct={live_pct} exploiter_id={main_exploiter_id}"
+        )
 
         me_role = MainExploiterRole(
             agent_id=me_id,
@@ -488,7 +623,7 @@ def main() -> None:
         logging.info("League Exploiter disabled (use --enable_league_exploiter or --enable_exploiters to enable).")
     else:
         logging.info("Initializing League Exploiter...")
-        le_env = HockeyEnv_BasicOpponent()
+        le_env = HockeyEnv()
         league_exploiter = init_agent(
             agent_config=config.agent,
             state_dim=state_shape,
@@ -516,6 +651,19 @@ def main() -> None:
             action_repeats=config.action_repeats,
         )
         exploiter_workers.append(le_worker)
+
+    # --------------------------------------------
+    # Optional: MAIN avoids live exploiters
+    # --------------------------------------------
+    if config.main_avoid_live_exploiters:
+        banned = []
+        if main_exploiter_id is not None:
+            banned.append(main_exploiter_id)
+        if league_exploiter_id is not None:
+            banned.append(league_exploiter_id)
+
+        orchestrator.get_matchmaker().set_banned_for_main(banned)
+        logging.info(f"[LEAGUE] MAIN avoids live exploiters: banned_for_main={banned}")
 
     logging.info(f"League initialized with {len(opponent_pool.get_agent_ids())} agents")
 

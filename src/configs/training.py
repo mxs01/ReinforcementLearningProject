@@ -112,3 +112,16 @@ class LeagueTrainingConfig(TrainingConfig):
     enable_main_exploiter: bool = False
     enable_league_exploiter: bool = False
     disable_snapshots: bool = False
+    main_avoid_live_exploiters: bool = False
+    main_live_exploiter_pct: float = 0.0
+    main_exploiter_snapshot_on_reset: bool = False
+    timesteps_main_only: bool = False
+
+    main_baseline_mix: bool = False
+    main_baseline_weak_pct: float = 0.25
+    main_baseline_strong_pct: float = 0.15
+
+    main_bandpass_sampling: bool = False
+    main_bandpass_low: float = 0.30
+    main_bandpass_high: float = 0.70
+    main_bandpass_alpha: float = 2.0

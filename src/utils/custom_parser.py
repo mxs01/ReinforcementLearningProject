@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 import logging
 from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS, OPPONENTS_MODEL_DIR
-from configs import ReplayBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig, PPOAgentConfig, LeagueTrainingConfig, create_agent_config
+from configs import ReplayBufferConfig, RolloutBufferConfig, TrainingConfig, EvalConfig, AgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig, PPOAgentConfig, LeagueTrainingConfig, create_agent_config
 from utils.constants import DOWNLOADED_MODELS_DIR
 from dataclasses import fields
 
@@ -133,6 +133,15 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--epsilon", type=float, default=1e-6, help="Numerical epsilon (tanh/logprob stability).")
         self.add_argument("--use_tanh_squash", action="store_true", default=True, help="Use tanh squashing in PPO actor.")
         self.add_argument("--target_kl", type=float, default=None, help="Optional target KL for early stopping (PPO).")
+        # --- Pink Noise (PPO exploration) ---
+        self.add_argument("--use_pink_noise", action="store_true", default=False, help="Enable pink noise exploration for PPO (train only).")
+        self.add_argument("--pink_scale", type=float, default=0.0, help="Pink noise scale in ENV action space.")
+        self.add_argument("--pink_beta", type=float, default=1.0, help="Spectral exponent beta (1.0 ~ pink).")
+        self.add_argument("--pink_scale_shoot", type=float, default=0.0, help="Optional smaller scale for shoot dimension (last action dim).")
+        self.add_argument("--pink_reset_on_done", action="store_true", default=True, help="Reset pink noise process at episode boundaries.")
+        # optional: allow disabling reset explicitly
+        self.add_argument("--no_pink_reset_on_done", action="store_false", dest="pink_reset_on_done", help="Do not reset pink noise at episode boundaries.")
+        
         # --- opponent selection ---
         self.add_argument("--resume_path", type=str, default=None, help="Path to a local .pth checkpoint to resume training from.")
         self.add_argument("--opponent_mode", type=str, default="basic", choices=["basic", "trained", "curriculum"], help="Opponent selection mode.")
@@ -202,11 +211,11 @@ class TrainingCLIParser(BaseCLIParser):
                 critic_weight_eta2=args.pop("critic_weight_eta2"),
             )
         elif agent_mode == "PPO":
+            _ = args.pop("critic_lr", None)
             agent_config = PPOAgentConfig(
                 agent_mode=agent_mode,
                 agent_filename=args["agent_filename"],
                 policy_lr=args.pop("policy_lr"),
-                critic_lr=args.pop("critic_lr"),
                 gamma=args.pop("gamma"),
                 gae_lambda=args.pop("gae_lambda"),
                 clip_eps=args.pop("clip_eps"),
@@ -221,8 +230,13 @@ class TrainingCLIParser(BaseCLIParser):
                 use_tanh_squash=args.pop("use_tanh_squash"),
                 target_kl=args.pop("target_kl"),
                 eval_frequency=args.pop("eval_frequency"),
-                train_from_checkpoint=args.pop("train_from_checkpoint"),
-                load_model_path=args.pop("load_model_path"),
+                train_from_checkpoint=args.pop("train_from_checkpoint", False),
+                load_model_path=args.pop("load_model_path", None),
+                use_pink_noise=args.pop("use_pink_noise"),
+                pink_scale=args.pop("pink_scale"),
+                pink_beta=args.pop("pink_beta"),
+                pink_scale_shoot=args.pop("pink_scale_shoot"),
+                pink_reset_on_done=args.pop("pink_reset_on_done"),
             )
         else:
             agent_config = AgentConfig(agent_mode=agent_mode, agent_filename=args["agent_filename"])
@@ -321,14 +335,54 @@ class LeagueCLIParser(TrainingCLIParser):
         self.add_argument("--league_exploiter_min_games_before_snapshot", type=int, default=200, help="Minimum games before league exploiter snapshot.")
 
         # Baseline evaluation settings (Hockey-One-v0)
-        self.add_argument("--eval_frequency", type=int, default=10000, help="Frequency (in steps) to run baseline evaluation.")
+        #self.add_argument("--eval_frequency", type=int, default=10000, help="Frequency (in steps) to run baseline evaluation.")
 
         # League toggles
         self.add_argument("--enable_main_exploiter", action="store_true", default=False, help="Enable the main exploiter (disabled by default).")
+        self.add_argument("--main_avoid_live_exploiters", action="store_true", default=False, help="If set, the MAIN_AGENT will never be matched against live exploiters (PPO stability). Exploiters can still play against main.")
+        self.add_argument("--timesteps_main_only", action="store_true", default=False, help="If set, training stops when MAIN_AGENT reaches --timesteps (instead of counting env steps across all workers).")
         self.add_argument("--enable_league_exploiter", action="store_true", default=False, help="Enable the league exploiter (disabled by default).")
         self.add_argument("--enable_exploiters", action="store_true", default=False, help="Enable both exploiters (main and league).")
         self.add_argument("--disable_snapshots", action="store_true", default=False, help="Disable main agent snapshots.")
 
+        self.add_argument(
+            "--main_baseline_mix",
+            action="store_true",
+            default=False,
+            help="If set, MAIN_AGENT samples weak/strong baselines with fixed probabilities for stable learning signal."
+        )
+
+        self.add_argument(
+            "--main_baseline_weak_pct",
+            type=float,
+            default=0.25,
+            help="Probability that MAIN_AGENT plays vs WEAK baseline (only if --main_baseline_mix)."
+        )
+
+        self.add_argument(
+            "--main_baseline_strong_pct",
+            type=float,
+            default=0.15,
+            help="Probability that MAIN_AGENT plays vs STRONG baseline (only if --main_baseline_mix)."
+        )
+
+        self.add_argument(
+            "--main_exploiter_snapshot_on_reset",
+            action="store_true",
+            default=False,
+            help="If set, take a snapshot of the MAIN_EXPLOITER right before it resets to main weights. "
+                "This snapshot is added to the opponent pool, so MAIN can learn against it (stable, frozen).",
+        )
+        self.add_argument(
+            "--main_live_exploiter_pct",
+            type=float,
+            default=0.0,
+            help="Probability that MAIN plays against the live main_exploiter (before baseline/bandpass).",
+        )
+        self.add_argument("--main_bandpass_sampling", action="store_true", default=False, help="MAIN samples opponents mainly in a winrate band [low, high], peaked at 0.5.")
+        self.add_argument("--main_bandpass_low", type=float, default=0.30)
+        self.add_argument("--main_bandpass_high", type=float, default=0.70)
+        self.add_argument("--main_bandpass_alpha", type=float, default=2.0)
     def parse_to_dataclass(self) -> LeagueTrainingConfig:
         args = vars(self.parse_args())
         if "agent_mode" not in args or args["agent_mode"] is None:
@@ -376,6 +430,13 @@ class LeagueCLIParser(TrainingCLIParser):
             buffer_name=args.pop("replay_buffer"),
             buffer_size=args.pop("buffer_size"),
         )
+        
+        # ---- Drop args that are not fields of LeagueTrainingConfig ----
+        allowed = {f.name for f in fields(LeagueTrainingConfig)}
+        unused_keys = set(args.keys()) - allowed
+        for key in unused_keys:
+            # logging.warning(f"Argument '{key}' is not used in LeagueTrainingConfig and will be ignored.")
+            args.pop(key)
 
         return LeagueTrainingConfig(
             agent=agent_config,

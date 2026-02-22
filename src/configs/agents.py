@@ -154,6 +154,12 @@ class PPOAgentConfig(AgentConfig):
     log_upper_bound: float = 0.5
     epsilon: float = 1e-6
 
+    pink_beta: float = 1.0
+    pink_scale: float = 0.05
+    pink_scale_shoot: float = 0.02
+    pink_reset_on_done: bool = True
+
+    use_pink_noise: bool = False
     use_tanh_squash: bool = True
     target_kl: Optional[float] = None
 
