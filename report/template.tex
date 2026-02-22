@@ -37,18 +37,12 @@
 \maketitle
 
 \section{Introduction}\label{sec:intro}
-Reinforcement Learning (RL) is a powerful paradigm to leaarn control policies in high-dimensional continuous action spaces.  The goal of RL is to learn robust policies, while exploring the environment and maximizing the reward. The availability of large-scale simulation and computation enables efficient trial-and-error learning, which is crucial since deep RL consumes large amounts of data during training.
+Reinforcement Learning (RL) is a powerful paradigm to learn complex control policies in high-dimensional continuous state and action spaces. The goal of RL is to learn robust policies by iteratively exploring an environment to maximize a cumulative reward signal. So, the agent is not dependent on predefined labels and bounded to human knowledge or skill. The advances in large-scale simulation and computation efficiency have enabled the sampling-intensive training, which is crucial since deep RL consumes large amounts of data for trial-and-error learning.
+\\ \\
+In this project, we train an RL agent that learns a robust control policy for the air hockey task in the simulated laser-hockey gym environment \cite{hockey_env}. Air Hockey represents a challenging control problem because of its adversarial two-player setting, high-speed contact dynamics, and continuous action space. The agent operates in an 18-dimensional state space, which consists of the x and y position, angle, linear and angular velocity of each player, as well as the x and y position of the puck, and the time until each player automatically shoots if they hold the puck for too long. The output is a four-dimensional action vector consisting of the force in the x-direction, the force in the y-direction, torque, and a binary trigger variable for automated shooting. The objective of this game is to maximize the reward by balancing defensive blocking and offensive scoring. 
+\\ \\
+We implemented three different actor-critic methods: Soft Actor Critic (SAC) \cite{haarnoja_soft_2018}, Twin Delayed Deep Deterministic Policy Gradient (TD3) \cite{fujimoto2018:TD3} and Proximal Policy Optimization (PPO) \cite{SchulmanEtAl2017:PPO}. The algorithms allow for a broad evaluation because of the different policy types (deterministic vs. stochastic), different exploration strategies as well as the data efficiency (on-policy vs. off-policy). Specifically, each of us implemented and evaluated one of these algorithms with a significant modification. The algorithms with modifications we evaluate in this report are Distributional SAC with risk modelling \cite{huang_robust_nodate}, Asynchronous TD3 (A-TD3) \cite{wu2022td3} and Proximal Policy Optimization with Pink Noise cite.... To ensure robust generalization and mitigate the effect catastrophic forgetting, all agents are trained within a league-based self-play framework \cite{Arulkumaran_2019, huang_robust_nodate}. 
 
-
-The goal of this project is to train an RL agent, which learns a robust control policy for air hockey. Air Hockey is a challenging problem because of its adversarial two-player setting, fast-paced contact dynamics, and continuous action space. The agent observes an 18D state, which consists of the x and y position, angle, linear and angular velocity of each player, as well as the x and y position of the puck and the time until each player automatically shoots if they hold the puck for too long. The output action is a tuple consisting of the force in the x-direction, the force in the y-direction, torque, and a binary variable which indicates if an automatic shot should be triggered. The goal of this game is to maximize the reward, by blocking the opponent's shots and scoring goals. 
-
-
-We have implemented three actor-critic methods namely Proximal Policy Optimization (PPO), Twin Delayed Deep Deterministic Policy Gradient (TD3) and Soft Actor Critic (SAC). The chosen algorithms allow for a broad evaluation because of the different policy types (deterministic vs. stochastic), different exploration strategies as well as the data efficiency (on-policy vs. off-policy). 
-
-
-Each team member implements a single algorithm with a significant modification. The algorithms we evaluate in this report are Proximal Policy Optimization with Pink Noise, Asynchronous TD3 (A-TD3) and Distributional SAC with risk modelling. In addition all agents are trained with a league-based self training framework to improve robustness and mitigate catastrophic forgetting.
-
-\newpage
 \section{Methods}\label{sec:Method}
 \subsection{League-based Training}
 %We are using a multi-agent league-based system inspired by [1] and [4]. We use a league instead of
@@ -332,7 +326,15 @@ This modification introduces temporally coherent exploration while leaving the t
 \newpage %nur kurz für seiten überblick
 \section{Experimental Evaluation}\label{sec:Evaluation}
 \subsection{Pendulum Environment}\label{sec:PendulumEnv}
-alle zusammen ein plot bei dem man sieht, dass die agents lernen (standard und modification) -> 6 lines or two times three lines
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.75\linewidth]{images/ATD3/pendulum.png}
+    \caption{Sanity check in Pendulum Environment. TODO: add other methods}
+    \label{fig:pendulum}
+\end{figure}
+To validate the learning capabilities of our standard algorithms and their modifications, we first conducted sanity checks using the Pendulum-v1 environment. We used fixed hyperparameters across all algorithms because of the lower environment complexity. These parameters can be found in the README of our repository (todo: add them in readme). 
+
+The results are displayed in Fig.~\ref{fig:pendulum}: We plotted the average reward given the training steps for all three standard algorithms and the modification. Corresponding pairs are illustrated in the same color, where the modification is the dashed curve. The rewards start at step 25 000 because we used the steps before to fill up the replay buffer. the The average reward of all curves increases and roughly stays at the -245. This value stands for solved in the Pendulum environment. It could be further increased by hyperparameter tuning but we did not because we wanted to use this environment only as sanity check and wanted to focus on the main hockey environment.
 
 \subsection{Hockey Environment}\label{sec:HockeyEnv}
 todo: move paparemetrs into read me and refer to it. say that we all used the same league params. For all experiments, we set the league parameters to: warmup steps 25000, eval frequency 5000, opponent pool size 12, checkpoint frequency 50000, main agent snapshot frequency 200, and enable main exploiter...
@@ -349,11 +351,13 @@ I conducted several experiments in the league based fashion to evaluate the perf
 Fig.~\ref{fig:atd3_td3_com} demonstrates the comparison of the TD3 baseline and with A-TD3, once with and once without adaptive actor critic weighting. Both win rates against the weak and strong agent, provided by the Hockey environment, demonstrate that A-TD3 with and without weighting (purple and blue curves) outperform the basic TD3 baseline with respect to the convergence speed (Fig.~\ref{fig:atd3_td3_com}). The A-TD3 with weighting reaches in both setting a win rate of at least 0.9 in approximately one million steps, whereas the standard TD3 (red curve) required nearly two million steps. This represents a two times speed up achieved by using four parallel exploring agents. The difference between A-TD3 with and without weighting is neglible against the weak opponent. However, in the strong opponent setting weighting leads to a earlier and more stable plateau.   \\ \\
 \begin{figure}[t]
     \centering
-    \includegraphics[width=0.9\linewidth]{images/ATD3/atd3_hyperparams_notReady.png}
+    \includegraphics[width=0.9\linewidth]{images/ATD3/atd3_hyper.png}
     \caption{Hyperparameter analysis of A-TD3 (with both adaptive weighting).}
     \label{fig:atd3_hyper}
 \end{figure}
-Besides the impact of the asynchronous framework and the adaptive gradient weighting, I further analyzed chosen hyperparameters, in detail the update frequency of the policy and target network and four exploration noise - number of worker configurations, shown in Fig.~\ref{fig:atd3_hyper}. The left subplot shows the win rate against the strong opponent given the training steps for four different update frequencies: 1, 2 (default for other experiments), 10, and 30. They all reach 
+Besides the impact of the asynchronous framework and the adaptive gradient weighting, I further analyzed chosen hyperparameters, in detail the update frequency of the policy and target network and four exploration noise - number of worker configurations, shown in Fig.~\ref{fig:atd3_hyper}. The left subplot illustrates the win rate against the strong opponent given the training steps for update frequencies in $\{1,2,10,30\}$. While all configurations converge to similar win rate, an update frequency of 2 (default for TD3) yields the most efficient convergence. As the update frequency decreases (higher values), the learning is much slower. This is because the actor performs less optimization steps per transitions, so more steps are required to reach the same asymptotic level, but the training is still stable. On the other hand, an update frequency of 1 means no delayed policy update, what results in ... todo. The right subplot of Fig.~\ref{fig:atd3_hyper} demonstrates the interaction between exploration noise in $\{0.1, 0.2\}$ and the number of parallel workers $\{4, 10\}$. At a fixed worker count, the results show that an exploration noise of 0.2 significantly accelerates the convergence. The reason for this acceleration is, that the agent explores the state space faster leading to find high-reward actions earlier than with lower noise level. Furthermore, increasing the number of workers also leads to a training acceleration. however, the reason for this speed up is different. Here, more workers increase the probability that at least one parallel agent encounters an high-reward transition. Once such a transition is stored in the shared buffer, all other agents can sample this transition. So the number of workers influence the efficiency to propagate high-quality data.
+
+
 \subsubsection{PPO (Dominique Mayer)}
 
 \section{Discussion}\label{sec:Discussion}
