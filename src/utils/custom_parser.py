@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 import logging
 from utils.constants import AVAILABLE_AGENTS, AVAILABLE_LOG_LEVELS, AVAILABLE_REPLAY_BUFFERS, OPPONENTS_MODEL_DIR
+from risk_models import available_distortions
 from configs import (
     ReplayBufferConfig,
     RolloutBufferConfig,
@@ -117,7 +118,7 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument(
             "--risk_distortion",
             type=str,
-            choices=["neutral", "power", "cvar", "wang"],
+            choices=available_distortions(),
             default="neutral",
             help="Risk distortion mode for Distributional SAC actor objective. "
             "'neutral': standard expected value. "

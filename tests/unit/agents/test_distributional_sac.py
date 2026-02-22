@@ -377,7 +377,7 @@ class TestRiskDistortionInvalid:
         )
         import pytest as pt
 
-        with pt.raises(ValueError, match="Unknown risk_distortion mode"):
+        with pt.raises(ValueError, match="Unknown risk distortion"):
             DistributionalSAC(
                 agent_config=config,
                 state_dim=STATE_DIM,
