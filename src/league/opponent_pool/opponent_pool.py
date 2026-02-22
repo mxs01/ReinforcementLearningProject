@@ -99,27 +99,17 @@ class OpponentPool:
 
     @final
     def _prune_opponents(self, payoff_matrix: Optional[PayOffMatrix] = None) -> int:
-        """Prune opponents from the pool using redundancy-based selection.
+        """Prune opponents from the opponent pool using redundancy-based selection.The redundancy-based on cosine similarity of win-rate vectors in the payoff matrix, with tie-breaking based on total games played. 
 
-        When a payoff matrix is available, computes cosine similarity of
-        win-rate row vectors among pruning candidates and removes the member
-        of the most-similar pair that has played more total games (i.e. the
-        "older" duplicate whose behavioral niche is already covered by the
-        other member). This preserves diversity far better than FIFO.
-
-        Falls back to removing the oldest candidate when the payoff matrix
-        is unavailable or all similarities are zero.
-
-        Priority for removal (lowest to highest protection):
-        1. Non-milestone, non-never_delete agents (first to be removed)
-        2. Milestone agents (protected, but can be removed if no other option)
-        3. never_delete agents (never removed)
-
+            Priority:
+                1. Non-milestone, non-never_delete agents (first to be removed)
+                2. Milestone agents (protected, but can be removed if no other option)
+        Raises:
+            RuntimeError: If all agents are marked as never_delete.
         Returns:
             int: The id of the removed agent.
 
-        Raises:
-            RuntimeError: If all agents are marked as never_delete.
+
         """
         # First try: non-milestone, non-never_delete agents
         candidates = [
@@ -148,7 +138,7 @@ class OpponentPool:
 
     @staticmethod
     def _cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
-        """utility function to compute cosine similarity between two vectors
+        """utility function to compute cosine similarity between two vectors. Used to compute similarity of win-rate vectors for redundancy-based pruning in the opponent pool.
 
         Args:
             a (np.ndarray): vector 1
@@ -164,10 +154,32 @@ class OpponentPool:
             return 0.0
         return float(dot / (norm_a * norm_b))
 
+    @final
+    def _get_win_rate_vector(self, win_ratio_matrix: np.ndarray, candidates: list[int], payoff_matrix: PayOffMatrix) -> np.ndarray:
+        """Utility method to get the win rate vector
+
+        Args:
+            win_ratio_matrix (np.ndarray): win rate NxN matrix
+            candidates (list[int]): candidates to consider for pruning
+            payoff_matrix (PayOffMatrix): payoff matrix to use for mapping agent ids to matrix indices
+
+        Returns:
+            np.ndarray: map for agent id to its win rate vector
+        """
+        rows: dict[int, np.ndarray] = {}
+        for cid in candidates:
+            if cid in payoff_matrix.agent_id_to_matrix_idx:
+                # if the agent is in the payoff matrix, use its win-rate vector
+                midx = payoff_matrix.agent_id_to_matrix_idx[cid]
+                rows[cid] = win_ratio_matrix[midx, :]
+            else:
+                # if the agent is not in the payoff matrix => zero index
+                rows[cid] = np.zeros(win_ratio_matrix.shape[1])
+
     def _select_most_redundant(self, candidates: list[int], payoff_matrix: Optional[PayOffMatrix]) -> int:
         """Select the agent to prune if, no free spaces are available. We are using cosine similarity to find 
         a promising candidate. If none can't be deleted, we use the oldest agent, which is not in self.never_delete.
-        
+
 
         Args:
             candidates (list[int]): list of candidate agent ids to consider for pruning
@@ -180,20 +192,16 @@ class OpponentPool:
             return candidates[0]
 
         try:
-            win_ratio = payoff_matrix.win_ratio_matrix  # full NxN matrix
+            win_ratio = payoff_matrix.win_ratio_matrix
         except Exception:
             return candidates[0]
 
-        # Build win-rate row vectors for each candidate
-        rows: dict[int, np.ndarray] = {}
-        for cid in candidates:
-            if cid in payoff_matrix.agent_id_to_matrix_idx:
-                midx = payoff_matrix.agent_id_to_matrix_idx[cid]
-                rows[cid] = win_ratio[midx, :]
-            else:
-                rows[cid] = np.zeros(win_ratio.shape[1])
+        rows: dict[int, np.ndarray] = self._get_win_rate_vector(
+            win_ratio, candidates, payoff_matrix)
 
-        # Total games played per candidate (for tie-breaking)
+        # compute the total games to know the amount of games played.
+        # this is important if we got two agents with very similar win-rate vectors,
+        # bc. then we want to remove the older agent.
         total_games: dict[int, int] = {}
         for cid in candidates:
             if cid in payoff_matrix.agent_id_to_matrix_idx:
@@ -214,7 +222,7 @@ class OpponentPool:
                     best_pair = (ci, cj)
 
         if best_pair is None or best_sim <= 0.0:
-            # No meaningful similarity — fall back to oldest
+            # No meaningful similarity — fall back to the oldest agent (with tie-breaking)
             return candidates[0]
 
         # Remove the member of the most-similar pair with more games played

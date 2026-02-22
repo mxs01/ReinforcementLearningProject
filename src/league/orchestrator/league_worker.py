@@ -116,62 +116,64 @@ class LeagueWorker:
         if hasattr(main_agent, "reset_exploration"):
             main_agent.reset_exploration()
 
-        # Main agent stays in TRAIN mode for exploration during data collection!
-        # Only opponent is set to eval mode (deterministic behavior)
         main_agent._set_model_to_train()
         opponent_agent._set_model_to_eval()
 
         steps = 0
         while not done:
-            # Main agent (Player 1) sees the standard observation
             obs_main = state
 
-            # Get main agent's action (frozen across action_repeats)
-            # Note: select_action returns (action, log_prob) tuple in train mode,
-            # but only action array in eval mode
             action_main_result = main_agent.select_action(obs_main)
             if isinstance(action_main_result, tuple):
-                lp = action_main_result[1]
-                if lp is not None:
-                    lp_np = lp.detach().cpu().numpy() if isinstance(
-                        lp, torch.Tensor) else np.asarray(lp)
-                    if lp_np.ndim > 0 and lp_np.size > 1:
+                log_prob = action_main_result[1]
+                if log_prob is not None:
+                    if isinstance(log_prob, torch.Tensor):
+                        log_prob = log_prob.detach().cpu()
+                        log_prob_main = float(
+                            log_prob.sum().item()) if log_prob.numel() > 1 else float(log_prob.item())
+                    else:
+                        log_prob = np.asarray(log_prob)
+                        log_prob_main = float(
+                            log_prob.sum()) if log_prob.size > 1 else float(log_prob.item())
+
+                    if log_prob.ndim > 0 and log_prob.size > 1:
                         logging.warning(
-                            f"[PPO] log_prob shape={lp_np.shape} (per-dim). Will SUM over dims for joint logp.")
+                            f"[PPO] log_prob shape={log_prob.shape} (per-dim). Will SUM over dims for joint logp.")
+
             # Extract action array (handle both tuple and array returns)
-            action_main = action_main_result[0] if isinstance(
-                action_main_result, tuple) else action_main_result
-            # ensure numpy action for env + storage
+            if isinstance(action_main_result, tuple):
+                action_main = action_main_result[0]
+            else:
+                action_main = action_main_result
+
+            # Convert action to numpy array if it's a torch tensor, ensuring it's float32 for the environment
             if isinstance(action_main, torch.Tensor):
                 action_main_np = action_main.detach().cpu().numpy().astype(np.float32)
             else:
                 action_main_np = np.asarray(action_main, dtype=np.float32)
 
             action_main = action_main_np
+
             # PPO: store log_prob + value if available (on-policy training)
             log_prob_main = None
             value_main = None
             if isinstance(action_main_result, tuple) and len(action_main_result) >= 2:
-                lp = action_main_result[1]
-                if lp is None:
+                log_prob = action_main_result[1]
+                if log_prob is None:
                     log_prob_main = None
-                elif isinstance(lp, torch.Tensor):
-                    lp = lp.detach().cpu()
+                elif isinstance(log_prob, torch.Tensor):
+                    log_prob = log_prob.detach().cpu()
                     log_prob_main = float(
-                        lp.sum().item()) if lp.numel() > 1 else float(lp.item())
+                        log_prob.sum().item()) if log_prob.numel() > 1 else float(log_prob.item())
                 else:
-                    lp = np.asarray(lp)
+                    log_prob = np.asarray(log_prob)
                     log_prob_main = float(
-                        lp.sum()) if lp.size > 1 else float(lp.item())
+                        log_prob.sum()) if log_prob.size > 1 else float(log_prob.item())
 
             if log_prob_main is not None and hasattr(main_agent, "get_value"):
                 value_main = float(np.asarray(
                     main_agent.get_value(obs_main)).reshape(-1)[0])
 
-            # Step environment with both actions combined
-            # Apply action_repeats to accumulate rewards (matching standard training)
-            # The opponent re-observes and re-acts each sub-step, matching how
-            # HockeyEnv_BasicOpponent internally re-computes opponent actions every step.
             total_reward_for_action = 0.0
             total_reward_opp_for_action = 0.0
 
@@ -180,6 +182,7 @@ class LeagueWorker:
             next_state = state
             info = {}
 
+            # repeat a given action for action_repeats steps, accumulating rewards and checking for done
             for _ in range(self._action_repeats):
                 obs_opponent = self._env.obs_agent_two()
                 action_opponent_result = opponent_agent.select_action(
