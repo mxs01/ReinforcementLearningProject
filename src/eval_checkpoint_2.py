@@ -34,15 +34,23 @@ def main(prefix: Literal["eval", "test"] = "eval", agent: Optional[AbstractAgent
 
     if agent is None:
         logging.info(f"No agent provided. Downloading model from the run_path: {config.run_path}")
-        artifact_dir = download_model_artifact(
+        artifact_dir, downloaded_filename = download_model_artifact(
             artifact_name=config.agent_filename,
             run_path=config.run_path,
             tag=config.tag,
         )
-        if config.agent_filename.startswith("A_TD3"):
-            checkpoint_dict = torch.load(os.path.join(artifact_dir, f"{config.agent_filename.rsplit('-', 1)[0]}.pth"), weights_only=False, map_location=torch.device("cpu"))
-        else:
-            checkpoint_dict = torch.load(os.path.join(artifact_dir, f"{config.agent_filename}.pth"), weights_only=False)
+
+        # Derive the target filename from run_path: take the part after the last "/"
+        # and append ".pth".  E.g. "entity/project/DIST_SAC_agent-abc123.pth:v87"
+        # becomes "DIST_SAC_agent-abc123.pth:v87.pth".
+        target_filename = config.run_path.split("/")[-1] + ".pth"
+
+        original_path = os.path.join(artifact_dir, downloaded_filename)
+        target_path = os.path.join(artifact_dir, target_filename)
+        os.rename(original_path, target_path)
+        logging.info(f"Renamed '{downloaded_filename}' -> '{target_filename}'")
+
+        checkpoint_dict = torch.load(target_path, weights_only=False)
 
         # TODO: Tidy this hacky part up
         # remove step from checkpoint dict to avoid conflicts

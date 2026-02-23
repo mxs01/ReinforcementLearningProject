@@ -25,15 +25,17 @@ class TestDownloadModelArtifact:
         mock_artifact = MagicMock()
         mock_api.artifact.return_value = mock_artifact
         mock_artifact.download.return_value = "/downloaded/path"
+        mock_artifact.manifest.entries = {"model.pth": MagicMock()}
 
-        result = download_model_artifact(
+        artifact_dir, downloaded_filename = download_model_artifact(
             artifact_name="my_model",
             run_path="entity/project/run_id",
             tag="best",
         )
 
         mock_api.artifact.assert_called_once_with("entity/project/my_model:best")
-        assert result == "/downloaded/path"
+        assert artifact_dir == "/downloaded/path"
+        assert downloaded_filename == "model.pth"
 
     @patch("utils.wb.wandb")
     def test_run_path_with_only_two_parts(self, mock_wandb: MagicMock) -> None:
@@ -42,15 +44,17 @@ class TestDownloadModelArtifact:
         mock_artifact = MagicMock()
         mock_api.artifact.return_value = mock_artifact
         mock_artifact.download.return_value = "/some/dir"
+        mock_artifact.manifest.entries = {"agent.pth": MagicMock()}
 
-        result = download_model_artifact(
+        artifact_dir, downloaded_filename = download_model_artifact(
             artifact_name="agent",
             run_path="myentity/myproject",
             tag="latest",
         )
 
         mock_api.artifact.assert_called_once_with("myentity/myproject/agent:latest")
-        assert result == "/some/dir"
+        assert artifact_dir == "/some/dir"
+        assert downloaded_filename == "agent.pth"
 
     @patch("utils.wb.wandb")
     def test_run_path_with_less_than_two_parts_raises(self, mock_wandb: MagicMock) -> None:

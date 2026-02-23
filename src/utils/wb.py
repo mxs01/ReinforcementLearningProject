@@ -22,7 +22,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 logging.getLogger("urllib3.connectionpool").setLevel(logging.ERROR)
 
 
-def download_model_artifact(artifact_name: str, run_path: str, tag: str) -> str:
+def download_model_artifact(artifact_name: str, run_path: str, tag: str) -> tuple[str, str]:
     """Utility Method to download model artifact from W&B.
 
     Args:
@@ -31,7 +31,8 @@ def download_model_artifact(artifact_name: str, run_path: str, tag: str) -> str:
             tag (str): Alias tag of the artifact to download.
 
     Returns:
-            str: Path to the downloaded artifact file.
+            tuple[str, str]: (artifact_dir, downloaded_filename) — the download
+            directory and the exact filename of the downloaded file.
     """
     api = wandb.Api(timeout=60)
     logging.info(f"Downloading artifact {artifact_name}:{tag} from run {run_path}...")
@@ -47,7 +48,17 @@ def download_model_artifact(artifact_name: str, run_path: str, tag: str) -> str:
     artifact = api.artifact(artifact_path)
 
     artifact_dir = artifact.download(root=DOWNLOADED_MODELS_DIR)
-    return artifact_dir
+
+    # Get the exact filename from the artifact manifest
+    manifest_entries = list(artifact.manifest.entries.keys())
+    if len(manifest_entries) != 1:
+        raise FileNotFoundError(
+            f"Expected exactly 1 file in artifact manifest, "
+            f"found {len(manifest_entries)}: {manifest_entries}"
+        )
+    downloaded_filename = manifest_entries[0]
+
+    return artifact_dir, downloaded_filename
 
 
 # ---------------------------------------------------------------------------
