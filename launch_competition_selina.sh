@@ -6,9 +6,9 @@
 # --- Configuration ---
 THRESHOLD_TIME_WINDOW=600  
 THRESHOLD=10               
-MODEL_FILENAME="A_TD3_main_agent"
+MODEL_FILENAME="A_TD3_revived_salad"
 MODEL_DIR="./competition"
-LOG_FILE="logs/a_td3_competition_main_agent.log"
+LOG_FILE="logs/A_TD3_revived_salad.log"
 
 
 mkdir -p "logs/competition"
