@@ -67,36 +67,26 @@ AGENT_FILENAME="DISTRIBUTIONAL_SAC_main_agent-qzjmx4dc.pth"
 APPLY_CUSTOM_OPPONENT=false  # In Bash, this is just a string "true"
 OPPONENT_FILE_NAME="SAC.pth"
 
+START_VERSION=0
+END_VERSION=87
+
+
 echo "RUN PATH: $RUN_PATH"
 echo "TAG: $TAG"
 echo "AGENT FILENAME: $AGENT_FILENAME"
 
 
-# Correct Bash If-Statement
-if [ "$APPLY_CUSTOM_OPPONENT" = true ]; then
-    echo "Running with custom opponent: $OPPONENT_FILE_NAME"
-    singularity exec --nv --env-file .env \
+
+echo "Running without custom opponent"
+singularity exec --nv --env-file .env \
         -B "$project_dir":/workspace \
         --pwd /workspace \
         rl_project.simg \
-        python3 /workspace/src/eval_checkpoint_2.py \
-            --run_path "$RUN_PATH" \
-            --tag "$TAG" \
-            --agent_filename "$AGENT_FILENAME" \
-            --no_display \
-            --opponent_model_filename "$OPPONENT_FILE_NAME" \
-            --apply_custom_opponent 
-else
-    echo "Running without custom opponent"
-    singularity exec --nv --env-file .env \
-        -B "$project_dir":/workspace \
-        --pwd /workspace \
-        rl_project.simg \
-        python3 /workspace/src/eval_checkpoint_2.py \
-            --run_path "$RUN_PATH" \
-            --tag "$TAG" \
-            --agent_filename "$AGENT_FILENAME" \
-            --no_display
-fi
+        python3 /workspace/src/eval_versions.py \
+        --run_path "$RUN_PATH" \
+        --start_version $START_VERSION \
+        --end_version $END_VERSION \
+        --output_csv logs/eval_results.csv
+
 
 echo "DONE!"

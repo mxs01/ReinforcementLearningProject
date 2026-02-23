@@ -150,7 +150,7 @@ def evaluate_version(
 
 def main() -> None:
     args = parse_args()
-    setup_logger(args.log_level, file_logging=False)
+    setup_logger(args.log_level, enable_file_logging=False)
 
     logging.info(f"Batch evaluation: {args.agent_filename} from v{args.start_version} to v{args.end_version}")
     logging.info(f"Output CSV: {args.output_csv}")
