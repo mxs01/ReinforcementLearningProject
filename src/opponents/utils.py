@@ -30,4 +30,4 @@ def load_opponent_model(model_filename: str, apply_custom_opponent: bool) -> gym
         return gym.make("HockeyEnv-TrainedOpponent", disable_env_checker=True, model_path=path)
 
     else:
-        return gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
+        return gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=True)
