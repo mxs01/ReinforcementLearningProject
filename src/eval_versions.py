@@ -64,8 +64,11 @@ def parse_args() -> argparse.Namespace:
         help="Logging level (default: INFO).",
     )
     args = parser.parse_args()
+    # Strip any existing version tag (:vN) from run_path so versions are added dynamically
+    base_path = args.run_path.split(":")[0]
+    args.run_path = base_path
     # Derive agent_filename from run_path: last segment after "/"
-    args.agent_filename = args.run_path.split("/")[-1]
+    args.agent_filename = base_path.split("/")[-1]
     return args
 
 
