@@ -6,7 +6,6 @@ downloads each checkpoint, evaluates it, and writes all metrics to a CSV file.
 Usage:
     python3 src/eval_versions.py \
         --run_path "reinforcement_learningws25/HockeyRLAgent/DISTRIBUTIONAL_SAC_main_agent-qzjmx4dc.pth" \
-        --agent_filename "DISTRIBUTIONAL_SAC_main_agent-qzjmx4dc.pth" \
         --start_version 0 \
         --end_version 87 \
         --output_csv logs/eval_results.csv
@@ -49,12 +48,6 @@ def parse_args() -> argparse.Namespace:
         required=True,
         help="Base artifact path without tag, e.g. 'entity/project/artifact_name'.",
     )
-    parser.add_argument(
-        "--agent_filename",
-        type=str,
-        required=True,
-        help="W&B artifact name, e.g. 'DISTRIBUTIONAL_SAC_main_agent-qzjmx4dc.pth'.",
-    )
     parser.add_argument("--start_version", type=int, required=True, help="Start version (inclusive).")
     parser.add_argument("--end_version", type=int, required=True, help="End version (inclusive).")
     parser.add_argument(
@@ -70,7 +63,10 @@ def parse_args() -> argparse.Namespace:
         choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
         help="Logging level (default: INFO).",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    # Derive agent_filename from run_path: last segment after "/"
+    args.agent_filename = args.run_path.split("/")[-1]
+    return args
 
 
 def evaluate_version(
