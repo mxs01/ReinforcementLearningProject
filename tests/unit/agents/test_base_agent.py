@@ -270,8 +270,8 @@ class TestTrainingStepWrapper:
 
 class TestEvalWithoutEnv:
     def test_eval_without_env_returns_zeros(self, sac_agent: SACAgent) -> None:
-        """When eval_env is None, eval should return (0.0, 0.0)."""
-        avg_reward, win_ratio = sac_agent.eval(step=0, seeds=[42])
+        """When eval_env is None, eval should return (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)."""
+        avg_reward, _, _, win_ratio, _, _ = sac_agent.eval(step=0, seeds=[42])
         assert avg_reward == 0.0
         assert win_ratio == 0.0
 

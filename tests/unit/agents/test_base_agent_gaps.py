@@ -76,7 +76,7 @@ class TestEvalWithEnv:
             (state, -5.0, True, False, {"winner": -1}),
         ]
 
-        avg_reward, win_ratio = agent.eval(step=1, seeds=[42, 43])
+        avg_reward, _, _, win_ratio, _, _ = agent.eval(step=1, seeds=[42, 43])
 
         assert avg_reward == pytest.approx(2.5, abs=1e-5)  # (10 + -5) / 2
         assert win_ratio == pytest.approx(0.5, abs=1e-5)  # 1 win out of 2
@@ -138,7 +138,7 @@ class TestEvalWithEnv:
             (state, 7.0, True, False, {"winner": 1}),
         ]
 
-        avg_reward, win_ratio = agent.eval(step=1, seeds=[1, 2, 3])
+        avg_reward, _, _, win_ratio, _, _ = agent.eval(step=1, seeds=[1, 2, 3])
         assert win_ratio == pytest.approx(1.0)
         assert avg_reward == pytest.approx(5.0, abs=1e-5)
 
@@ -157,7 +157,7 @@ class TestEvalWithEnv:
             (state, 0.0, True, False, {"winner": 0}),
         ]
 
-        avg_reward, win_ratio = agent.eval(step=1, seeds=[1, 2])
+        avg_reward, _, _, win_ratio, _, _ = agent.eval(step=1, seeds=[1, 2])
         assert win_ratio == pytest.approx(0.0)
 
     def test_eval_multi_step_episode(
@@ -178,7 +178,7 @@ class TestEvalWithEnv:
             (state, 3.0, True, False, {"winner": 1}),
         ]
 
-        avg_reward, win_ratio = agent.eval(step=1, seeds=[42])
+        avg_reward, _, _, win_ratio, _, _ = agent.eval(step=1, seeds=[42])
         assert avg_reward == pytest.approx(6.0, abs=1e-5)
         assert win_ratio == pytest.approx(1.0)
 

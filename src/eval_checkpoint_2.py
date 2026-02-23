@@ -103,8 +103,8 @@ def main(prefix: Literal["eval", "test"] = "eval", agent: Optional[AbstractAgent
     else:
         logging.info("Using passed agent for evaluation.")
 
-    avg_reward, win_ratio = agent.eval(0, EVALUATION_SEEDS, prefix=prefix)
-    return avg_reward, win_ratio
+    avg_reward, median_reward, std_reward, win_ratio, draw_ratio, losses_ratio = agent.eval(0, EVALUATION_SEEDS, prefix=prefix)
+    return avg_reward, median_reward, std_reward, win_ratio, draw_ratio, losses_ratio
 
 
 if __name__ == "__main__":

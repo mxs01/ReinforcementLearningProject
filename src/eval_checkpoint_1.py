@@ -75,8 +75,8 @@ def main() -> None:
 
     agent.load_checkpoint(checkpoint=checkpoint)
 
-    avg_reward, win_ratio = agent.eval(0, EVALUATION_SEEDS)
-    return avg_reward, win_ratio
+    avg_reward, median_reward, std_reward, win_ratio, draw_ratio, losses_ratio = agent.eval(0, EVALUATION_SEEDS)
+    return avg_reward, median_reward, std_reward, win_ratio, draw_ratio, losses_ratio
 
 
 if __name__ == "__main__":

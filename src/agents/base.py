@@ -179,7 +179,7 @@ class AbstractAgent(ABC):
 
             aliases = [f"step_{step}", "latest"]
 
-            avg_eval_reward, avg_eval_win_ratio = self.eval(step=step, seeds=seeds)
+            avg_eval_reward, _, _, avg_eval_win_ratio, _, _ = self.eval(step=step, seeds=seeds)
 
             is_best_model = avg_eval_win_ratio > self._eval_win_ratio
 
@@ -372,7 +372,9 @@ class AbstractAgent(ABC):
             else:
                 logging.warning(f"Optimizer '{name}' not found in the current agent. Skipping loading its state.")
 
-    def eval(self, step: int, seeds: list[int], prefix: Literal["eval", "test"] = "eval", n_episodes: Optional[int] = None, log_every: int = 0) -> tuple[float, float]:
+    def eval(
+        self, step: int, seeds: list[int], prefix: Literal["eval", "test"] = "eval", n_episodes: Optional[int] = None, log_every: int = 0
+    ) -> tuple[float, float, float, float, float, float]:
         """Evaluate the model for step k.
 
         Args:
@@ -383,11 +385,11 @@ class AbstractAgent(ABC):
             log_every: if > 0, log per-episode line every log_every episodes; if 0, no per-episode logging
 
         Returns:
-            (avg_reward, win_ratio)
+            (avg_reward, median_reward, std_reward, win_ratio, draw_ratio, losses_ratio)
         """
         if self._eval_env is None:
             logging.info(f"Skipped evaluation in step {step} because no eval env provided.")
-            return 0.0, 0.0  # dummy values
+            return 0.0, 0.0, 0.0, 0.0, 0.0, 0.0  # dummy values
 
         # check if the network is setup properly
         self._sanity_check_networks()
@@ -446,6 +448,7 @@ class AbstractAgent(ABC):
 
             avg_reward = float(np.mean(episode_rewards_np))
             median_reward = float(np.median(episode_rewards_np))
+            std_reward = float(np.std(episode_rewards_np))
             win_ratio = float(np.sum(episode_wins_np == 1) / len(episode_wins_np))
             losses_ratio = float(np.sum(episode_wins_np == -1) / len(episode_wins_np))
             draw_ratio = float(np.sum(episode_wins_np == 0) / len(episode_wins_np))
@@ -455,6 +458,7 @@ class AbstractAgent(ABC):
                     f"{prefix}/reward": wandb.Histogram(episode_rewards_np),
                     f"{prefix}/avg_reward": avg_reward,
                     f"{prefix}/median_reward": median_reward,
+                    f"{prefix}/std_reward": std_reward,
                     f"{prefix}/win_ratio": win_ratio,
                     f"{prefix}/draw_ratio": draw_ratio,
                     f"{prefix}/losses_ratio": losses_ratio,
@@ -467,11 +471,12 @@ class AbstractAgent(ABC):
             logging.info(f"Performance over Evaluation Episodes (n={n_episodes}):")
             logging.info(f"{'Average Reward':<20}: {avg_reward:>8.2f}")
             logging.info(f"{'Median Reward':<20}: {median_reward:>8.2f}")
+            logging.info(f"{'Std Reward':<20}: {std_reward:>8.2f}")
             logging.info(f"{'Win Ratio':<20}: {win_ratio:>8.2f}")
             logging.info(f"{'Draw Ratio':<20}: {draw_ratio:>8.2f}")
             logging.info(f"{'Losses Ratio':<20}: {losses_ratio:>8.2f}")
 
-            return avg_reward, win_ratio
+            return avg_reward, median_reward, std_reward, win_ratio, draw_ratio, losses_ratio
 
         finally:
             self._set_model_to_train()

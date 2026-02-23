@@ -61,9 +61,9 @@ project_dir="$HOME/documents/ReinforcementLearningProject"
 cd "$project_dir"
 
 # Configuration
-RUN_PATH="reinforcement_learningws25/HockeyRLAgent/SAC_main_agent-jrj2dg03.pth:v2185" # <-- Run ID restored
-TAG="v2185" 
-AGENT_FILENAME="SAC_main_agent-jrj2dg03.pth" # <-- Exact W&B Artifact Name
+RUN_PATH="reinforcement_learningws25/HockeyRLAgent/DISTRIBUTIONAL_SAC_main_agent-qzjmx4dc.pth:v87" # <-- Run ID restored
+TAG="v87" 
+AGENT_FILENAME="DISTRIBUTIONAL_SAC_main_agent-qzjmx4dc.pth"
 APPLY_CUSTOM_OPPONENT=false  # In Bash, this is just a string "true"
 OPPONENT_FILE_NAME="SAC.pth"
 
