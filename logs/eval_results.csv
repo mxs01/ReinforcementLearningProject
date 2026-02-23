@@ -1,0 +1,3 @@
+model_name,version,avg_reward,median_reward,std_reward,win_ratio,draw_ratio,losses_ratio
+DISTRIBUTIONAL_SAC_main_agent-qzjmx4dc.pth:v0.pth,v0,-20.9611,-16.7547,15.0182,0.0785,0.5890,0.3325
+DISTRIBUTIONAL_SAC_main_agent-qzjmx4dc.pth:v1.pth,v1,-8.4019,-10.9242,8.2173,0.1395,0.3882,0.4723
