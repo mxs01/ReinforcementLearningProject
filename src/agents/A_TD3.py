@@ -254,8 +254,8 @@ class ATD3Agent(TD3Agent):
         with torch.no_grad():
             # target policy smoothing
             noise = (torch.randn_like(actions) * self.agent_config.policy_noise).clamp(-self.agent_config.noise_clip, self.agent_config.noise_clip)
-            # RescaleAction wrapper rescales to [-1, 1]
-            next_actions = (self.networks["target_policy"](next_states) + noise).clamp(-1, 1)
+            # RescaleAction wrapper rescales to [-2, 2]
+            next_actions = (self.networks["target_policy"](next_states) + noise).clamp(-2, 2)
 
             # clipped double q-learning
             target_q1 = self.networks["target_critic_1"](next_states, next_actions)

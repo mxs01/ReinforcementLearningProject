@@ -359,12 +359,13 @@ def train_league(
                         train_log["risk/weights_entropy"] = agent._debug_risk_weights_entropy()
                         train_log["risk/train_steps"] = agent._risk_train_steps
 
-                    _wandb_log(
-                        train_log,
-                        step=global_step,
-                        total_steps=total_steps,
-                        main_steps=agent_steps[main_agent_id],
-                    )
+                    if logging_enabled:
+                        _wandb_log(
+                            train_log,
+                            step=global_step,
+                            total_steps=total_steps,
+                            main_steps=agent_steps[main_agent_id],
+                        )
 
             # Check for MainExploiter reset
             if worker.check_exploiter_reset():

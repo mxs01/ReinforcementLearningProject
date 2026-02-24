@@ -55,7 +55,7 @@ fi
 ####
 #c) Execute your file.
 ####
-singularity exec --nv --env WANDB_API_KEY=$WANDB_API_KEY --env WANDB_MODE=$WANDB_MODE --env WANDB_DIR=$WANDB_DIR rl_project.simg $VENV_PYTHON src/train_league.py --no_display \
+singularity exec --nv --env WANDB_API_KEY=$WANDB_API_KEY --env WANDB_MODE=$WANDB_MODE --env WANDB_DIR=$WANDB_DIR rl_project.simg $VENV_PYTHON src/train_league.py TD3 --no_display \
                                     --timesteps 10000000 \
                                     --batch_size 256 \
                                     --policy_lr 0.0001 \
@@ -69,7 +69,6 @@ singularity exec --nv --env WANDB_API_KEY=$WANDB_API_KEY --env WANDB_MODE=$WANDB
                                     --checkpoint_frequency 50000 \
                                     --main_agent_snapshot_frequency 200 \
                                     --enable_main_exploiter \
-                                    --agent_mode TD3 \
                                     --update_frequency 2 \
                                     --noise_clip 0.5 \
                                     --policy_noise 0.2 \
