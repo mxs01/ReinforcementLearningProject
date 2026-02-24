@@ -6,10 +6,11 @@
 # --- Configuration ---
 THRESHOLD_TIME_WINDOW=600  
 THRESHOLD=10               
-MODEL_FILENAME="A_TD3"
+MODEL_FILENAME="DISTRIBUTIONAL_SAC_main_agent-93yrfdj4.pth"
 MODEL_DIR="./competition"
-LOG_FILE="logs/a_td3_competition_agent.log"
+LOG_FILE="logs/DISTRIBUTIONAL_SAC_main_agent-93yrfdj4.log"
 
+source .env
 
 mkdir -p "logs/competition"
 
@@ -61,7 +62,7 @@ while true; do
     python3 src/compete.py \
         --server-url "$COMPRL_SERVER_URL" \
         --server-port "$COMPRL_SERVER_PORT" \
-        --token "$COMPRL_ACCESS_TOKEN" \
+        --token "$COMPRL_ACCESS_TOKEN_TEAM" \
         --args \
         --path_downloaded_models_dir "$MODEL_DIR" \
         --model_filename "$MODEL_FILENAME" 2>&1 | tee -a "$LOG_FILE"
