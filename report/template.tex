@@ -292,7 +292,7 @@ Within this controlled framework, we systematically compare white
 different temporal correlation structures affect exploration efficiency 
 and learning stability.
 
-\newpage %nur kurz für seiten überblick
+% \newpage %nur kurz für seiten überblick
 \section{Experimental Evaluation}\label{sec:Evaluation}
 \subsection{Pendulum-v1 Sanity Check}\label{sec:PendulumEnv}
 \begin{figure}[t]
@@ -390,11 +390,13 @@ Late-Stage-Boost gegen strong opponent erwähnen.
 Bezug zum Risk-Modelling und Quantile Weighting herstellen.
 Risk-sensitive quantile weighting appears particularly helpful against the strong opponent, where avoiding low-tail outcomes and securing decisive trajectories matters.
 Betrifft eher die Robustheit gegen stärkere Gegner als die early learning-phase
+\textcolor{blue}{Der Fehler im early training kommt durch die non-stationarity von $\eta$. $\eta$ wird über 2 mio steps von 1 auf 1.5 erhöht. Ab 2 mio ist es dann stationary, was den performance boost erklärt}
 
 \paragraph{Asynchronous TD3}
 Hauptpunkt: deutlich schnellere Konvergenz.
 Async-Worker + adaptive weighting als zentrale Faktoren.  
-Betrifft der Effekt primär Speed oder auch Endperformance? 
+Betrifft der Effekt primär Speed oder auch Endperformance? \textcolor{blue}{erreichen gleiche performance nur schneller halt}
+
 
 \paragraph{PPO and Temporally Correlated Exploration}
 White vs OU vs Pink kurz einordnen.
@@ -408,10 +410,13 @@ Kein vollständiger Hyperparameter-Sweep.
 League als stark non stationary setting 
 Schwierigkeiten bei PPO
 
+\textcolor{blue}{Was meinst du mit Aussagekraft?}
+
+
 \paragraph{Conclusion}
 Choice agent depends on goal: (Speed, Robustheit, ..).
 Pro Algorithmus ein Takeaway-Satz?
-
+\textcolor{blue}{DSAC am bsten stabilität, dadurch, dass halt die ganze Distribution eines Quantils gelernt wird.}
 \newpage
 \appendix
 \section{Hyperparameter Description and Configuration}
@@ -495,7 +500,7 @@ Log Upper Bound & 2.0 & Upper bound for log standard deviation \\
 Auto Alpha & True & Enable automatic entropy temperature tuning \\
 Alpha Init & 0.5 & Initial alpha value for automatic tuning \\
 Alpha Learning Rate & 1e-4 & Learning rate for the alpha optimizer \\
-Target Entropy & None & Target entropy for auto alpha. Defaults to -0.5 * action dim \\
+Target Entropy & -2 & Target entropy for auto alpha. Defaults to -0.5 * action dim \\
 Learning Rate Warmup Steps & 1000 & Number of linear warmup steps for learning rate schedulers \\\bottomrule
 \end{tabular}
 \caption{SAC Parameters}
@@ -588,7 +593,7 @@ Target Kl & None & Target KL divergence for early stopping (PPO)\\ \bottomrule
 
 
 \section{AI Usage}
-We used AI tools only for smart autocompletion, debugging and as grammar checker (Grammerly and DeepL). No AI was used for the writing of the report.
+We used AI tools only for smart autocompletion, debugging and as grammar checker (Grammarly and DeepL). No AI was used for the writing of the report.
 \newpage
 \bibliographystyle{abbrv}
 \bibliography{main}
