@@ -40,9 +40,9 @@ ACTIVE_ENV="${CONDA_PREFIX:-$VIRTUAL_ENV}"
 echo "[$(date +'%T')] Using active environment: $ACTIVE_ENV"
 
 # --- 2. Validation (Matching your .env: COMPRL_ACCESS_TOKEN) ---
-if [ -z "${COMPRL_SERVER_URL:-}" ] || [ -z "${COMPRL_SERVER_PORT:-}" ] || [ -z "${COMPRL_ACCESS_TOKEN:-}" ]; then
+if [ -z "${COMPRL_SERVER_URL:-}" ] || [ -z "${COMPRL_SERVER_PORT:-}" ] || [ -z "${COMPRL_ACCESS_TOKEN_TEAM:-}" ]; then
     echo "Error: Required vars missing in .env."
-    echo "Check COMPRL_SERVER_URL, COMPRL_SERVER_PORT, and COMPRL_ACCESS_TOKEN."
+    echo "Check COMPRL_SERVER_URL, COMPRL_SERVER_PORT, and COMPRL_ACCESS_TOKEN_TEAM."
     exit 1
 fi
 
@@ -80,10 +80,6 @@ while true; do
     done
     termination_times=("${new_times[@]}")
 
-    if (( ${#termination_times[@]} > THRESHOLD )); then
-        echo -e "\nCRITICAL: Too many crashes (${#termination_times[@]}) in 10 minutes." | tee -a "$LOG_FILE"
-        exit 1
-    fi
 
     echo -e "\n[$(date +'%T')] Disconnected. Restarting in 20s..." | tee -a "$LOG_FILE"
     sleep 20

@@ -80,11 +80,6 @@ while true; do
     done
     termination_times=("${new_times[@]}")
 
-    if (( ${#termination_times[@]} > THRESHOLD )); then
-        echo -e "\nCRITICAL: Too many crashes (${#termination_times[@]}) in 10 minutes." | tee -a "$LOG_FILE"
-        exit 1
-    fi
-
     echo -e "\n[$(date +'%T')] Disconnected. Restarting in 20s..." | tee -a "$LOG_FILE"
     sleep 20
 done
