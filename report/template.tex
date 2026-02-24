@@ -99,47 +99,47 @@ To address this limitation, the league-based approach uses an opponent pool incl
 \subsection{Distributional SAC (Maximilian Schnitt)}
 \subsubsection{SAC}
 SAC is an actor-critic maximum entropy algorithm, which learns a stochastic policy $\pi_\theta$. Maximum entropy RL incorporates an entropy term into the objective function to keep the exploration as varied as possible. 
-\begin{equation*}
+\begin{align*}
         J(\theta) &= \sum_{t=0}^T\mathbb{E}_{s,a\sim \pi_{\theta}}\left[r(s_t, a_t) + \alpha \mathcal{H}(\pi_\theta(\cdot|s_t))\right]
-\end{equation*}
-The incorporation of the entropy term $\mathcal{H}$ simultaneously optimizes for the reward as well as the exploration for given states. We are also applying auto $\alpha$ scaling which is optimized with gradient descent towards the target entropy of $-0.5 \cdot \dim(\mathcal{A})$. The auto alpha scaling allows for different alpha values in the different phases of training, which leads to a better exploration.
+\end{align*}
+The incorporation of the entropy term $\mathcal{H}$ simultaneously optimizes for the reward as well as the exploration for given states. We also apply auto $\alpha$ scaling, which is optimized with gradient descent towards the target entropy of $-0.5 \cdot \dim(\mathcal{A})$. The auto alpha scaling allows for different alpha values in the different phases of training, which leads to better exploration.
 
 
 In terms of architecture, we keep the clipped double Q-learning to reduce the overestimation bias of the Q-values as well as soft updates of the critic networks. 
 
 \subsubsection{Distributional RL}
-Distributional RL predicts the whole distribution of future rewards, denoted as a random variable $Z$ for a given state action pair, instead of the expected value $\mathbb{E}[Z]$. The main benefit of distributional RL is that the distribution and especially quantile information can be used to extract more knowledge about the chosen action. Distributional RL allows for more expressive distribution modelling, e.g., more/less risk modelling and also tail optimization, which leads to more robust models with highly controllable risk profiles. We are optimizing the Distributional Bellman Equation
-\begin{equation*} 
+Distributional RL predicts the whole distribution of future rewards, denoted as a random variable $Z$ for a given state-action pair, instead of the expected value $\mathbb{E}[Z]$. The main benefit of distributional RL is that the distribution and especially quantile information can be used to extract more knowledge about the chosen action. Distributional RL allows for more expressive distribution modelling, e.g., more/less risk modelling and also tail optimization, which leads to more robust models with highly controllable risk profiles. We are optimizing the Distributional Bellman Equation
+\begin{align*} 
 Z(s,a) &\overset{D}{=} R(s,a) + \gamma Z(s', a') 
-\end{equation*} 
+\end{align*} 
 $\overset{D}{=}$ describes equality in the distribution.
-During optimization, we predict $n$ quantiles instead of a fixed mean output. The quantiles are thresholds that model the distributions of future rewards for a state action pair. We are optimizing the quantiles to prevent fixed boundaries as used in categorical RL.
+During optimization, we predict $n$ quantiles instead of a fixed mean output. The quantiles represent sampled points of the return distribution of future rewards for a state-action pair. We optimize the quantiles to prevent fixed boundaries as used in categorical RL.
 \subsubsection{Distributional SAC}
 Distributional SAC combines the stochastic policy estimator with the benefits of distributional RL.\\
-During optimization, we are optimizing the random variable with respect to the Bellman Operator for the reward $\mathcal{T}_R^\pi$, and the entropy $\mathcal{T}_H^\pi$ as described in \cite{ma_dsac_2025}
+During optimization, the return distribution is trained to satisfy the entropy-regularized distributional Bellman equation as described in \cite{ma_dsac_2025}.
 \begin{align*}
-    \mathcal{T}_R^\pi Z(s,a) \overset{D}{=} R(s,a) + \gamma Z(s', a') \\
-    \mathcal{T}_H^\pi Z(s,a) \overset{D}{=} \gamma \cdot\left(Z(s',a') -\alpha \log \pi (a',s')\right).
+     Z(s,a) \overset{D}{=} R(s,a) + \gamma \big(Z(s',a') - \alpha \log \pi(a'|s')\big)
 \end{align*}
-We are using quantile regression with a Huber quantile regression loss 
+We use quantile regression with a Huber quantile regression loss 
 \begin{align*}
     \mathcal{J}_Z(\theta) &= \sum_{i=0}^{N-1}\sum_{j=0}^{N-1} (\tau_{i+1}-\tau_i) \cdot \left| \tau_i - \mathbf{1}_{\delta_{ij} < 0}\right| \frac{\mathcal{L}_k(\delta_{ij})}{k},
 \end{align*}
-N is the number of quantiles, $\tau_i$ is the quantile fraction and $\mathcal{L}_k$ is the Huber quantile loss. As described in \cite{huang_robust_nodate} the indicator function asymetrically penalizes the $\tau_i$ quantile by applying distinct weights for over- and underestimation.
+N is the number of quantiles, $\tau_i$ is the quantile fraction, and $\mathcal{L}_k$ is the Huber quantile loss. As described in \cite{huang_robust_nodate}, the indicator function asymmetrically penalizes the $\tau_i$ quantile by applying distinct weights for over- and underestimation.
 
 
 The main benefit of quantile regression is that we do not need to preset fixed categories, but create them dynamically based on the density of the probability distribution. A critical aspect when using distributional RL and clipped double Q learning is the adaptation of the policy. We have two critic networks, and if we use an element-wise minimum between both networks, we are effectively mixing two distributions. This leads to a drop in expected performance. Therefore, we are computing the expected value for each quantile and using the network, which overall predicts a more pessimistic quantile, for all the quantiles. This ensures the soft Bellman target $\mathcal{T}^\pi Z$ receives a structurally valid distribution for the quantile Huber regression loss calculation.
 
-The Distributional SAC algorithm allows for more precise risk modelling as described by \cite{ma_dsac_2025} by using statistical metrics, like Power, Wang or Conditional Value at risk. We have solely focused on Power which is a smooth filter that exponentially weights the quantiles by a risk factor. 
+The Distributional SAC algorithm allows for more precise risk modelling as described by \cite{ma_dsac_2025} by using statistical metrics, like Power, Wang, or Conditional Value at Risk. We have solely focused on Power, which is a smooth filter that exponentially weights the quantiles by a risk factor. 
 \begin{align*}
     g(\tau) &= \tau^\eta.
 \end{align*}
-For $\eta>1$, the agent prefers riskier actions while $\eta<1$ leads to more conservative actions. 
-We are only applying risk modelling in the policy networks to keep the critic as close to the reality as possible. If we also apply the risk modelling to the critic, we would bias the agent to the skewed environment, which could lead to instabilities and wrong target Q values. We only apply the risk modelling to the soft update of the policy network.
+For $\eta>1$, the agent prefers riskier actions, while $\eta<1$ leads to more conservative actions. 
+We only apply risk modelling in the policy networks to keep the critic as close to reality as possible. If we also apply the risk modelling to the critic, we would bias the agent to the distorted return distribution, which could lead to instabilities and wrong target Q values. We only apply the risk modelling to the soft update of the policy network.
 \begin{align*}
     Q_{risk}(s_t, a_t) &= \sum_{i=1}^{N} w_i \cdot Z_{\tau_i}(s_t, a_t)
 \end{align*}
 The weight vector $w_{ij}$ scales the outputted quantiles and is controlled by the risk measurement we select. If we use no metric, we weight each quantile uniformly. The asymmetric approach leads to a pessimistic/optimistic actor (based on the metric and the hyperparameters) while keeping the unbiased stochasticity of the critic.
+
 \subsection{Asynchronous TD3 (A-TD3) (Selina Mail)}
 The Asynchronous Twin Delayed Deep Deterministic algorithm (A-TD3) \cite{wu2022td3} combines the stability of TD3 \cite{fujimoto2018:TD3} with the parallelized exploration capabilities of A3C \cite{mnih2016asynchronous} to accelerate convergence in high-dimensional environments. TD3 addresses the value overestimation bias of DDPG \cite{lillicrap2020continuous} through three modifications: First, it uses clipped double Q-learning, which uses the minimum value prediction of two independent critic networks for the Bellman target. Second, it implements delayed policy updates to make the targets more stationary by updating the actor network less frequently than the critic network. And third, target policy smoothing adds clipped noise to the target calculation to regularize the Q-function. A-TD3 adapts these modifications into an asynchronous architecture where multiple parallel workers interact with independent environment instances to decorrelate training data. Unlike the on-policy A3C, A-TD3 uses a shared replay buffer to store the workers transitions. \\ \\
 %\subsubsection{Background: TD3 and AC3}
@@ -307,27 +307,29 @@ The reward curves start at step 25000 because we used this initial period to fil
 
 \subsection{Hockey Environment}\label{sec:HockeyEnv}
 We conducted several experiments in the hockey environment to evaluate the agent's performance. Initial training against weak or strong opponents was followed by self-play training using pretrained agents as a starting point. However, self-training led to catastrophic forgetting. If agents specialized against themselves, the win rates against baseline opponents significantly decreased. To overcome this lack of generalization, we implemented league-based training. All of the following results utilize this framework with a shared set of parameters, documented in Table~\ref{tab:league_params}.
-\newpage
+
+
 \subsubsection{Distributional SAC (Maximilian Schnitt)}
 I thoroughly evaluated different hyperparameters and their impact on the win rate and the standard deviation of the episodic returns. 
 
-Figure \ref{fig:dsac_sac_com} shows the comparison between the standard SAC algorithm \cite{haarnoja_soft_2018} and variants of the distributional SAC \cite{huang_robust_nodate} algorithm. For the comparison I have focused on $\gamma$, which is the discount factor for future returns as well as on $\alpha_0$, which is the initial entropy weighting. A higher $\alpha_0$ leads to a stronger impact of the entropy during optimization. The pink curve in Figure \ref{fig:dsac_sac_com} additionally uses a POWER risk model with $\eta=1.5$ and a linear annealing over 2 million steps.  
+Figure \ref{fig:dsac_sac_com} shows the comparison between the standard SAC algorithm \cite{haarnoja_soft_2018} and variants of the distributional SAC (DSAC) \cite{huang_robust_nodate} algorithm. For the comparison, I have focused on $\gamma$, which is the discount factor for future returns, as well as on $\alpha_0$, which is the initial entropy weighting. A higher $\alpha_0$ leads to a stronger impact of the entropy during optimization. The pink curve in Figure \ref{fig:dsac_sac_com} additionally uses a POWER risk model with $\eta=1.5$ and a linear annealing over 2 million steps.  
 \begin{figure}[t]
     \centering
     \includegraphics[width=0.9\linewidth]{images/comparison_sac_dsac.png}
-    \caption{Performance comparison between SAC and Distributional SAC varients. The subplots in the first row show the performance w.r.t. the win rate against the weak agent (left) and the strong agent (right). The second row shows the difference w.r.t. to the standard deviation of the rewards against the weak agent (left) and the strong agent (right) }
+    \caption{Performance comparison between SAC and Distributional SAC variants. The subplots in the first row show the performance w.r.t. the win rate against the weak agent (left) and the strong agent (right). The second row shows the difference with respect to the standard deviation of the rewards against the weak agent (left) and the strong agent (right) }
     \label{fig:dsac_sac_com}
 \end{figure}
-DSAC with a power risk modelling initially underperforms regarding to the other algorithms. This behaviour can be explained by the non-stationarity introduced by the linear annealing of $\eta$ from 1.0 to 1.5 over 2 million training steps. At step 1 million the DSAC algorithm starts gaining momentum and even surpasses the other algorithms at time step 2 million. This momentum can be explained by the linearly growing $\eta$ which weights more promising quantiles with a higher weight. All algorithms perform almost similar in the long-term, because of the missing challenge of the weak basic agent.
+DSAC, with a power risk modelling, initially underperforms in comparison to the other algorithms. This behaviour can be explained by the non-stationarity introduced by the linear annealing of $\eta$ from 1.0 to 1.5 over 2 million training steps. At step 1 million, the DSAC algorithm starts gaining momentum and even surpasses the other algorithms at time step 2 million. This momentum can be explained by the linearly growing $\eta$, which weights more promising quantiles with a higher weight. As soon as $\eta=1.5$ at step 2 million, DSAC with power modelling improves faster than the other algorithms. All algorithms perform similarly in the long term because of the missing challenge of the weak basic agent.
 
-The right subplot in the first row of Figure \ref{fig:dsac_sac_com} clearly shows that the DSAC with power risk modelling outperforms the other agents against the strong opponent. While the standard SAC and DSAC without risk modelling grow almost linearly in terms of win rate, the DSAC algorithm with risk modelling starts gaining momentum at step 1.25 million and surpasses all other agents at approximately time step 2 million. This can be explained by annealed $\eta$ because quantiles with a high likelihood of large rewards are weighted stronger and therefore sampled more often. This yields a massive performance boost and leads to a win rate of $\approx 99\%$ against the strong agent after training step 2.75 million, while the other agents needed at least 4 million steps.
-
-
-Additionally we are evaluating the agents for their stability which can be described by the standard deviation on the episodic returns on an evaluation set. 
+The right subplot in the first row of Figure \ref{fig:dsac_sac_com} clearly shows that the DSAC with power risk modelling outperforms the other agents against the strong opponent. While the standard SAC and DSAC without risk modelling grow almost linearly in terms of win rate, the DSAC algorithm with risk modelling starts gaining momentum at step 1.25 million and surpasses all other agents at approximately time step 2 million. This can be explained by annealed $\eta$ because quantiles with a high likelihood of large rewards are weighted more strongly during value updates. This yields a substantial and sustained performance improvement and leads to a win rate of $\approx 99\%$ against the strong agent after training step 2.75 million, while the other agents needed at least 4 million steps.
 
 
+For the basic weak opponent, the advanced risk modelling does not make a huge difference, because of its limited strength. For stronger agents, the situation is entirely different because they have a better defense, and therefore, risky shots are needed to score a goal and gain more reward. 
 
-In both subplots of the second row (Figure \ref{fig:dsac_sac_com}), the standard deviation for DSAC with Power risk modeling initially increases before dropping below the minimum standard deviation achieved by the other agents. We are annealing $\eta$ from 1.0 to 1.5 over the first 2 million training steps. This introduces non-stationarity into the system which explains, the large volatility in early training. After we reach training step 2 million $\eta=1.5$ and the distribution becomes stationary, which leads to a drop in the standard deviation to a minimum w.r.t. the standard deviation of the other agents. This delayed gratification yields a superior policy in terms of win rate and standard deviation. 
+
+Another aspect of a well-trained agent is its robustness and stability. We use the standard deviation of the rewards for played episodes on an evaluation set. 
+
+Both subplots of the second row (Figure \ref{fig:dsac_sac_com}), the standard deviation for DSAC with Power risk modeling initially increases before dropping below the minimum standard deviation achieved by the other agents. We anneal $\eta$ from 1.0 to 1.5 over the first 2 million training steps. This introduces non-stationarity into the system, which explains the large volatility in early training. After training step 2 million, $\eta$ has reached 1.5 and the return distribution becomes stationary, which leads to a drop in the standard deviation. The DSAC agent with risk modelling reaches the lowest standard deviation among the evaluated agents, which underlines the robustness and superiority of the learned policy. 
 
 \subsubsection{A-TD3 (Selina Mail)}
 %I conducted several experiments in the league based fashion to evaluate the performance of the A-TD3 algorithm. First, I evaluated the performance of the TD3 baseline against A-TD3 without and adaptive actor and critic weighting. Second, I analyzed the influence of the hyperparameters update frequency, number of workers, policy noise and exploration noise (welche davon??) on the A-TD3 agent with both actor and critic weighting. For each experiment, I set TD3 and A-TD3 parameters to: policy lr 0.0001, critic lr 0.0003, tau 0.002, gamma 0.99, action repeats 2, update frequency 2, noise clip 0.5, policy noise 0.2, exploration noise 0.1, if not stated otherwise. For A-TD3, I chose the default number of workers to 4, the smoothing coefficient to 0.99 and the truncation factors to 0.5 and 1.5 respectively. For example, if the legend says 'update frequency 10', them this is the hyperparameter I vary in this experiment while the others are fixed to their mentioned default values.  \\ \\
