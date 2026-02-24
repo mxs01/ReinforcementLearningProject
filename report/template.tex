@@ -12,6 +12,8 @@
 \usepackage{graphicx}
 \usepackage{lipsum}
 \usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{caption}
 
 \usepackage{geometry}
 \geometry{left=2.8cm,right=2.8cm,top=2.6cm,bottom=2.6cm}
@@ -37,11 +39,11 @@
 \maketitle
 
 \section{Introduction}\label{sec:intro}
-Reinforcement Learning (RL) is a powerful paradigm to learn complex control policies in high-dimensional continuous state and action spaces. The goal of RL is to learn robust policies by iteratively exploring an environment to maximize a cumulative reward signal. So, the agent is not dependent on predefined labels and bounded to human knowledge or skill. The advances in large-scale simulation and computation efficiency have enabled the sampling-intensive training, which is crucial since deep RL consumes large amounts of data for trial-and-error learning.
+Reinforcement Learning (RL) is a powerful paradigm to learn complex control policies in high-dimensional continuous state and action spaces by exploring an environment to maximize a cumulative rewards. Advances in large-scale simulation and computation efficiency have enabled sampling-intensive training, which is crucial since deep RL consumes large amounts of data for trial-and-error learning.
 \\ \\
-In this project, we train an RL agent that learns a robust control policy for the air hockey task in the simulated laser-hockey gym environment \cite{hockey_env}. Air Hockey represents a challenging control problem because of its adversarial two-player setting, high-speed contact dynamics, and continuous action space. The agent operates in an 18-dimensional state space, which consists of the x and y position, angle, linear and angular velocity of each player, as well as the x and y position of the puck, and the time until each player automatically shoots if they hold the puck for too long. The output is a four-dimensional action vector consisting of the force in the x-direction, the force in the y-direction, torque, and a binary trigger variable for automated shooting. The objective of this game is to maximize the reward by balancing defensive blocking and offensive scoring. 
+In this project, we train RL agents for the air hockey task in the simulated laser-hockey gym environment \cite{hockey_env}. Air Hockey represents a challenging control problem because of its adversarial two-player setting, high-speed contact dynamics, and continuous action space. The agent operates in an 18-dimensional state space, which consists of the x and y position, angle, linear and angular velocity of each player, as well as the x and y position of the puck, and the time until each player automatically shoots if they hold the puck for too long. The output is a four-dimensional action vector consisting of the force in the x-direction, the force in the y-direction, torque, and a binary trigger variable for automated shooting. The objective of this game is to maximize the reward by balancing defensive blocking and offensive scoring. 
 \\ \\
-We implemented three different actor-critic methods: Soft Actor Critic (SAC) \cite{haarnoja_soft_2018}, Twin Delayed Deep Deterministic Policy Gradient (TD3) \cite{fujimoto2018:TD3} and Proximal Policy Optimization (PPO) \cite{SchulmanEtAl2017:PPO}. The algorithms allow for a broad evaluation because of the different policy types (deterministic vs. stochastic), different exploration strategies as well as the data efficiency (on-policy vs. off-policy). Specifically, each of us implemented and evaluated one of these algorithms with a significant modification. The algorithms with modifications we evaluate in this report are Distributional SAC with risk modelling \cite{huang_robust_nodate}, Asynchronous TD3 (A-TD3) \cite{wu2022td3} and Proximal Policy Optimization with Pink Noise cite.... To ensure robust generalization and mitigate the effect catastrophic forgetting, all agents are trained within a league-based self-play framework \cite{Arulkumaran_2019, huang_robust_nodate}. 
+We implemented three different actor-critic methods: Soft Actor Critic (SAC) \cite{haarnoja_soft_2018}, Twin Delayed Deep Deterministic Policy Gradient (TD3) \cite{fujimoto2018:TD3} and Proximal Policy Optimization (PPO) \cite{SchulmanEtAl2017:PPO}. The algorithms allow for a broad evaluation because of the different policy types (deterministic vs. stochastic), different exploration strategies as well as the data efficiency (on-policy vs. off-policy). Specifically, each of us implemented and evaluated one of these algorithms with a significant modification. The algorithms with modifications we evaluate in this report are Distributional SAC with risk modelling \cite{huang_robust_nodate}, Asynchronous TD3 (A-TD3) \cite{wu2022td3} and Proximal Policy Optimization with a systematic study of exploration noise, including temporally correlated pink noise inspired by \cite{eberhard2023pink}. These methods address continuous action spaces by using two function approximators with separate weights: The critic estimates the value function of the current policy by minimizing the temporal difference error. The actor represents the agent's policy and updates its parameters in the direction suggested by the critic to maximize the expected return. To ensure robust generalization and mitigate the effect catastrophic forgetting, all agents are trained within a league-based self-play framework \cite{Arulkumaran_2019, huang_robust_nodate}. 
 
 \section{Methods}\label{sec:Method}
 \subsection{League-based Training}
@@ -61,13 +63,13 @@ We implemented three different actor-critic methods: Soft Actor Critic (SAC) \ci
 %policy. revice the correcrtness, stil and preciseness
 We employ a multi-agent league-based training, inspired by \cite{Arulkumaran_2019} and \cite{huang_robust_nodate}, to alleviate the catastrophic forgetting inherent in standard self-play. In self-play, the agent iteratively optimizes against its most recent versions. However, this often leads to forgetting previously learned strategies. This training approach results in highly niche policies that demonstrate poor generalization against diverse opponents.\\ \\
 To address this limitation, the league-based approach uses an opponent pool including previous snapshots of the agent. These snapshots are chosen via Prioritized Fictitious Self-Play. This probabilistic weighting scheme prioritizes challenging snapshots, where the agent struggles, while occasionally sampling older or weaker versions to preserve previous learned strategies and ensure broad generalization. Additionally, as proposed by \cite{huang_robust_nodate}, we integrate a main exploiter into the league. The exploiter is tasked to identify and target the weaknesses in the main agent's policy. This counter-learning forces the main to refine it's strategy resulting in a robust policy.
-\subsection{Actor-Critic Methods}
-Actor-Critic methods address continuous action spaces by using two function approximators with separate weights: the actor and the critic. The objective is to find an optimal policy $\pi_{\theta}$ that maximizes the expected discounted return:
-\begin{align*}
-J(\theta) &= \mathbb{E}_{s,a\sim \pi_{\theta}} \left[
-\sum_{t=0}^T \gamma^t r_t
-\right].
-\end{align*} The optimization process is divided into interdependent branches, policy evaluation and policy improvement. In the policy evaluation branch, the critic estimates the value function of the current policy. It learns by minimizing the temporal difference error. Simultaneously, the actor represents the agent's policy and is responsible for policy improvement. It updates the policy's parameters in the direction suggested by the critic that most improves the Q-value.  \textcolor{blue}{gibst ne referenz/paper hier für?}
+%\subsection{Actor-Critic Methods}
+%Actor-Critic methods address continuous action spaces by using two function approximators with separate weights: the actor and the critic. The objective is to find an optimal policy $\pi_{\theta}$ that maximizes the expected discounted return:
+%\begin{align*}
+%J(\theta) &= \mathbb{E}_{s,a\sim \pi_{\theta}} \left[
+%\sum_{t=0}^T \gamma^t r_t
+%\right].
+%\end{align*} The optimization process is divided into interdependent branches, policy evaluation and policy improvement. In the policy evaluation branch, the critic estimates the value function of the current policy. It learns by minimizing the temporal difference error. Simultaneously, the actor represents the agent's policy and is responsible for policy improvement. It updates the policy's parameters in the direction suggested by the critic that most improves the Q-value.  \textcolor{blue}{gibst ne referenz/paper hier für?}
 
 % das ist nicht für alle actor critic methdo0s also kommentiere ichs mla aus
 %\begin{align*}
@@ -97,53 +99,43 @@ J(\theta) &= \mathbb{E}_{s,a\sim \pi_{\theta}} \left[
 \subsection{Distributional SAC (Maximilian Schnitt)}
 \subsubsection{SAC}
 SAC is an actor-critic maximum entropy algorithm, which learns a stochastic policy $\pi_\theta$. Maximum entropy RL incorporates an entropy term into the objective function to keep the exploration as varied as possible. 
-\begin{align*}
-    J(\theta) &= \sum_{t=0}^T\mathbb{E}_{s,a\sim \pi_{\theta}}\left[r(s_t, a_t) + \alpha \mathcal{H}(\pi_\theta(\cdot|s_t))\right]
-\end{align*}
+\begin{equation*}
+        J(\theta) &= \sum_{t=0}^T\mathbb{E}_{s,a\sim \pi_{\theta}}\left[r(s_t, a_t) + \alpha \mathcal{H}(\pi_\theta(\cdot|s_t))\right]
+\end{equation*}
+The incorporation of the entropy term $\mathcal{H}$ simultaneously optimizes for the reward as well as the exploration for given states. We are also applying auto $\alpha$ scaling which is optimized with gradient descent towards the target entropy of $-0.5 \cdot \dim(\mathcal{A})$. The auto alpha scaling allows for different alpha values in the different phases of training, which leads to a better exploration.
 
-The incorporation of the entropy term $\mathcal{H}$ simultaneously optimizes for the reward as well as the exploration for given states. If we have high-risk areas in the state space, the policy gets almost deterministic, because the entropy term gets really small and therefore the overall q-value gets small as well.\\
-\textcolor{blue}{we oder die autoren? gibst n paper hier für?}We incorporate auto-$\alpha$ scaling to reduce the sensitivity regarding the reward scale, and also to allow for different alpha values in different training phases. The $\alpha$ auto scaling is learned during training with gradient descent to optimize against a target entropy which was chosen as $-0.5 \cdot \dim(\mathcal{A})$. \textcolor{blue}{ist das nicht implemtierung oder ist das so festgelegt?}\\
-In terms of architecture, we keep the clipped double Q-learning to reduce the overestimation bias of the Q-values as well as soft updates of the critic networks. In terms of policy updates, we use the standard minimization of the KL divergence
-\begin{align*}
-    \pi' &= \underset{\theta}{\text{argmin}}\ D_{KL}\left(\pi_\theta(\cdot|s\parallel \frac{\exp\left(q^\pi(s,\cdot)\right)}{Z^\pi(s)}\right)
-\end{align*}
-to project our parametrized policy towards the exponential density of the soft q values.
+
+In terms of architecture, we keep the clipped double Q-learning to reduce the overestimation bias of the Q-values as well as soft updates of the critic networks. 
 
 \subsubsection{Distributional RL}
 Distributional RL predicts the whole distribution of future rewards, denoted as a random variable $Z$ for a given state action pair, instead of the expected value $\mathbb{E}[Z]$. The main benefit of distributional RL is that the distribution and especially quantile information can be used to extract more knowledge about the chosen action. Distributional RL allows for more expressive distribution modelling, e.g., more/less risk modelling and also tail optimization, which leads to more robust models with highly controllable risk profiles. We are optimizing the Distributional Bellman Equation
-\begin{align*} Z(s,a) &\overset{D}{=} R(s,a) + \gamma Z(s', a') \\
-    s'&\sim P(\cdot |s,a)\\
-    a' &\sim \pi(\cdot | s'),
-\end{align*} $\overset{D}{=}$ describes equality in the distribution.
+\begin{equation*} 
+Z(s,a) &\overset{D}{=} R(s,a) + \gamma Z(s', a') 
+\end{equation*} 
+$\overset{D}{=}$ describes equality in the distribution.
 During optimization, we predict $n$ quantiles instead of a fixed mean output. The quantiles are thresholds that model the distributions of future rewards for a state action pair. We are optimizing the quantiles to prevent fixed boundaries as used in categorical RL.
 \subsubsection{Distributional SAC}
 Distributional SAC combines the stochastic policy estimator with the benefits of distributional RL.\\
-During optimization, we are optimizing the random Variable with the Bellmann Operator for the reward $\mathcal{T}_R^\pi$, and the entropy $\mathcal{T}_H^\pi$ as described in \cite{ma_dsac_2025}
+During optimization, we are optimizing the random variable with respect to the Bellman Operator for the reward $\mathcal{T}_R^\pi$, and the entropy $\mathcal{T}_H^\pi$ as described in \cite{ma_dsac_2025}
 \begin{align*}
     \mathcal{T}_R^\pi Z(s,a) \overset{D}{=} R(s,a) + \gamma Z(s', a') \\
-    \mathcal{T}_H^\pi Z(s,a) \overset{D}{=} \gamma(Z(s',a') -\alpha \log \pi (a',s').
-\end{align*}We are using quantile regression with a Huber quantile loss 
-\begin{align*}
-    \mathcal{J}_Z(\theta) &= \sum_{i=0}^{N-1}\sum_{j=0}^{N-1} (\tau_{i+1}-\tau_i) \varrho^K_{\hat{\tau}_j}\cdot \left(\delta_{ij}^t\right)\\
-    \varrho^K_{\hat{\tau}_j} &= \left| \tau - \mathbf{1}_{\delta_{ij<0}}\right| \frac{\mathcal{L_k(\delta_{ij})}}{k}.
-\end{align*} The main benefit of quantile regression is that we do not need to preset fixed categories, but create them dynamically based on the density of the probability distribution. A critical aspect when using distributional RL and clipped double Q learning is the adaptation of the policy. We have two critic networks, and if we use an element-wise minimum between both networks, we are effectively mixing two distributions. This leads to a drop in expected performance. Therefore, we are computing the expected value for each quantile and using the network, which overall predicts a more pessimistic quantile, for all the quantiles.
-\begin{align*}
-    Z_{target}(s', a') &= \begin{cases} 
-        Z_1(s', a') & \text{if } \mathbb{E}[Z_1] \leq \mathbb{E}[Z_2] \\
-        Z_2(s', a') & \text{otherwise}
-    \end{cases}
+    \mathcal{T}_H^\pi Z(s,a) \overset{D}{=} \gamma \cdot\left(Z(s',a') -\alpha \log \pi (a',s')\right).
 \end{align*}
-This ensures the soft Bellman target $\mathcal{T}^\pi Z$ receives a structurally valid distribution for the quantile Huber loss calculation.
+We are using quantile regression with a Huber quantile regression loss 
+\begin{align*}
+    \mathcal{J}_Z(\theta) &= \sum_{i=0}^{N-1}\sum_{j=0}^{N-1} (\tau_{i+1}-\tau_i) \cdot \left| \tau_i - \mathbf{1}_{\delta_{ij} < 0}\right| \frac{\mathcal{L}_k(\delta_{ij})}{k},
+\end{align*}
+N is the number of quantiles, $\tau_i$ is the quantile fraction and $\mathcal{L}_k$ is the Huber quantile loss. As described in \cite{huang_robust_nodate} the indicator function asymetrically penalizes the $\tau_i$ quantile by applying distinct weights for over- and underestimation.
 
-The Distributional SAC algorithm allows for more precise risk modelling as described by \cite{ma_dsac_2025} by using statistical metrics, namely Conditional Value at Risk (CVaR), Power, or the WANG metric. We are using an upper limit CVaR, which is used to only consider the top $1-\alpha$ quantiles. All other quantiles are weighted by 0. If $\alpha \ll 1$, the agent evaluates states based almost entirely on the most promising actions, which leads to highly risk-seeking behavior. Unlike CVaR, Power is a smooth filter that exponentially weights the risk model of the agent. The weighting is described by the hyperparameter $\eta$. Mathematically, this is described as the function
+
+The main benefit of quantile regression is that we do not need to preset fixed categories, but create them dynamically based on the density of the probability distribution. A critical aspect when using distributional RL and clipped double Q learning is the adaptation of the policy. We have two critic networks, and if we use an element-wise minimum between both networks, we are effectively mixing two distributions. This leads to a drop in expected performance. Therefore, we are computing the expected value for each quantile and using the network, which overall predicts a more pessimistic quantile, for all the quantiles. This ensures the soft Bellman target $\mathcal{T}^\pi Z$ receives a structurally valid distribution for the quantile Huber regression loss calculation.
+
+The Distributional SAC algorithm allows for more precise risk modelling as described by \cite{ma_dsac_2025} by using statistical metrics, like Power, Wang or Conditional Value at risk. We have solely focused on Power which is a smooth filter that exponentially weights the quantiles by a risk factor. 
 \begin{align*}
     g(\tau) &= \tau^\eta.
-\end{align*}For $\eta>1$, the agent prefers riskier actions while $\eta<1$ leads to more conservative actions. Wang uses a totally different approach by transforming the whole quantile distribution by using a Gaussian transformation. Mathematically speaking, the Wang transformation is defined as 
-\begin{align*}
-    g(\tau) &= \Phi(\Phi^{-1}(\tau) - \beta).
 \end{align*}
-\noindent The hyperparameter $\beta$ describes the shift of the top quantiles. If $\beta<0$, we are weighting the bad quantiles, e.g., modelling penalties or bad strategies stronger, while $\beta>0$ leads to a stronger weighting of promising actions.\\
-We are only using the risk modelling in the policy networks to keep the critic as close to reality as possible. If we were to also apply the risk modelling to the critic, we would bias the agent to the skewed environment, which could lead to instabilities and wrong target Q values. We only apply the risk modelling to the soft update of the policy network.
+For $\eta>1$, the agent prefers riskier actions while $\eta<1$ leads to more conservative actions. 
+We are only applying risk modelling in the policy networks to keep the critic as close to the reality as possible. If we also apply the risk modelling to the critic, we would bias the agent to the skewed environment, which could lead to instabilities and wrong target Q values. We only apply the risk modelling to the soft update of the policy network.
 \begin{align*}
     Q_{risk}(s_t, a_t) &= \sum_{i=1}^{N} w_i \cdot Z_{\tau_i}(s_t, a_t)
 \end{align*}
@@ -157,10 +149,10 @@ The Asynchronous Twin Delayed Deep Deterministic algorithm (A-TD3) \cite{wu2022t
 \begin{figure}[t]
     \centering
     \includegraphics[width=0.65\linewidth]{images/ATD3/framework.png}
-    \caption{The A-TD3 framework. Each worker and the global network contain both local and (shared) target network. Workers additionally have access to the shared replay buffer.  Diagram is taken from \cite{wu2022td3}.}
+    \caption{The A-TD3 framework. Each worker and the global network contain both local and a shared target network. Workers share access to a centralized replay buffer. Diagram is taken from \cite{wu2022td3}.}
     \label{fig:framework}
 \end{figure} 
-The A-TD3 framework, illustrated in Fig.~\ref{fig:framework}, consists of global, target and local networks. Each contains one actor and two critic networks. The global network maintains shared parameters, retrieves gradient information from the local workers without interacting with the environment itself.
+\noindent The A-TD3 framework, illustrated in Fig.~\ref{fig:framework}, consists of global, target and local networks. Each contains one actor and two critic networks. The global network maintains shared parameters, retrieves gradient information from the local workers without interacting with the environment itself.
 \subsubsection{Objective Functions and Update Rules}
 For a mini-batch of $n$ transitions sampled from the replay buffer, the target $y$ is computed as:
 \begin{align*}
@@ -211,53 +203,25 @@ To reduce the impact of faulty or noisy gradient updates, Wu et al. \cite{wu2022
 %\end{align*} where the truncation factors $\eta_1$ and $\eta_2$ are set to 0.5 and 1.5, respectively.
 
 \subsection{Proximal Policy Optimization (Dominique Mayer)}
-@ Domme ich würde das spezifische PPO loss hier rein machen. habs von oben kopirt. das PPO  zu den actor-critic models gehört habe ich oben gescrheiben, on policy und objective noch nicht.
-PPO  gehört auch zu actor-critic models, aber on policy (Policy-gradient optimization)
+Given rollout data collected under a behavior policy $\pi_{\theta_{\text{old}}}$, PPO maximizes a clipped probability-ratio surrogate objective \cite{schulman2017proximalpolicyoptimizationalgorithms}.
+Training alternates between rollout collection and multi-epoch minibatch updates.
 
-\begin{align*}
-\mathcal{L}^{\text{PPO}}(\theta)
-=
-\mathbb{E}_t
-\left[
-\min
-\left(
-r_t(\theta) A_t,\,
-\text{clip}\big(r_t(\theta), 1-\epsilon, 1+\epsilon\big) A_t
-\right)
-\right],
-\end{align*}
-where
-\begin{align*}
-r_t(\theta)
-=
-\frac{\pi_\theta(a_t \mid s_t)}
-{\pi_{\theta_{\text{old}}}(a_t \mid s_t)}.
-\end{align*}
-\textcolor{blue}{Wenn wir das hier so beschreiben (natürlich etwas genauer) kann ich es aus meinem Abschnitt löschen} aber weiß nicht ob das sinn macht für euch. Vielleicht einfach in zwei sätzen, wie sich die einzelnen models unterscheiden?
+\subsubsection{Network Architecture}
 
-\subsubsection{Actor-Critic Architecture}
+We use a stochastic actor-critic architecture with a shared backbone and 
+separate heads for policy and value estimation. The actor outputs the mean 
+$\mu_\theta(s)$ of a Gaussian policy with state-independent log-standard 
+deviation, while the critic predicts a scalar value $V_\theta(s)$.
 
-For the implementation of Proximal Policy Optimization (PPO) \cite{schulman2017proximalpolicyoptimizationalgorithms} a stochastic actor-critic architecture with a shared feature backbone and separate heads for policy and value estimation is used. The network maps the state $s$ to a latent representation. From here the actor predicts the mean $\mu_\theta(s)$ of a Gaussian policy and the critic outputs a scalar value estimate $V_\theta(s)$.
-
-The policy is modeled with
-\begin{align*}
-\pi_\theta(a \mid s) = \mathcal{N}(\mu_\theta(s), \sigma_\theta^2 \mathbf{I}),
-\end{align*}
-where the log-standard deviation is implemented as a learnable parameter, following common continuous control PPO implementations \cite{schulman2017proximalpolicyoptimizationalgorithms}. 
-
-Because the action space is bounded, the sampled pre-activations $z \sim \mathcal{N}(\mu_\theta(s), \sigma_\theta^2)$ are squashed with
-$ a = \tanh(z).$ 
-
-The corresponding log-probabilities are corrected using the change-of-variables formula to ensure that the probability ratio used remains consistent.
+Actions are sampled as $z \sim \mathcal{N}(\mu_\theta(s), \sigma_\theta^2)$ 
+and squashed via $a=\tanh(z)$. Log-probabilities are corrected using the 
+change-of-variables formula, as commonly done for squashed Gaussian 
+policies in continuous-control actor-critic methods \cite{haarnoja_soft_2018}.
 
 \subsubsection{Policy Objective}
 
-To optimize the clipped surrogate objective, the approach of \cite{schulman2017proximalpolicyoptimizationalgorithms} is followed. Let $\theta_{\text{old}}$ denote the behavior policy parameters that generated the rollout. The probability ratio is defined as
-\begin{align*}
-r_t(\theta) =
-\frac{\pi_\theta(a_t \mid s_t)}
-{\pi_{\theta_{\text{old}}}(a_t \mid s_t)}.
-\end{align*}
+To optimize the clipped surrogate objective, the approach of \cite{schulman2017proximalpolicyoptimizationalgorithms} is followed. Let $\theta_{\text{old}}$ denote the behavior policy parameters that generated the rollout. The probability ratio is defined as 
+$r_t(\theta)=\frac{\pi_\theta(a_t|s_t)}{\pi_{\theta_{\text{old}}}(a_t|s_t)}$.
 
 The clipped objective is given by
 \begin{align*}
@@ -273,93 +237,137 @@ r_t(\theta) A_t,\,
 \right].
 \end{align*}
 
-Clipping prevents excessively large policy updates by limiting how far the new policy is allowed to deviate from the old one. In addition, a value loss and an entropy bonus is used to encourage exploration.
+Clipping limits policy updates to ensure stable optimization.
 
-Each rollout is reused for multiple epochs of minibatch stochastic gradient descent for maintaining stable updates.
+We optimize the clipped policy objective together with a value regression term and entropy regularization, following the common actor-critic PPO objective. In our implementation, we use a clipped Huber loss for the value term.
 
 \subsubsection{Value Function and Advantage Estimation}
 
-To reduce variance in the policy gradient, advantages are estimated using Generalized Advantage Estimation (GAE) \cite{schulman2018highdimensionalcontinuouscontrolusing}. The temporal-difference residual is defined as
+To reduce variance in the policy gradient, advantages are estimated using 
+Generalized Advantage Estimation (GAE) 
+\cite{schulman2018highdimensionalcontinuouscontrolusing}. 
+GAE defines the estimator as
 \begin{align*}
-\delta_t = r_t + \gamma V_\theta(s_{t+1}) - V_\theta(s_t).
+\hat{A}_t = \sum_{l=0}^{\infty} (\gamma \lambda)^l \delta_{t+l},
 \end{align*}
+where the temporal-difference residual is 
+$\delta_t = r_t + \gamma V_\theta(s_{t+1}) - V_\theta(s_t)$.
+In episodic environments, we apply a termination mask $(1-d_t)$ and compute 
+the estimator efficiently via backward recursion.
 
-Advantages are computed recursively as
+The parameter $\lambda$ controls the bias–variance trade-off. Returns are computed as $\hat{R}_t = \hat{A}_t + V_\theta(s_t)$.
+
+Advantages are normalized within each rollout batch to improve training stability.
+
+\subsubsection{Exploration Noise Analysis (Contribution)}
+
+Following the colored-noise exploration framework of \cite{eberhard2023pink}, 
+we hypothesize that temporally correlated exploration improves learning 
+in environments requiring smooth and coordinated action sequences.
+
+In standard PPO, action samples at consecutive timesteps are conditionally 
+independent given the state, resulting in temporally uncorrelated exploration.
+In dynamic continuous-control tasks such as air hockey, however, inertia 
+and smooth system dynamics favor coherent action trajectories.
+
+To isolate the effect of temporal correlation, we modify only the sampling 
+distribution during rollout collection while keeping the PPO objective, 
+optimization procedure, and hyperparameters unchanged. Specifically, the 
+mean of the Gaussian policy is shifted by a colored-noise process,
 \begin{align*}
-A_t = \delta_t + \gamma \lambda A_{t+1},
+z_t \sim \mathcal{N}\!\big(\mu_\theta(s_t) + \epsilon_t,\ \sigma_\theta^2\big),
+\qquad
+a_t = \tanh(z_t),
 \end{align*}
-which corresponds to the exponentially weighted estimator
-\begin{align*}
-A_t = \sum_{l=0}^{\infty} (\gamma \lambda)^l \delta_{t+l}.
-\end{align*}
+where $\epsilon_t$ induces pink-noise-like temporal correlations 
+($\beta \approx 1$).
 
-The parameter $\lambda$ controls the bias–variance trade-off as described in \cite{schulman2018highdimensionalcontinuouscontrolusing}. Returns for value training are obtained with
-\begin{align*}
-\hat{R}_t = A_t + V_\theta(s_t).
-\end{align*}
+Since the noise directly shifts the policy mean, log-probabilities in the 
+PPO ratio are computed with respect to the same modified distribution. 
+The realized noise is stored during rollout collection and reused during 
+updates to ensure likelihood consistency.
 
-Before policy optimization, advantages are normalized within each rollout batch from training stabilization.
+Within this controlled framework, we systematically compare white 
+(i.i.d. Gaussian), Ornstein–Uhlenbeck, and pink noise to quantify how 
+different temporal correlation structures affect exploration efficiency 
+and learning stability.
 
-\subsubsection{Pink Noise Exploration (Contribution)}
-
-Standard PPO samples independent Gaussian noise at every timestep, which corresponds to temporally uncorrelated (white) exploration. However, in continuous control tasks this can lead to inefficient exploration, since coherent action sequences are often required.
-
-Inspired by \cite{eberhard2023pink}, temporally correlated exploration noise by shifting the policy mean with a colored noise process is used:
-\begin{align*}
-\tilde{\mu}_t = \mu_\theta(s_t) + \epsilon_t,
-\end{align*}
-where $\epsilon_t$ is a pink-noise process with power spectral density
-\begin{align*}
-S(f) \propto \frac{1}{f^\beta}.
-\end{align*}
-
-Pink noise ($\beta \approx 1$) introduces intermediate temporal correlation between white noise ($\beta=0$) and strongly correlated processes such as Ornstein–Uhlenbeck noise \cite{eberhard2023pink}. The training policy becomes
-\begin{align*}
-\pi_\theta(a_t \mid s_t)
-=
-\mathcal{N}(\tilde{\mu}_t, \sigma_\theta^2).
-\end{align*}
-
-To preserve the correctness of the PPO ratio, the sampled noise realization is stored during the rollout collection and reused when computing log-probabilities in the update phase. The noise process is reset after episodes.
-
-This modification introduces temporally coherent exploration while leaving the theoretical PPO objective unchanged.
 \newpage %nur kurz für seiten überblick
 \section{Experimental Evaluation}\label{sec:Evaluation}
-\subsection{Pendulum Environment}\label{sec:PendulumEnv}
+\subsection{Pendulum-v1 Sanity Check}\label{sec:PendulumEnv}
 \begin{figure}[t]
     \centering
-    \includegraphics[width=0.75\linewidth]{images/ATD3/pendulum.png}
-    \caption{Sanity check in Pendulum Environment. TODO: add other methods}
+    \includegraphics[width=0.95\linewidth]{images/pendulum_ppo_td3.png}
+    \caption{Performance validation on the Pendulum-v1 environment. Average rewards are plottet over training steps with moving average smoothing. Corresponding algorithm pairs are color-coded. Dashed lines denote baselines algorithms, while solid lines represent modifications.}
     \label{fig:pendulum}
 \end{figure}
-To validate the learning capabilities of our standard algorithms and their modifications, we first conducted sanity checks using the Pendulum-v1 environment. We used fixed hyperparameters across all algorithms because of the lower environment complexity. These parameters can be found in the README of our repository (todo: add them in readme). 
+To validate the learning of both the baseline algorithms and their respective modifications, we conducted sanity checks using the Pendulum-v1 environment. Due to the lower complexity of this environment, we used a fixed set of hyperparameters for each algorithm. These parameters are listed in the documentation of our project repository. The results of the sanity checks are illustrated in Fig.~\ref{fig:pendulum}. The left one displays a comparison of all three standard algorithms and their modifications. The right one focuses only on the SAC and TD3 variants with a more appropriate performance scale.
 
-The results are displayed in Fig.~\ref{fig:pendulum}: We plotted the average reward given the training steps for all three standard algorithms and the modification. Corresponding pairs are illustrated in the same color, where the modification is the dashed curve. The rewards start at step 25 000 because we used the steps before to fill up the replay buffer. the The average reward of all curves increases and roughly stays at the -245. This value stands for solved in the Pendulum environment. It could be further increased by hyperparameter tuning but we did not because we wanted to use this environment only as sanity check and wanted to focus on the main hockey environment.
+The reward curves start at step 25000 because we used this initial period to fill the replay buffer with transitions. Across all configurations, the average reward follows an upward trend and stabilizes above -245. This value indicates that the environment has been solved. Since this environment served primarily as a sanity check, we focused our hyperparameter tuning on the main challenge, the hockey environment.
 
 \subsection{Hockey Environment}\label{sec:HockeyEnv}
-todo: move paparemetrs into read me and refer to it. say that we all used the same league params. For all experiments, we set the league parameters to: warmup steps 25000, eval frequency 5000, opponent pool size 12, checkpoint frequency 50000, main agent snapshot frequency 200, and enable main exploiter...
+We conducted several experiments in the hockey environment to evaluate the agent's performance. Initial training against weak or strong opponents was followed by self-play training using pretrained agents as a starting point. However, self-training led to catastrophic forgetting. If agents specialized against themselves, the win rates against baseline opponents significantly decreased. To overcome this lack of generalization, we implemented league-based training. All of the following results utilize this framework with a shared set of parameters documented in our repository.
+
 \subsubsection{Distributional SAC (Maximilian Schnitt)}
-\newpage
-\subsubsection{A-TD3 (Selina Mail)}
-I conducted several experiments in the league based fashion to evaluate the performance of the A-TD3 algorithm. First, I evaluated the performance of the TD3 baseline against A-TD3 without and adaptive actor and critic weighting. Second, I analyzed the influence of the hyperparameters update frequency, number of workers, policy noise and exploration noise (welche davon??) on the A-TD3 agent with both actor and critic weighting. For each experiment, I set TD3 and A-TD3 parameters to: policy lr 0.0001, critic lr 0.0003, tau 0.002, gamma 0.99, action repeats 2, update frequency 2, noise clip 0.5, policy noise 0.2, exploration noise 0.1, if not stated otherwise. For A-TD3, I chose the default number of workers to 4, the smoothing coefficient to 0.99 and the truncation factors to 0.5 and 1.5 respectively. For example, if the legend says 'update frequency 10', them this is the hyperparameter I vary in this experiment while the others are fixed to their mentioned default values.  \\ \\
+I have evaluated thoroughly evaluated different hyperparameters and their impact on the win rate as well as for the standard deviation on the reward generated per episode. 
+
+Fig \ref{fig:dsac_sac_com} shows the comparison between the SAC algorithm \cite{haarnoja_soft_2018} and the distributional SAC \cite{huang_robust_nodate}. For the comparison I have focused on $\gamma$, which is the discount factor for future returns as well as on $\alpha_0$, which is the initial entropy weighting. The higher $\alpha_0$ the larger the impact of the Entropy during optimization. The red curve additionally uses a POWER risk model with $\eta=1.5$ and a linear annealing over 2 million steps.  
 \begin{figure}[t]
     \centering
-    \includegraphics[width=0.9\linewidth]{images/ATD3/atd3_td3_weighting.png}
-    \caption{Comparison of TD3 and A-TD3 (no weighting and adaptive actor and critic weighting).}
+    \includegraphics[width=0.9\linewidth]{images/win_rate_comparison_dsac_sac.png}
+    \caption{Performance comparison between SAC and Distributional SAC varients. The plot illustrates the win rate on an evaluation set over training steps. I am using SAC as a baseline and compare three distinct hyperparameter versions of DSAC. }
+    \label{fig:dsac_sac_com}
+\end{figure}
+Figure \ref{fig:dsac_sac_com} clearly shows that the DSAC with a Power risk modelling clearly performs worse initially than the SAC and DSAC models without risk modelling. This behaviour is expected, because the risk modelling leads the agent to more aggressive moves with a larger likelihood of loosing. At time step 1 million the pattern significantly changes, because the agent starts to gain momentum with its aggressive moves and reaches a higher win rate at 2 million steps. The DSAC without explicit risk modelling and the standard SAC agent perform quite similar, which can be explained by the minimal strength of the weak agent.
+
+The right subplot of Figure \ref{fig:dsac_sac_com} clearly shows the superiority of the DSAC algorithm with power risk modelling. While the standard SAC and DSAC without risk modelling grow almost linear in terms of the win rate, the DSAC algorithm with risk modelling kicks off at training step 1.25 million and surpasses all other agents at approximately time step 2 million. The DSAC with power risk modelling reaches $\approx 99\%$ win rate on the strong agent at training step 2.75 million, while the other agents needed at least 4 million steps.\\
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.9\linewidth]{images/win_rate_comparison_dsac_sac_std.png}
+    \caption{ }
+    \label{fig:dsac_sac_com_std}
+\end{figure}
+
+
+Figure \ref{fig:dsac_sac_com_std} shows a comparison of the standard deviation on the scores of the agents. This metric is important, because the main goal is to create a stable and robust agent.
+
+In both subplots the standard deviation for DSAC with power risk modelling initially increases and then drops and surpasses the minimum standard deviation of the other agents. This behaviour also underlines the previous assumption, that the explicit risk modelling initially leads to more losses, because of the more aggressive policy of the agent. The delayed gratification then leads to a superior policy in terms of win rate and standard deviation.
+
+
+
+\subsubsection{A-TD3 (Selina Mail)}
+%I conducted several experiments in the league based fashion to evaluate the performance of the A-TD3 algorithm. First, I evaluated the performance of the TD3 baseline against A-TD3 without and adaptive actor and critic weighting. Second, I analyzed the influence of the hyperparameters update frequency, number of workers, policy noise and exploration noise (welche davon??) on the A-TD3 agent with both actor and critic weighting. For each experiment, I set TD3 and A-TD3 parameters to: policy lr 0.0001, critic lr 0.0003, tau 0.002, gamma 0.99, action repeats 2, update frequency 2, noise clip 0.5, policy noise 0.2, exploration noise 0.1, if not stated otherwise. For A-TD3, I chose the default number of workers to 4, the smoothing coefficient to 0.99 and the truncation factors to 0.5 and 1.5 respectively. For example, if the legend says 'update frequency 10', them this is the hyperparameter I vary in this experiment while the others are fixed to their mentioned default values.  \\ \\
+I evaluated the A-TD3 algorithm through several league-based experiments, focusing on two analysis. First, I benchmarked the standard TD3 against A-TD3 to analyze the impact of the asynchronous framework and the adaptive weighting. Second, I determined the influence of key hyperparameters, specifically policy update frequency, worker count, and exploration noise, on the A-TD3 agent's convergence. Both TD3 and A-TD3 utilized a shared default parameter set, detailed in the repository documentation. In each experiment, I varied only the hyperparameters explicitly mentioned in the figure legends, while all others remained constant at their default values.\\ \\
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.9\linewidth]{images/ATD3/td3_atd3.png}
+    \caption{Performance comparison between TD3 and A-TD3 variants. The plots illustrate the win rate over training steps against the weak (left) and the strong (right) opponents. The green curve represent the standard TD3, while the orange and purple curves represent A-TD3 without weighting and with adaptive actor and critic weighting respectively. Shaded areas indicate the rolling standard deviation.}
     \label{fig:atd3_td3_com}
 \end{figure}
-Fig.~\ref{fig:atd3_td3_com} demonstrates the comparison of the TD3 baseline and with A-TD3, once with and once without adaptive actor critic weighting. Both win rates against the weak and strong agent, provided by the Hockey environment, demonstrate that A-TD3 with and without weighting (purple and blue curves) outperform the basic TD3 baseline with respect to the convergence speed (Fig.~\ref{fig:atd3_td3_com}). The A-TD3 with weighting reaches in both setting a win rate of at least 0.9 in approximately one million steps, whereas the standard TD3 (red curve) required nearly two million steps. This represents a two times speed up achieved by using four parallel exploring agents. The difference between A-TD3 with and without weighting is neglible against the weak opponent. However, in the strong opponent setting weighting leads to a earlier and more stable plateau.   \\ \\
+The performance comparison between the standard TD3 and A-TD3, with and without adaptive weighting, is illustrated in Fig.~\ref{fig:atd3_td3_com}. Across both the weak (left) and strong (right) opponents, A-TD3 (red and purple curves) shows an accelerated convergence speed compared to the standard TD3 (green curve). Specifically against the weak opponent, both A-TD3 variants achieve a win rate of 0.95 within approximately one million training steps, whereas standard TD3 requires roughly two million steps to reach the same performance. A similar increase of convergence speed is obtained against the strong opponent. This increase in training efficiency, is due to the asynchronous workers in A-TD3. While the performance of the weighted and non-weighted A-TD3 is similar against the weak opponent, the advantages of gradient scaling are visible in the strong opponent setting. Here, the weighting leads to an earlier and more stable plateau. By filtering noisy gradient updates, the weighting reduces the gradient variance. \\ \\
 \begin{figure}[t]
     \centering
-    \includegraphics[width=0.9\linewidth]{images/ATD3/atd3_hyper.png}
-    \caption{Hyperparameter analysis of A-TD3 (with both adaptive weighting).}
+    \includegraphics[width=0.9\linewidth]{images/ATD3/atd3_notDone.png}
+    \caption{A-TD3 hyperparameter analysis. Both plots show the win rate against the strong opponent over training steps. In the left subplot, the policy update frequency varies in $\{1,2,10,30\}$. The right plot illustrates the interaction between the number of parallel workers in $\{4, 10\}$ and exploration noise in $\{0.1, 0.2\}$. Shaded areas indicate the rolling standard deviation.}
     \label{fig:atd3_hyper}
 \end{figure}
-Besides the impact of the asynchronous framework and the adaptive gradient weighting, I further analyzed chosen hyperparameters, in detail the update frequency of the policy and target network and four exploration noise - number of worker configurations, shown in Fig.~\ref{fig:atd3_hyper}. The left subplot illustrates the win rate against the strong opponent given the training steps for update frequencies in $\{1,2,10,30\}$. While all configurations converge to similar win rate, an update frequency of 2 (default for TD3) yields the most efficient convergence. As the update frequency decreases (higher values), the learning is much slower. This is because the actor performs less optimization steps per transitions, so more steps are required to reach the same asymptotic level, but the training is still stable. On the other hand, an update frequency of 1 means no delayed policy update, what results in ... todo. The right subplot of Fig.~\ref{fig:atd3_hyper} demonstrates the interaction between exploration noise in $\{0.1, 0.2\}$ and the number of parallel workers $\{4, 10\}$. At a fixed worker count, the results show that an exploration noise of 0.2 significantly accelerates the convergence. The reason for this acceleration is, that the agent explores the state space faster leading to find high-reward actions earlier than with lower noise level. Furthermore, increasing the number of workers also leads to a training acceleration. however, the reason for this speed up is different. Here, more workers increase the probability that at least one parallel agent encounters an high-reward transition. Once such a transition is stored in the shared buffer, all other agents can sample this transition. So the number of workers influence the efficiency to propagate high-quality data.
-
+In addition to evaluating the asynchronous framework and adaptive gradient weighting, I analyzed the policy update frequency and the interaction between worker count and exploration noise, as shown in Fig.~\ref{fig:atd3_hyper}. The left subplot demonstrates the win rate against the strong opponent for update frequencies in $\{1,2,10,30\}$. While all configurations converge to a similar win rate, an update frequency of $1$ yields the most efficient convergence. As the update frequency decreases, the learning process and so the convergence speed is slower. This is because the actor performs fewer optimization steps per transition, requiring more total steps to reach the same asymptotic performance. While the standard TD3 implements delayed updates to make the targets more stationary, the results might conclude that the A-TD3 reduces this instability through its asynchronous framework. By utilizing multiple workers and adaptive weighting, the gradient updates are regularized and more frequent policy updates seem to lead to a faster convergence without introducing divergence risks. The right subplot illustrates the interaction between number of parallel workers in $\{4, 10\}$ and exploration noise in $\{0.1, 0.2\}$. At a fixed worker count, an exploration noise of 0.2 accelerates convergence. This acceleration is driven by the agent's increased ability to explore the state space and to find high-reward actions earlier than with lower noise level. Furthermore, increasing the number of workers also leads to a training acceleration, though the cause differs from that of the exploration noise. More workers increase the probability that at least one parallel agent encounters a high-reward transition which becomes available for all workers. Consequently, the worker count influences the efficiency to discover high-quality data.
 
 \subsubsection{PPO (Dominique Mayer)}
+\textcolor{blue}{nur grober ablauf. ich kürze und verbessere das noch textuell. Ich mach also meine Hauptanalyse nicht im tournament-modus, weil das zu viele variablen hat um den noise-einfluss sauber zu sehen}
 
+The experimental evaluation of PPO focuses on a controlled analysis of exploration noise in the hockey environment. In contrast to the off-policy approaches above, PPO is trained on-policy using a curriculum-based opponent schedule to ensure stable learning while preserving interpretability of the ablation.
+
+All experiments are conducted from scratch in normal game mode. During training, the probability of sampling the strong baseline opponent is gradually increased, enabling progressive task difficulty. Pure self-play from pretrained checkpoints led to over-specialization and decreased win rates against baseline opponents; therefore, curriculum-based training serves as the primary evaluation setting. All PPO hyperparameters are fixed across experiments, and each configuration is trained with five random seeds.
+
+We compare three exploration strategies: white noise (i.i.d. Gaussian), Ornstein–Uhlenbeck noise, and pink noise ($\beta \approx 1$). Only the sampling distribution during rollout collection is modified, while the PPO objective and optimization procedure remain unchanged. The noise shifts the mean of the Gaussian policy, and log-probabilities are computed consistently with the modified distribution. No exploration noise is applied during evaluation.
+
+To ensure fairness, we match the empirical standard deviation of the effective action perturbations across noise types by calibrating a global scaling factor for each process. This guarantees that differences in performance arise from temporal correlation structure rather than exploration magnitude.
+
+Performance is evaluated deterministically against both weak and strong baseline opponents. The primary metrics are win rate against the weak and strong opponents. Additionally, we report episodic return, policy entropy, action smoothness $\|a_t - a_{t-1}\|_2$, and lag-1 autocorrelation of actions. All results are reported as mean $\pm$ standard deviation over five seeds.
+
+To account for the competitive nature of the environment, we additionally evaluate PPO in a league-based training framework using past policy snapshots as opponents. Due to increased non-stationarity, this setting is treated as a robustness analysis, while the main conclusions are drawn from the controlled curriculum-based experiments.
 \section{Discussion}\label{sec:Discussion}
 @Domme
 todo achtung copy pasted
@@ -369,6 +377,156 @@ Objective,Deterministic Policy Gradient,Maximum Entropy RL,Clipped Surrogate Obj
 Data Usage,Off-policy (Replay Buffer),Off-policy (Replay Buffer),On-policy (Recent Samples)
 Commonality,"Uses Q(s,μ(s)) gradient","Uses V(s) or Q(s,a)","Uses Advantage A(s,a)"
 
+\newpage
+\appendix
+\section{Hyperparameter Description and Configuration}
+This section documents the parameters we used throughout the experiments. Unless we specified otherwise in the evaluation section, all other parameters remained constant at their default values.
+
+\subsection{General Training Parameters}
+\begin{table}[h]
+\centering
+\label{tab:league_params}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Parameter} & \textbf{Default Value} & \textbf{Description} \\ \midrule
+Batchsize & 256 & Batch size for training \\ 
+Action Repeats & 2 & Number of times to repeat each action in the environment \\ 
+Replay Buffer & STANDARD & Type of replay buffer to use \\
+Buffer Size & 1 000 000 & Replay buffer size \\
+Eval Episodes & 50 & Number of evaluation episodes per evaluation call \\
+Eval Frequency & 10 000 & Frequency (in steps) to run baseline evaluation \\\bottomrule
+\end{tabular}
+\caption{General Training Parameters}
+\end{table}
+
+\subsection{League Training Parameters}
+\begin{table}[h]
+\centering
+\label{tab:league_params}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Parameter} & \textbf{Default Value} & \textbf{Description} \\ \midrule
+Warmup Steps & 25 000 & Number of warmup steps before training starts \\
+Timesteps & 10 000 000 & Total number of training timesteps \\
+Checkpoint Frequency & 50 000 & Frequency (in steps) to save model checkpoints \\
+Opponent Pool Size & 12 & Size of the opponent pool in the league \\
+Initial Elo & 1 000 & Initial Elo rating for agents in the league \\
+K-factor & 32 & K-factor for Elo rating updates in the league \\
+PFSP Epsilon & 0.8 & Epsilon value for PFSP matchmaking in the league \\
+Initial Elo & 1 000 & Initial Elo rating for agents in the league \\
+Enable Main Exploiter & True & Enable the main exploiter \\
+Main Agent Snapshot Freq. & 200 & Frequency in episodes to take snapshots of main agent \\
+Main Exploiter Threshold & 0.7 & Win rate threshold for league exploiter snapshot \\
+Enable League Exploiter & False & Enable the league exploiter \\
+League Exploiter Min Games & 200 & Minimum games before league exploiter snapshot \\
+Main Baseline Mix & False & Sample weak/strong baselines with fixed probabilities \\
+Main Baseline Mix & False & Sample weak/strong baselines with fixed probabilities \\
+Main Baseline Weak Pct & 0.25 & Probability that main agent plays vs weak baseline \\
+Main Baseline Strong Pct & 0.15 & Probability that main agent plays vs strong baseline \\
+Main Bandpass Sampling & False & Samples opponents mainly in a winrate band [low, high] \\
+Main Bandpass Low & 0.30 & Lower bound of bandpass winrate sampling \\
+Main Bandpass High & 0.70 & Upper bound of bandpass winrate sampling \\
+Main Bandpass Alpha & 2.0 & Alpha parameter for bandpass sampling distribution \\ \bottomrule
+\end{tabular}
+\caption{League Training Parameters}
+\end{table}
+
+\subsection{Actor Critic Agent Parameters}
+\begin{table}[h]
+\centering
+\label{tab:league_params}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Parameter} & \textbf{Default Value} & \textbf{Description} \\ \midrule
+Policy Learning Rate & 0.0001 & Learning rate for the policy optimizer \\ 
+Critic Learning Rate & 0.0003 & Learning rate for the critic optimizer \\ 
+Gamma & 0.99 & Discount factor for future rewards \\
+Tau & 0.002 & Polyak averaging factor for target network updates \\
+Epsilon & 1e-6 & Small constant for numerical stability \\
+Q Value Clip & 100.0 & Maximum absolute value to clip Q-values \\
+Grad Clip Norm & 1.0 & Maximum gradient norm for gradient clipping \\ \bottomrule
+\end{tabular}
+\caption{Actor Critic Agent Parameters}
+\end{table}
+
+\subsection{SAC Parameters}
+\begin{table}[h]
+\centering
+\label{tab:league_params}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Parameter} & \textbf{Default Value} & \textbf{Description} \\ \midrule
+Alpha & 0.2 & Fixed entropy temperature (used when auto alpha is off) \\ 
+Hidden Sizes & (256, 256) & Hidden layer sizes for actor/critic networks \\ 
+Log Lower Bound & -5.0 & Lower bound for log standard deviation \\
+Log Upper Bound & 2.0 & Upper bound for log standard deviation \\
+Auto Alpha & True & Enable automatic entropy temperature tuning \\
+Alpha Init & 0.5 & Initial alpha value for automatic tuning \\
+Alpha Learning Rate & 1e-4 & Learning rate for the alpha optimizer \\
+Target Entropy & None & Target entropy for auto alpha. Defaults to -0.5 * action dim \\
+Learning Rate Warmup Steps & 1000 & Number of linear warmup steps for learning rate schedulers \\\bottomrule
+\end{tabular}
+\caption{SAC Parameters}
+\end{table}
+
+
+\subsection{Distributional SAC Parameters}
+\begin{table}[h]
+\centering
+\label{tab:league_params}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Parameter} & \textbf{Default Value} & \textbf{Description} \\ \midrule
+Num Quantiles & 32 & Number of quantiles for the distributional critic \\ 
+Risk Distortion & neutral & Risk distortion mode: 'neutral', 'power', 'cvar', or 'wang' \\ 
+Risk Param & 1.0 & Parameter for risk distortion. \\
+Risk Schedule & False & Linearly anneal risk param \\
+Risk Schedule Steps & 2 000 000 & Number of training steps over which to anneal the risk parameter \\ \bottomrule
+\end{tabular}
+\caption{Distributional SAC Parameters}
+\end{table}
+
+
+\subsection{TD3 Parameters}
+\begin{table}[h]
+\centering
+\label{tab:league_params}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Parameter} & \textbf{Default Value} & \textbf{Description} \\ \midrule
+Exploration Noise & 0.1 & Standard deviation of Gaussian exploration noise \\ 
+Policy Noise & 0.2 & Standard deviation of noise added to actions from target policy \\ 
+Noise Clip & 0.5 & Maximum noise value added to actions from target policy \\
+Update Frequency & 2.0 & Frequency of policy and target network updates \\ \bottomrule
+\end{tabular}
+\caption{TD3 Parameters}
+\end{table}
+
+\subsection{A-TD3 Parameters}
+\begin{table}[h]
+\centering
+\label{tab:league_params}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Parameter} & \textbf{Default Value} & \textbf{Description} \\ \midrule
+Num Workers & 4 & Number of parallel workers for training \\ 
+Adaptive Weights Actor & True & Enable adaptive weights for actor updates \\ 
+Smoothing Coeff Beta Actor & 0.99 & Smoothing coefficient for exponentially weighted average (actor) \\ 
+Noise Clip & 0.5 & Maximum noise value added to actions from target policy \\
+Update Frequency & .0 & Frequency of policy and target network updates \\ \bottomrule
+\end{tabular}
+\caption{A-TD3 Parameters}
+\end{table}
+
+    num_workers: int = field(metadata={"help": "Number of parallel workers for training"})
+
+
+
+ For A-TD3, I chose the default number of workers to 4, the smoothing coefficient to 0.99 and the truncation factors to 0.5 and 1.5 respectively. For example, if the legend says 'update frequency 10', them this is the hyperparameter I vary in this experiment while the others are fixed to their mentioned default values.  \\ \\
+
+\section{AI Usage}
+We used AI tools only for smart autocompletion, debugging and as grammar checker (Grammerly and DeepL). No AI was used for the writing of the report.
+\newpage
 \bibliographystyle{abbrv}
 \bibliography{main}
 \end{document}
