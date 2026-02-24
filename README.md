@@ -2,6 +2,9 @@
 
 [![Code Quality](https://github.com/mxs01/ReinforcementLearningProject/actions/workflows/qa.yml/badge.svg)](https://github.com/mxs01/ReinforcementLearningProject/actions/workflows/qa.yml)
 
+## Description
+This repository contains the code for the Reinforcement Learning Project from group "maximum_dosage". The final report can be found in the folder `report`.
+
 ## Get Started
 
 ### MacOS
