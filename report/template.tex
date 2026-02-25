@@ -41,9 +41,10 @@
 \section{Introduction}\label{sec:intro}
 Reinforcement Learning (RL) is a powerful paradigm to learn complex control policies in high-dimensional continuous state and action spaces by exploring an environment to maximize a cumulative rewards. Advances in large-scale simulation and computation efficiency have enabled sampling-intensive training, which is crucial since deep RL consumes large amounts of data for trial-and-error learning.
 \\ \\
-In this project, we train RL agents for the air hockey task in the simulated laser-hockey gym environment \cite{hockey_env}. Air Hockey represents a challenging control problem because of its adversarial two-player setting, high-speed contact dynamics, and continuous action space. The agent operates in an 18-dimensional state space, which consists of the x and y position, angle, linear and angular velocity of each player, as well as the x and y position of the puck, and the time until each player automatically shoots if they hold the puck for too long. The output is a four-dimensional action vector consisting of the force in the x-direction, the force in the y-direction, torque, and a binary trigger variable for automated shooting. The objective of this game is to maximize the reward by balancing defensive blocking and offensive scoring. 
+In this project, we train RL agents for the air hockey task in a simulated laser-hockey gym environment \cite{hockey_env}. Air Hockey represents a challenging control problem because of its adversarial two-player setting, high-speed contact dynamics, and continuous action space. The agent operates in an 18-dimensional state space, which consists of the x and y position, angle, linear and angular velocity of each player, as well as the x and y position of the puck, and the time until each player automatically shoots if they hold the puck for too long. The output is a four-dimensional action vector consisting of the force in the x- and y-direction, torque, and a binary trigger variable for automated shooting. The objective of this game is to maximize the reward by balancing defensive blocking and offensive scoring. 
 \\ \\
-We implemented three different actor-critic methods: Soft Actor Critic (SAC) \cite{haarnoja_soft_2018}, Twin Delayed Deep Deterministic Policy Gradient (TD3) \cite{fujimoto2018:TD3} and Proximal Policy Optimization (PPO) \cite{SchulmanEtAl2017:PPO}. The algorithms allow for a broad evaluation because of the different policy types (deterministic vs. stochastic), different exploration strategies as well as the data efficiency (on-policy vs. off-policy). Specifically, each of us implemented and evaluated one of these algorithms with a significant modification. The algorithms with modifications we evaluate in this report are Distributional SAC with risk modelling \cite{huang_robust_nodate}, Asynchronous TD3 (A-TD3) \cite{wu2022td3} and Proximal Policy Optimization with a systematic study of exploration noise, including temporally correlated pink noise inspired by \cite{eberhard2023pink}. These methods address continuous action spaces by using two function approximators with separate weights: The critic estimates the value function of the current policy by minimizing the temporal difference error. The actor represents the agent's policy and updates its parameters in the direction suggested by the critic to maximize the expected return. To ensure robust generalization and mitigate the effect catastrophic forgetting, all agents are trained within a league-based self-play framework \cite{Arulkumaran_2019, huang_robust_nodate}. 
+To address the air hockey task, we employed actor-critic methods. These consist of a critic that estimates the value function of the current policy by minimizing the temporal difference error, and an actor that represents the agent's policy and updates its parameters in the direction suggested by the critic to maximize the expected return. We implemented three actor-critic methods: Soft Actor Critic (SAC) \cite{haarnoja_soft_2018}, Twin Delayed Deep Deterministic Policy Gradient (TD3) \cite{fujimoto2018:TD3} and Proximal Policy Optimization (PPO) \cite{SchulmanEtAl2017:PPO}. These algorithms allow a broad comparison of deterministic vs. stochastic policies, different exploration strategies as well as on-policy vs. off-policy data efficiency. Specifically, each of us implemented and evaluated one of these algorithms enhanced with a significant modification. The algorithms with modifications we evaluate in this report are Distributional SAC with risk modeling \cite{huang_robust_nodate}, Asynchronous TD3 (A-TD3) \cite{wu2022td3} and Proximal Policy Optimization with a systematic study of exploration noise, including temporally correlated pink noise inspired by \cite{eberhard2023pink}. To ensure robust generalization and mitigate the effect catastrophic forgetting, all agents are trained within a league-based self-play framework \cite{Arulkumaran_2019, huang_robust_nodate}. 
+%These algorithms allow for a broad comparison of the different policy types (deterministic vs. stochastic), different exploration strategies as well as the data efficiency (on-policy vs. off-policy). Specifically, each of us implemented and evaluated one of these algorithms with a significant modification. The algorithms with modifications we evaluate in this report are Distributional SAC with risk modelling \cite{huang_robust_nodate}, Asynchronous TD3 (A-TD3) \cite{wu2022td3} and Proximal Policy Optimization with a systematic study of exploration noise, including temporally correlated pink noise inspired by \cite{eberhard2023pink}. To ensure robust generalization and mitigate the effect catastrophic forgetting, all agents are trained within a league-based self-play framework \cite{Arulkumaran_2019, huang_robust_nodate}. 
 
 \section{Methods}\label{sec:Method}
 \subsection{League-based Training}
@@ -141,7 +142,9 @@ We only apply risk modelling in the policy networks to keep the critic as close 
 The weight vector $w_{i}$ scales the outputted quantiles and is controlled by the risk measurement we select. If we use no metric, we weight each quantile uniformly. The asymmetric approach leads to a pessimistic/optimistic actor (based on the metric and the hyperparameters) while keeping the unbiased stochasticity of the critic.
 
 \subsection{Asynchronous TD3 (A-TD3) (Selina Mail)}
-The Asynchronous Twin Delayed Deep Deterministic algorithm (A-TD3) \cite{wu2022td3} combines the stability of TD3 \cite{fujimoto2018:TD3} with the parallelized exploration capabilities of A3C \cite{mnih2016asynchronous} to accelerate convergence in high-dimensional environments. TD3 addresses the value overestimation bias of DDPG \cite{lillicrap2020continuous} through three modifications: First, it uses clipped double Q-learning, which uses the minimum value prediction of two independent critic networks for the Bellman target. Second, it implements delayed policy updates to make the targets more stationary by updating the actor network less frequently than the critic network. And third, target policy smoothing adds clipped noise to the target calculation to regularize the Q-function. A-TD3 adapts these modifications into an asynchronous architecture where multiple parallel workers interact with independent environment instances to decorrelate training data. Unlike the on-policy A3C, A-TD3 uses a shared replay buffer to store the workers transitions. \\ \\
+The Asynchronous Twin Delayed Deep Deterministic algorithm (A-TD3) \cite{wu2022td3} combines the stability of TD3 \cite{fujimoto2018:TD3} with the parallelized exploration capabilities of A3C \cite{mnih2016asynchronous} to accelerate convergence in high-dimensional environments. TD3 addresses the value overestimation bias of DDPG \cite{lillicrap2020continuous} through three modifications: First, it uses clipped double Q-learning, which uses the minimum value prediction of two independent critic networks for the Bellman target. Second, it implements delayed policy updates to make the targets more stationary by updating the actor network less frequently than the critic network. And third, target policy smoothing adds clipped noise to the target calculation to regularize the Q-function. A-TD3 adapts these modifications into an asynchronous architecture where multiple parallel workers interact with independent environment instances to decorrelate training data. Unlike the on-policy A3C, A-TD3 uses a shared replay buffer to store the workers transitions.
+
+
 %\subsubsection{Background: TD3 and AC3}
 %TD3 \cite{fujimoto2018:TD3} serves as off-policy building block of the A-TD3 algorithm. It was proposed to reduce the value overestimation bias inherent in DDPG \cite{lillicrap2020continuous} by introducing three modifications to DDPG. First, it uses clipped double Q-Learning to reduce the bias of the maximum operation. In detail, it maintains two independent critic networks and uses the smaller value prediction to compute the Bellmann target. Second, it implements delayed policy updates to make the targets more stationary: The actor network is updated with soft-updates and less frequently than the critic network. Third, target policy smoothing adds clipped noise to the target calculation to regularize the Q-function. \\ \\
 %A3C \cite{mnih2016asynchronous} parallelizes training to eliminate the need of experience replay buffer for on-policy algorithms. Different CPU threads are used to run multiple independent workers in their own environment instances. The workers compute their gradients locally based on the advantage function and push them asynchronously to a shared global network. Then they periodically set their weights to the global ones. This procedure stabilizes and speeds up the training in the A-TD3 framework.
@@ -251,9 +254,8 @@ GAE defines the estimator as
 \hat{A}_t = \sum_{l=0}^{\infty} (\gamma \lambda)^l \delta_{t+l},
 \end{align*}
 where the temporal-difference residual is 
-$\delta_t = r_t + \gamma V_\theta(s_{t+1}) - V_\theta(s_t)$.
-In episodic environments, we apply a termination mask $(1-d_t)$ and compute 
-the estimator efficiently via backward recursion.
+$\delta_t = r_t + \gamma V_{\theta_{\text{old}}}(s_{t+1}) - V_{\theta_{\text{old}}}(s_t)$.
+In episodic environments, we apply a termination mask $(1-d_t)$ and treat value estimates as fixed during rollout collection, computing the estimator with backward recursion.
 
 The parameter $\lambda$ controls the bias–variance trade-off. Returns are computed as $\hat{R}_t = \hat{A}_t + V_\theta(s_t)$.
 
@@ -265,8 +267,7 @@ Following the colored-noise exploration framework of \cite{eberhard2023pink},
 we hypothesize that temporally correlated exploration improves learning 
 in environments requiring smooth and coordinated action sequences.
 
-In standard PPO, action samples at consecutive timesteps are conditionally 
-independent given the state, resulting in temporally uncorrelated exploration.
+In standard PPO, action samples are conditionally independent given the state, resulting in temporally uncorrelated exploration noise.
 In dynamic continuous-control tasks such as air hockey, however, inertia 
 and smooth system dynamics favor coherent action trajectories.
 
@@ -282,10 +283,10 @@ a_t = \tanh(z_t),
 where $\epsilon_t$ induces pink-noise-like temporal correlations 
 ($\beta \approx 1$).
 
-Since the noise directly shifts the policy mean, log-probabilities in the 
-PPO ratio are computed with respect to the same modified distribution. 
+Since the noise defines a modified behavior policy, log-probabilities in the 
+PPO ratio are computed with respect to the same noise-conditioned distribution. 
 The realized noise is stored during rollout collection and reused during 
-updates to ensure likelihood consistency.
+updates to ensure strict likelihood consistency.
 
 Within this controlled framework, we systematically compare white 
 (i.i.d. Gaussian), Ornstein–Uhlenbeck, and pink noise to quantify how 
@@ -298,13 +299,12 @@ and learning stability.
 \begin{figure}[t]
     \centering
     \includegraphics[width=0.95\linewidth]{images/pendulum_ppo_td3.png}
-    \caption{Performance validation on the Pendulum-v1 environment. Average rewards are plottet over training steps with moving average smoothing. Corresponding algorithm pairs are color-coded. Dashed lines denote baselines algorithms, while solid lines represent modifications.}
+    \caption{Performance validation on the Pendulum-v1 environment. Average rewards are plotted over training steps with moving average smoothing. Corresponding algorithm pairs are color-coded. Dashed lines denote baselines algorithms, while solid lines represent modifications.}
     \label{fig:pendulum}
 \end{figure}
-To validate the learning of both the baseline algorithms and their respective modifications, we conducted sanity checks using the Pendulum-v1 environment. Due to the lower complexity of this environment, we used a fixed set of hyperparameters for each algorithm. These parameters are listed in the documentation of our project repository. The results of the sanity checks are illustrated in Fig.~\ref{fig:pendulum}. The left one displays a comparison of all three standard algorithms and their modifications. The right one focuses only on the SAC and TD3 variants with a more appropriate performance scale.
-
-The reward curves start at step 25000 because we used this initial period to fill the replay buffer with transitions. Across all configurations, the average reward follows an upward trend and stabilizes above -245. This value indicates that the environment has been solved. Since this environment served primarily as a sanity check, we focused our hyperparameter tuning on the main challenge, the hockey environment.
-
+To validate our implementations, we performed sanity checks on the Pendulum-v1 environment using fixed sets of hyperparameters, documented in the appendix. As shown in Fig.~\ref{fig:pendulum}, all standard algorithms and their modifications solved the environment, because the average rewards stabilize above -245. The left subplot compares all our standard algorithms and their modifications, while the right subplot illustrates a focused reward scale for SAC and TD3. The upward trends verify the correctness of our implementations. The plots start at step 25 000 because of an initial replay buffer warmup period. Since this environment served as a sanity check, we focused our hyperparameter tuning on the hockey environment.
+%The results of the sanity checks are illustrated in Fig.~\ref{fig:pendulum}. The left one displays a comparison of all three standard algorithms and their modifications. The right one focuses only on the SAC and TD3 variants with a more appropriate performance scale.
+%The reward curves start at step 25000 because we used this initial period to fill the replay buffer with transitions. Across all configurations, the average reward follows an upward trend and stabilizes above -245. This value indicates that the environment has been solved. Since this environment served primarily as a sanity check, we focused our hyperparameter tuning on the main challenge, the hockey environment.
 \subsection{Hockey Environment}\label{sec:HockeyEnv}
 We conducted several experiments in the hockey environment to evaluate the agent's performance. Initial training against weak or strong opponents was followed by self-play training using pretrained agents as a starting point. However, self-training led to catastrophic forgetting. If agents specialized against themselves, the win rates against baseline opponents significantly decreased. To overcome this lack of generalization, we implemented league-based training. All of the following results utilize this framework with a shared set of parameters, documented in Table~\ref{tab:league_params}.
 
@@ -332,22 +332,25 @@ Another aspect of a well-trained agent is its robustness and stability. We use t
 In both subplots of the second row (Figure \ref{fig:dsac_sac_com}), the standard deviation for DSAC with Power risk modeling initially increases before dropping below the minimum standard deviation achieved by the other agents. We anneal $\eta$ from 1.0 to 1.5 over the first 2 million training steps. This introduces non-stationarity into the system, which explains the large volatility in early training. After training step 2 million, $\eta$ has reached 1.5 and the return distribution becomes stationary, which leads to a drop in the standard deviation. The DSAC agent with risk modelling reaches the lowest standard deviation among the evaluated agents, which underlines the robustness and superiority of the learned policy. 
 
 \subsubsection{A-TD3 (Selina Mail)}
-%I conducted several experiments in the league based fashion to evaluate the performance of the A-TD3 algorithm. First, I evaluated the performance of the TD3 baseline against A-TD3 without and adaptive actor and critic weighting. Second, I analyzed the influence of the hyperparameters update frequency, number of workers, policy noise and exploration noise (welche davon??) on the A-TD3 agent with both actor and critic weighting. For each experiment, I set TD3 and A-TD3 parameters to: policy lr 0.0001, critic lr 0.0003, tau 0.002, gamma 0.99, action repeats 2, update frequency 2, noise clip 0.5, policy noise 0.2, exploration noise 0.1, if not stated otherwise. For A-TD3, I chose the default number of workers to 4, the smoothing coefficient to 0.99 and the truncation factors to 0.5 and 1.5 respectively. For example, if the legend says 'update frequency 10', them this is the hyperparameter I vary in this experiment while the others are fixed to their mentioned default values.  \\ \\
-I evaluated the A-TD3 algorithm through several league-based experiments, focusing on two analysis. First, I benchmarked the standard TD3 against A-TD3 to analyze the impact of the asynchronous framework and the adaptive weighting. Second, I determined the influence of key hyperparameters, specifically policy update frequency, worker count, and exploration noise, on the A-TD3 agent's convergence. In each experiment, I varied only the hyperparameters explicitly mentioned in the figure legends, while all others remained constant at their default values, documented in Tables~\ref{tab:td3_params} and \ref{tab:atd3_params}.\\ \\
-\begin{figure}[t]
+\begin{figure}[h]
     \centering
-    \includegraphics[width=0.9\linewidth]{images/ATD3/td3_atd3.png}
-    \caption{Performance comparison between TD3 and A-TD3 variants. The plots illustrate the win rate over training steps against the weak (left) and the strong (right) opponents. The green curve represent the standard TD3, while the orange and purple curves represent A-TD3 without weighting and with adaptive actor and critic weighting respectively. Shaded areas indicate the rolling standard deviation.}
+    \includegraphics[width=0.9\linewidth]{images/ATD3/output.png}
+    \caption{Performance comparison between TD3 and A-TD3 variants. Win rate against the weak (left) and the strong (right) opponents across training steps. The green curve represent the standard TD3, while the orange and purple curves represent A-TD3 without weighting and with adaptive actor and critic weighting respectively. Shaded areas indicate the rolling standard deviation.}
     \label{fig:atd3_td3_com}
 \end{figure}
-The performance comparison between the standard TD3 and A-TD3, with and without adaptive weighting, is illustrated in Fig.~\ref{fig:atd3_td3_com}. Across both the weak (left) and strong (right) opponents, A-TD3 (red and purple curves) shows an accelerated convergence speed compared to the standard TD3 (green curve). Specifically against the weak opponent, both A-TD3 variants achieve a win rate of 0.95 within approximately one million training steps, whereas standard TD3 requires roughly two million steps to reach the same performance. A similar increase of convergence speed is obtained against the strong opponent. This increase in training efficiency, is due to the asynchronous workers in A-TD3. While the performance of the weighted and non-weighted A-TD3 is similar against the weak opponent, the advantages of gradient scaling are visible in the strong opponent setting. Here, the weighting leads to an earlier and more stable plateau. By filtering noisy gradient updates, the weighting reduces the gradient variance. \\ \\
 \begin{figure}[t]
     \centering
-    \includegraphics[width=0.9\linewidth]{images/ATD3/atd3_notDone.png}
-    \caption{A-TD3 hyperparameter analysis. Both plots show the win rate against the strong opponent over training steps. In the left subplot, the policy update frequency varies in $\{1,2,10,30\}$. The right plot illustrates the interaction between the number of parallel workers in $\{4, 10\}$ and exploration noise in $\{0.1, 0.2\}$. Shaded areas indicate the rolling standard deviation.}
+    \includegraphics[width=0.9\linewidth]{images/ATD3/selineNotdone.png}
+    \caption{A-TD3 hyperparameter analysis. Win rate against the strong opponent across training steps. In the left subplot, the policy update frequency varies. In the right plot, the interaction between number of parallel workers and exploration noise is illustrated. Shaded areas indicate the rolling standard deviation.}
     \label{fig:atd3_hyper}
 \end{figure}
-In addition to evaluating the asynchronous framework and adaptive gradient weighting, I analyzed the policy update frequency and the interaction between worker count and exploration noise, as shown in Fig.~\ref{fig:atd3_hyper}. The left subplot demonstrates the win rate against the strong opponent for update frequencies in $\{1,2,10,30\}$. While all configurations converge to a similar win rate, an update frequency of $1$ yields the most efficient convergence. As the update frequency decreases, the learning process and so the convergence speed is slower. This is because the actor performs fewer optimization steps per transition, requiring more total steps to reach the same asymptotic performance. While the standard TD3 implements delayed updates to make the targets more stationary, the results might conclude that the A-TD3 reduces this instability through its asynchronous framework. By utilizing multiple workers and adaptive weighting, the gradient updates are regularized and more frequent policy updates seem to lead to a faster convergence without introducing divergence risks. The right subplot illustrates the interaction between number of parallel workers in $\{4, 10\}$ and exploration noise in $\{0.1, 0.2\}$. At a fixed worker count, an exploration noise of 0.2 accelerates convergence. This acceleration is driven by the agent's increased ability to explore the state space and to find high-reward actions earlier than with lower noise level. Furthermore, increasing the number of workers also leads to a training acceleration, though the cause differs from that of the exploration noise. More workers increase the probability that at least one parallel agent encounters a high-reward transition which becomes available for all workers. Consequently, the worker count influences the efficiency to discover high-quality data.
+%I conducted several experiments in the league based fashion to evaluate the performance of the A-TD3 algorithm. First, I evaluated the performance of the TD3 baseline against A-TD3 without and adaptive actor and critic weighting. Second, I analyzed the influence of the hyperparameters update frequency, number of workers, policy noise and exploration noise (welche davon??) on the A-TD3 agent with both actor and critic weighting. For each experiment, I set TD3 and A-TD3 parameters to: policy lr 0.0001, critic lr 0.0003, tau 0.002, gamma 0.99, action repeats 2, update frequency 2, noise clip 0.5, policy noise 0.2, exploration noise 0.1, if not stated otherwise. For A-TD3, I chose the default number of workers to 4, the smoothing coefficient to 0.99 and the truncation factors to 0.5 and 1.5 respectively. For example, if the legend says 'update frequency 10', them this is the hyperparameter I vary in this experiment while the others are fixed to their mentioned default values.  \\ \\
+%I evaluated the A-TD3 algorithm through league-based experiments, focusing on two analysis. First, I benchmarked the standard TD3 against A-TD3 to analyze the impact of the asynchronous framework and the adaptive weighting. Second, I determined the influence of key hyperparameters, specifically policy update frequency, worker count, and exploration noise, on the A-TD3 agent's convergence. In each experiment, I varied only the hyperparameters explicitly mentioned in the figure legends, while all others remained constant at their default values, documented in Tables~\ref{tab:td3_params} and \ref{tab:atd3_params}.\\ \\
+I evaluated the A-TD3 algorithm through league-based experiments. First, I focused on the benchmark against standard TD3 to analyze the impact of the asynchronous framework and adaptive weighting. Second, I determined how policy update frequency, worker count, and exploration noise affect convergence speed and stability. In each experiment, I varied only the hyperparameters explicitly mentioned in the figure legends, while keeping all others fixed at the default values, documented in \ref{tab:td3_params} \ref{tab:atd3_params}.
+
+Fig.~\ref{fig:atd3_td3_com} compares standard TD3 against A-TD3 variants with and without adaptive weighting. Against both weak (left) and strong (right) opponents, A-TD3 (red and purple curves) shows an accelerated convergence speed compared to the standard TD3 (green curve). Specifically against the weak opponent, both A-TD3 variants achieve a win rate of 0.95 within approximately one million training steps, whereas standard TD3 requires roughly two million steps to reach the same performance. A similar increase in convergence speed is obtained against the strong opponent. This increase in training efficiency is due to the asynchronous workers in A-TD3. While the performance of the weighted and non-weighted A-TD3 is similar against the weak opponent, the advantages of gradient scaling are visible in the strong opponent setting. Here, the weighting leads to an earlier and more stable plateau. By filtering noisy gradient updates, the weighting reduces the gradient variance.\\
+%The performance comparison between the standard TD3 and A-TD3, with and without adaptive weighting, is illustrated in Fig.~\ref{fig:atd3_td3_com}. Across both the weak (left) and strong (right) opponents, A-TD3 (red and purple curves) shows an accelerated convergence speed compared to the standard TD3 (green curve). Specifically against the weak opponent, both A-TD3 variants achieve a win rate of 0.95 within approximately one million training steps, whereas standard TD3 requires roughly two million steps to reach the same performance. A similar increase of convergence speed is obtained against the strong opponent. This increase in training efficiency, is due to the asynchronous workers in A-TD3. While the performance of the weighted and non-weighted A-TD3 is similar against the weak opponent, the advantages of gradient scaling are visible in the strong opponent setting. Here, the weighting leads to an earlier and more stable plateau. By filtering noisy gradient updates, the weighting reduces the gradient variance. \\
+Second, I analyzed the policy update frequency and the interaction between worker count and exploration noise, as shown in Fig.~\ref{fig:atd3_hyper}. The left subplot demonstrates the win rate against strong opponents for update frequencies in $\{2,10,30\}$. While all configurations converge to a similar win rate, an update frequency of $2$ yields the most efficient convergence. As the update frequency decreases, the learning process and so the convergence speed slows down. This is because the actor performs fewer optimization steps per transition, requiring more total steps to reach the same asymptotic performance. By utilizing multiple workers and adaptive weighting, the gradient updates are regularized and more frequent policy updates seem to lead to a faster convergence without introducing divergence risks. The right subplot illustrates the interaction between the number of parallel workers in $\{4, 10\}$ and the exploration noise in $\{0.1, 0.2\}$. At a fixed worker count, an exploration noise of 0.2 accelerates convergence. This acceleration is driven by the agent's increased ability to explore the state space and to find high-reward actions earlier than with a lower noise level. Furthermore, increasing the number of workers also leads to a training acceleration, though the cause differs from that of the exploration noise. More workers increase the probability that at least one parallel agent encounters a high-reward transition. Consequently, the worker count influences the efficiency to discover high-quality data.
 
 \subsubsection{PPO (Dominique Mayer)}
 \textcolor{blue}{nur grober ablauf. ich kürze und verbessere das noch textuell. Ich mach also meine Hauptanalyse nicht im tournament-modus, weil das zu viele variablen hat um den noise-einfluss sauber zu sehen}
@@ -363,60 +366,31 @@ To ensure fairness, we match the empirical standard deviation of the effective a
 Performance is evaluated deterministically against both weak and strong baseline opponents. The primary metrics are win rate against the weak and strong opponents. Additionally, we report episodic return, policy entropy, action smoothness $\|a_t - a_{t-1}\|_2$, and lag-1 autocorrelation of actions. All results are reported as mean $\pm$ standard deviation over five seeds.
 
 To account for the competitive nature of the environment, we additionally evaluate PPO in the league-based training framework. Due to increased non-stationarity, this setting is treated as a robustness analysis, while the main conclusions are drawn from the controlled curriculum-based experiments.
+
+\newpage
+
 \section{Discussion}\label{sec:Discussion}
-@Domme
-todo achtung copy pasted
-Feature,TD3,SAC,PPO
-Policy Type,Deterministic,Stochastic,Stochastic
-Objective,Deterministic Policy Gradient,Maximum Entropy RL,Clipped Surrogate Objective
-Data Usage,Off-policy (Replay Buffer),On-policy (Rollout Buffer),On-policy (Recent Samples)
-Commonality,"Uses Q(s,μ(s)) gradient","Uses V(s) or Q(s,a)","Uses Advantage A(s,a)"
+
+We compared three different actor-critic approaches, including a deterministic method (TD3) and two stochastic policies (SAC, PPO) in the same hockey-environment under our league-based training setup.
+
+A central difference between the algorithms is the use of replay-based off-policy updates (TD3, SAC) versus strict on-policy updates (PPO). Replay-based methods were more sample-efficient, whereas PPO enabled a cleaner ablation study of exploration due to on-policy updates. In the league-based setting, this difference became relevant, since replay-buffers may contain transitions generated against "earlier" opponent versions, while on-policy updates reflect the current training distribution. 
+
+\textcolor{blue}{lest euch eure parts am besten nochmal durch, ihr seid die experten}
+The distributional extension of SAC mainly affected performance against the strong opponent rather than early convergence speed. The weaker performance in the beginning can be explained by the non-stationarity introduced by the annealing of the risk parameter $ \eta$. When $\eta$ became stationary, the agent showed a clear and sustained improvement and consistently outperformed the non-risk variants. This suggests that risk-sensitive quantile weighting is helpful against the strong opponent, where avoiding low-tail outcomes and decisive trajectories matter. Also, the reduced variance in later training stages suggests increased robustness and stability of the learned policy.
+
+The main effect of A-TD3 was a significantly faster convergence compared to standard TD3. The asynchronous worker setup allowed multiple environments to run in parallel, which helped the agent discover rewarding transitions earlier. This effect was consistent across different update frequencies and worker configurations, mainly influencing how quickly strong performance was reached. Adaptive gradient weighting contributed to stabilizing training, especially against the strong opponent. However, both variants reached similar final performance levels, indicating that the modification primarily improved training speed rather than asymptotic performance.
+
+\textcolor{blue}{Meinen Teil nochmal leicht überarbeiten, wenn ich evaluation durch habe}
+For PPO, the main goal was not to maximize the final performance, but the controlled comparison of different exploration noise models. We tested white, Ornstein-Uhlenbeck and pink-noise under identical training settings. Pink noise resulted in smoother action-sequences and improved early learning in the physics-based hockey environment, but benefits may shrink under strong non-stationarity in league training. Under league-based training, the differences between the noise types became less pronounced, which suggests that adapting to changing opponents matters more than the exact form of the exploration noise.
+
+Hyperparameter tuning was not exhaustive due to computational constraints. In addition, using multiple training seeds would further strengthen the statistical validity of the results, especially given the stochastic nature of the environment and the training setup. Random initialization and sampling effects can influence learning dynamics and additional runs would show consistent trends from run-specific fluctuations. Moreover, we found it more challenging to bring PPO to the same performance level as the off-policy methods within the league-based setting, likely due to the higher sample requirements of on-policy training under non-stationary conditions.
+
+\vspace{1em}
+Overall, the choice of algorithm depends on the objective and the structural properties of the training setup. A-TD3 mainly improved training efficiency by accelerating convergence through parallel data colletion, without fundamentally changing asymptotic performance. The distributional SAC variant showed the highest robustness and overall stability, suggesting that modeling the full return distribution provides a structural advantage in continuous control settings. PPO, while less sample-efficient, provided a suitable framework for systematically analyzing exploration strategies in a controlled way and highlighting how noise can influence early learning dynamics. 
 
 
-\section{Discussion}
+\textcolor{blue}{Der letzte Satz hier gefällt mir noch nicht.. Ich will irgendwas schreiben mit trade-offs.. macht das sinn?}In the end, no method clearly dominates and the choice depends on what matters most: speed, robustness, or controlled experimentation.
 
-\paragraph{Overall Comparison}
-Kurzer Vergleich der drei Modelle (TD3, SAC, PPO) im gleichen Hockey- und League-Setting.
-Unterschiede in Sample Efficiency, Konvergenzgeschwindigkeit und Performance gegen strong hervorheben.
-Erwähnen, dass kein Algorithmus in allen Aspekten der Beste ist
-
-\paragraph{Off-Policy vs On-Policy}
-Struktureller Unterschied zwischen Replay (off-policy) und  on-policy Training.
-Bezug zur Non-Stationarity in League herstellen.
-
-
-\paragraph{Distributional SAC with Risk Modelling}
-Late-Stage-Boost gegen strong opponent erwähnen.
-Bezug zum Risk-Modelling und Quantile Weighting herstellen.
-Risk-sensitive quantile weighting appears particularly helpful against the strong opponent, where avoiding low-tail outcomes and securing decisive trajectories matters.
-Betrifft eher die Robustheit gegen stärkere Gegner als die early learning-phase
-\textcolor{blue}{Der Fehler im early training kommt durch die non-stationarity von $\eta$. $\eta$ wird über 2 mio steps von 1 auf 1.5 erhöht. Ab 2 mio ist es dann stationary, was den performance boost erklärt}
-
-\paragraph{Asynchronous TD3}
-Hauptpunkt: deutlich schnellere Konvergenz.
-Async-Worker + adaptive weighting als zentrale Faktoren.  
-Betrifft der Effekt primär Speed oder auch Endperformance? \textcolor{blue}{erreichen gleiche performance nur schneller halt}
-
-
-\paragraph{PPO and Temporally Correlated Exploration}
-White vs OU vs Pink kurz einordnen.
-Pink Noise mit Action Smoothness und Early Learning verknüpfen.
-Temporally correlated exploration produced smoother action sequences and improved early learning in the physics-driven environment, but benefits may shrink under strong non-stationarity in league training.
-
-\paragraph{Limitations}
-Nicht alle Algorithmen mit mehreren Seeds, deswegen
-Eingeschränkte Aussagekraft bezüglich Varianz.
-Kein vollständiger Hyperparameter-Sweep.
-League als stark non stationary setting 
-Schwierigkeiten bei PPO
-
-\textcolor{blue}{Was meinst du mit Aussagekraft?}
-
-
-\paragraph{Conclusion}
-Choice agent depends on goal: (Speed, Robustheit, ..).
-Pro Algorithmus ein Takeaway-Satz?
-\textcolor{blue}{DSAC am bsten stabilität, dadurch, dass halt die ganze Distribution eines Quantils gelernt wird.}
 \newpage
 \appendix
 \section{Hyperparameter Description and Configuration}
