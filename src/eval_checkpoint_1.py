@@ -22,7 +22,7 @@ def main() -> None:
     setup_logger(config.log_level, config.file_logging)
 
     eval_env = gym.make("Pendulum-v1", disable_env_checker=True)
-    eval_env = RescaleAction(eval_env, min_action=-2.0, max_action=2.0)
+    eval_env = RescaleAction(eval_env, min_action=-1.0, max_action=1.0)
 
     artifact_dir = download_model_artifact(
         artifact_name=config.agent_filename,

@@ -6,9 +6,9 @@
 # --- Configuration ---
 THRESHOLD_TIME_WINDOW=600  
 THRESHOLD=10               
-MODEL_FILENAME="DISTRIBUTIONAL_SAC_main_agent-93yrfdj4.pth"
+MODEL_FILENAME="A_TD3_effortless.pth"
 MODEL_DIR="./competition"
-LOG_FILE="logs/DISTRIBUTIONAL_SAC_main_agent-93yrfdj4.log"
+LOG_FILE="logs/A_TD3_effortless.log"
 
 source .env
 

@@ -32,8 +32,8 @@ def train(
         for _ in range(config.action_repeats):
             next_state, reward, terminated, truncated, _info = train_env.step(action=action)
             total_reward_for_action += reward
-            done = terminated or truncated
-            if done:
+            done = terminated
+            if done or truncated:
                 break
 
         replay_buffer.add_experience(state=state, action=action, reward=total_reward_for_action, next_state=next_state, done=done)
