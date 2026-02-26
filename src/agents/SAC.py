@@ -1,6 +1,6 @@
 """
-@author: Max Schnitt
 @fileoverview: This module contains the training logic and the arguments parser for the training script.
+@author: Maximilian Schnitt
 """
 
 from typing import Optional
@@ -111,7 +111,6 @@ class SACAgent(AbstractActorCriticAgent):
         """
         super().__init__(agent_config=agent_config, state_dim=state_dim, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
 
-        # TODO: Remove this check once SACAgentConfig is refactored to have hidden_sizes as a required field
         if not agent_config.hidden_sizes:
             raise ValueError("hidden_sizes must be specified in the agent_config for DistributionalSAC.")
 
@@ -124,29 +123,18 @@ class SACAgent(AbstractActorCriticAgent):
         self._register_component("target_soft_qnet_1", SoftQNetwork, action_dim, state_dim, hidden_sizes=hidden_sizes)
         self._register_component("target_soft_qnet_2", SoftQNetwork, action_dim, state_dim, hidden_sizes=hidden_sizes)
 
-        # temperature (alpha) handling
         self._init_alpha(action_dim)
 
-        # Synchronize target networks with online networks at initialization
         self._initialize_target_networks()
 
-        # Initialize learning rate warmup schedulers for all optimizers
         self._init_lr_schedulers()
 
     def _init_alpha(self, action_dim: tuple) -> None:
-        """Initialize temperature (alpha) for entropy-regularized policy optimization.
-
-        Sets up:
-        - target_entropy: Target entropy for the policy (default: -0.5 * action_dim)
-        - log_alpha: Learnable log temperature parameter (if auto_alpha=True)
-        - alpha_optimizer: Adam optimizer for log_alpha (if auto_alpha=True)
+        """Helper function to initialize the start alpha value.
 
         Args:
-            action_dim: Action dimension tuple, used to compute default target entropy.
+            action_dim (tuple): _description_
         """
-        # Default target entropy: -0.5 * action_dim (standard SAC heuristic).
-        # The full convention is -action_dim but -0.5*dim is a common relaxation
-        # for environments where fully deterministic policies are not needed.
         self.target_entropy = torch.tensor(
             self.agent_config.target_entropy if self.agent_config.target_entropy is not None else -0.5 * float(action_dim[0]),
             device=self.device,
@@ -184,10 +172,10 @@ class SACAgent(AbstractActorCriticAgent):
         return torch.tensor(self.agent_config.alpha, device=self.device)
 
     def get_entropy_diagnostics(self) -> dict:
-        """Return current entropy-related diagnostics for eval logging.
+        """helper function to monitor the entropy tuning during training
 
         Returns:
-            dict: Keys include alpha, log_alpha, target_entropy.
+            dict: alpha, target entropy and log_alpha
         """
         diag = {
             "alpha": self._current_alpha().item(),
@@ -211,14 +199,12 @@ class SACAgent(AbstractActorCriticAgent):
 
         mu, sigma = self._compute_mu_sigma(state=state)
 
-        # reparametrization trick
         dist = torch.distributions.Normal(mu, sigma)
         z = dist.rsample()
-        # squash the action to be in the range [-1, 1] as described in the SAC paper.
         action = torch.tanh(z)
 
         log_prob = dist.log_prob(z)
-        # Squashing correction for tanh: log(1 - tanh(z)^2)
+
         log_prob -= torch.log(1 - action.pow(2) + self.agent_config.epsilon)
         log_prob = log_prob.sum(dim=-1, keepdim=True)
 
@@ -330,11 +316,11 @@ class SACAgent(AbstractActorCriticAgent):
         return loss_q1, loss_q2
 
     def _compute_soft_bellmann_target(self, rewards: torch.Tensor, dones: torch.Tensor, min_q_target: torch.Tensor, log_prob_next_actions: torch.Tensor) -> torch.Tensor:
-        """Compute the soft bellmann target for a batch of transitions with alpha scaling.
+        """Compute the soft bellmann target
 
         Args:
-            rewards (torch.Tensor): batch of rewards
-            dones (torch.Tensor): batch of done flags
+            rewards (torch.Tensor): rewards
+            dones (torch.Tensor): dones
             min_q_target (torch.Tensor): minimum q values for next states
             log_prob_next_actions (torch.Tensor): log probabilities of next actions
 
@@ -346,16 +332,16 @@ class SACAgent(AbstractActorCriticAgent):
         return self._compute_bellmann_target(rewards=rewards, dones=dones, next_q_values=v_tilde)
 
     def _update_alpha(self, log_prob_actions: torch.Tensor) -> tuple[torch.Tensor | None, torch.Tensor]:
-        """Gradient update step for the entropy temperature alpha. If auto_alpha is disabled, this function returns None for the loss and the fixed alpha value.
+        """update alpha value if auto alpha scaling is enabled
 
         Args:
-            log_prob_actions (torch.Tensor): log probabilities of the actions taken by the current policy for the current batch of states
+            log_prob_actions (torch.Tensor): log probability for the selected actions
 
         Returns:
-            tuple[torch.Tensor | None, torch.Tensor]: alpha loss (None if auto_alpha is disabled) and current alpha value
+            tuple[torch.Tensor | None, torch.Tensor]: alpha loss, current alpha value
         """
         alpha = self._current_alpha()
-        # if auto alpha scaling is disabled, return None for the loss and the fixed alpha value
+
         if not self.agent_config.auto_alpha:
             return None, alpha
 
@@ -363,11 +349,7 @@ class SACAgent(AbstractActorCriticAgent):
         self.alpha_optimizer.zero_grad()
         alpha_loss.backward()
         self.alpha_optimizer.step()
-        # Clamp log_alpha to prevent irreversible alpha collapse or explosion
-        # Bounds alpha to [exp(-5), exp(2)] = [0.0067, 7.39]
-        # A wide range lets the alpha optimizer find the right temperature;
-        # the previous floor of exp(-1.5)=0.223 was too tight and caused alpha
-        # to pin at the floor for the entire run, disabling entropy tuning.
+
         with torch.no_grad():
             self.log_alpha.data.clamp_(min=-5.0, max=2.0)
         return alpha_loss, self._current_alpha()
@@ -388,20 +370,14 @@ class SACAgent(AbstractActorCriticAgent):
         Returns:
             dict: training metrics to log to W&B
         """
-        # compute next actions and log probabilities
         next_actions, log_prob_next_actions = self._soft_policy_evaluation(next_states)
 
-        # compute target q values for next states and next_actions
         target_q1_values, target_q2_values = self._compute_target_q_values(next_states, next_actions)
 
-        # find the minimum of the two target q values
         q_target = torch.min(target_q1_values, target_q2_values)
 
-        # compute the soft bellmann target
         soft_bellmann_target = self._compute_soft_bellmann_target(rewards, dones, q_target, log_prob_next_actions)
 
-        # compute TD-errors BEFORE updating the critic, so PER priorities
-        # reflect the prediction error the network actually trained on
         with torch.no_grad():
             td_errors = (
                 (
