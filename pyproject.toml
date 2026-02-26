@@ -39,6 +39,7 @@ actions = [
     "pytest==8.2.0",
     "pytest-mock==3.15.1",
     "ruff==0.4.4",
+    "scipy==1.17.0"
 ]
 
 [tool.setuptools]

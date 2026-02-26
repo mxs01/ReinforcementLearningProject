@@ -14,6 +14,14 @@ from league.matchmaking.payoff_matrix import PayOffMatrix
 
 class AbstractMatchmaker(ABC):
     def __init__(self, main_agent_id: int, scorer: EloScorer, payoff_matrix: PayOffMatrix, epsilon_pfsp: float = 0.8):
+        """Abstract Interface for a matchmaker used for league based training
+
+        Args:
+            main_agent_id (int): ID for the main agent used in the opponent pool
+            scorer (EloScorer): elo based scorer
+            payoff_matrix (PayOffMatrix): payoff matrix for sampling
+            epsilon_pfsp (float, optional): eps for pfsp sampling. Defaults to 0.8.
+        """
         self.scorer = scorer
         self.payoff_matrix = payoff_matrix
         self.epsilon_pfsp = epsilon_pfsp
@@ -21,18 +29,38 @@ class AbstractMatchmaker(ABC):
 
     @final
     def get_elo_scorer(self) -> EloScorer:
+        """Getter for the elo scorer instance used by this matchmaker.
+
+        Returns:
+            EloScorer: elo scorer instance
+        """
         return self.scorer
 
     @final
     def get_payoff_matrix(self) -> PayOffMatrix:
+        """Getter for the payoff matrix instance used by this matchmaker.
+
+        Returns:
+            PayOffMatrix: payoff matrix instance
+        """
         return self.payoff_matrix
 
     @final
     def get_main_agent_id(self) -> int:
+        """Getter for the main agent id in the current matchmaker.
+
+        Returns:
+            int: main agent id
+        """
         return self.main_agent_id
 
     @final
     def set_main_agent_id(self, agent_id: int) -> None:
+        """Getter for the main agent id in the current matchmaker. Needs to be run once before training to set the main agent id in both the payoff matrix and the elo scorer.
+
+        Args:
+            agent_id (int): The ID of the main agent to set.
+        """
         self.main_agent_id = agent_id
         self.get_payoff_matrix().set_main_agent(agent_id)
 

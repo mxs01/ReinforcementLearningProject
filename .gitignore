@@ -231,3 +231,9 @@ container/*
 tcml_runs/
 tcml_evals/*
 *.out
+
+# local scripts / sbatch
+src/train_ppo_checkpoint_1.py
+src/train_ppo.py
+domi_run_one_seed_phaseA.sbatch
+domi_run_one_seed_phaseB.sbatch

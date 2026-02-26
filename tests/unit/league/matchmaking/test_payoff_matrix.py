@@ -77,6 +77,7 @@ def test_sample_pfsp_opponent(payoff_matrix: PayOffMatrix) -> None:
     for agent_id in agent_ids:
         payoff_matrix.assign_agent_id(agent_id)
     main_agent_id = 1
+    payoff_matrix.set_main_agent(main_agent_id)
 
     # _sample_pfsp_opponent returns matrix_idx, not agent_id
     sampled_matrix_idx = payoff_matrix._sample_pfsp_opponent()

@@ -1,6 +1,5 @@
 """
 @fileoverview: Role wrapper for league-based training with different agent roles.
-@module: league.role_wrapper
 @description: Defines different roles (MainAgent, MainExploiter, LeagueExploiter)
               for population-based training similar to AlphaStar.
 """
@@ -12,6 +11,7 @@ from enum import Enum, auto
 from typing import Literal, TYPE_CHECKING, Optional
 import random
 
+# prevents circular imports for type hints
 if TYPE_CHECKING:
     from league.matchmaking.payoff_matrix import PayOffMatrix
 
@@ -26,6 +26,12 @@ class AgentRole(Enum):
 
 class RoleWrapper(ABC):
     def __init__(self, agent_id: int, role: AgentRole) -> None:
+        """Abstract wrapper for each role
+
+        Args:
+            agent_id (int): id for an agent
+            role (AgentRole): role selected for the agent
+        """
         self.agent_id = agent_id
         self.role = role
         self.games_played = 0
@@ -35,7 +41,11 @@ class RoleWrapper(ABC):
 
     @abstractmethod
     def should_snapshot(self) -> bool:
-        """Check if the agent should create a snapshot of itself to add to the league."""
+        """Method to trigger a snapshot
+
+        Returns:
+            bool: flag which triggers snapshot
+        """
         pass
 
     def update_stats(self, outcome: Literal["win", "draw", "loss"]) -> None:
@@ -82,7 +92,6 @@ class MainAgentRole(RoleWrapper):
     """
     Main Agent: The primary agent being trained.
     - Plays against historical versions of itself (self-play)
-    - Uses PFSP (Prioritized Fictitious Self-Play) for opponent selection
     - Creates snapshots periodically to populate the league
     """
 
@@ -101,7 +110,11 @@ class MainAgentRole(RoleWrapper):
         self._games_since_snapshot += 1
 
     def should_snapshot(self) -> bool:
-        """Snapshot periodically based on games played."""
+        """Main agent takes snapshots periodically
+
+        Returns:
+            bool: flag which triggers snapshot
+        """
         if self._games_since_snapshot >= self.snapshot_interval:
             self._games_since_snapshot = 0
             return True
@@ -133,7 +146,6 @@ class MainExploiterRole(RoleWrapper):
     """
     Main Exploiter: Focused on finding weaknesses in the current main agent.
     - Always plays against the most recent main agent
-    - Resets when it beats the main agent consistently (win rate > threshold)
     - Does NOT add snapshots to the league (keeps exploits private)
     """
 
@@ -148,6 +160,11 @@ class MainExploiterRole(RoleWrapper):
         self.min_games_before_reset = min_games_before_reset
 
     def should_snapshot(self) -> bool:
+        """Exploiter should not make snapshots => always returns false
+
+        Returns:
+            bool: always false
+        """
         return False
 
     def sample_opponent_ids(self, available_opponent_ids: list[int], main_agent_id: int, payoff_matrix: "PayOffMatrix | None" = None) -> int:
@@ -184,7 +201,6 @@ class LeagueExploiterRole(RoleWrapper):
     """
     League Exploiter: Targets the entire historical league population.
     - Plays against all agents in the league
-    - Uses PFSP to find exploitable opponents
     - Creates snapshots when achieving high overall win rate
     """
 
@@ -209,13 +225,13 @@ class LeagueExploiterRole(RoleWrapper):
         Returns:
             The selected opponent ID
         """
+        # Fallback: uniform random
         if payoff_matrix is None:
-            # Fallback: uniform random
             if not available_opponent_ids:
                 raise RuntimeError("No available opponents in the pool.")
             return random.choice(available_opponent_ids)
 
-        # Use PayoffMatrix PFSP implementation
+        # pfsp sample from the entire league (including main agent and all snapshots)
         _, opponent_id = payoff_matrix.sample_match()
         return opponent_id
 

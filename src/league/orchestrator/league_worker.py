@@ -1,15 +1,21 @@
+"""
+@fileoverview: Worker module used for running games by the orchestrator in league-based training.
+"""
+
 from typing import final, Optional, Literal, TypedDict
 from hockey.hockey_env import HockeyEnv
 import numpy as np
+import torch
 from dataclasses import dataclass
 from league.orchestrator.base import Orchestrator
 from league.orchestrator.role_wrapper import RoleWrapper, MainExploiterRole
 
-# Default action repeats to match standard training behavior
-DEFAULT_ACTION_REPEATS = 2
+import logging
 
 
 class EpisodeResult(TypedDict):
+    """Results Interface for a single episode run by the LeagueWorker."""
+
     winner: Optional[int]
     score_main: float
     score_opponent: float
@@ -28,6 +34,14 @@ class TransitionState:
     next_state: np.ndarray
     done: bool
 
+    # PPO extras (optional to keep replay-buffer training untouched)
+    log_prob: Optional[float] = None
+    value: Optional[float] = None
+    terminated: Optional[bool] = None
+    truncated: Optional[bool] = None
+    done_for_gae: Optional[bool] = None
+    pink_noise: np.ndarray | None = None
+
 
 class LeagueWorker:
     def __init__(
@@ -35,8 +49,16 @@ class LeagueWorker:
         env: HockeyEnv,
         orchestrator: Orchestrator,
         role: Optional[RoleWrapper] = None,
-        action_repeats: int = DEFAULT_ACTION_REPEATS,
+        action_repeats: int = 2,
     ) -> None:
+        """Worker object to handle individual game. Started by the orchestrator and sends results back to the orchestrator.
+
+        Args:
+            env (HockeyEnv): Hockey OpenAI gym env
+            orchestrator (Orchestrator): Orchestrator instance, which started the worker.
+            role (Optional[RoleWrapper], optional): The role of the worker (e.g. MainExploiterRole). Defaults to None.
+            action_repeats (int, optional): Action repeats per step. Used to increase the signal for a single action in the environment. Defaults to 2.
+        """
         self._env = env
         self._orchestrator = orchestrator
         self._transition: list[TransitionState] = []
@@ -57,11 +79,19 @@ class LeagueWorker:
         return "draw"
 
     def _reset_transitions(self) -> None:
-        """Reset the transition list for a new episode."""
+        """Utility method to reset the transitions collected."""
         self._transition = []
 
     @final
     def run_episode(self, agent_id: int) -> EpisodeResult:
+        """Run an episode from the worker
+
+        Args:
+            agent_id (int): ID of the main agent controlled by this worker, used for matchmaking and result processing in the orchestrator.
+
+        Returns:
+            EpisodeResult: Results of the episode, including winner, scores, transitions, and snapshot info. (needs to be reported to the orchestrator)
+        """
         # Clear transitions from previous episode
         self._reset_transitions()
 
@@ -78,45 +108,91 @@ class LeagueWorker:
         main_agent_id = agent_id
         role_enum = self._role.role if self._role else None
         opponent_agent_id = self.get_orchestrator().get_matchmaker().sample_opponent(role_enum, agent_id=main_agent_id)[1]
-
         main_agent = self._orchestrator.get_opponent_pool().get_opponent(main_agent_id)
         opponent_agent = self._orchestrator.get_opponent_pool().get_opponent(opponent_agent_id)
 
-        # Main agent stays in TRAIN mode for exploration during data collection!
-        # Only opponent is set to eval mode (deterministic behavior)
+        # --- reset temporally correlated exploration at episode start ---
+        if hasattr(main_agent, "reset_exploration"):
+            main_agent.reset_exploration()
+
         main_agent._set_model_to_train()
         opponent_agent._set_model_to_eval()
 
         steps = 0
         while not done:
-            # Main agent (Player 1) sees the standard observation
             obs_main = state
 
-            # Get main agent's action (frozen across action_repeats)
-            # Note: select_action returns (action, log_prob) tuple in train mode,
-            # but only action array in eval mode
             action_main_result = main_agent.select_action(obs_main)
+            if isinstance(action_main_result, tuple):
+                log_prob = action_main_result[1]
+                if log_prob is not None:
+                    if isinstance(log_prob, torch.Tensor):
+                        log_prob = log_prob.detach().cpu()
+                        log_prob_main = float(log_prob.sum().item()) if log_prob.numel() > 1 else float(log_prob.item())
+                    else:
+                        log_prob = np.asarray(log_prob)
+                        log_prob_main = float(log_prob.sum()) if log_prob.size > 1 else float(log_prob.item())
+
+                    if log_prob.ndim > 0 and log_prob.size > 1:
+                        logging.warning(f"[PPO] log_prob shape={log_prob.shape} (per-dim). Will SUM over dims for joint logp.")
 
             # Extract action array (handle both tuple and array returns)
-            action_main = action_main_result[0] if isinstance(action_main_result, tuple) else action_main_result
+            if isinstance(action_main_result, tuple):
+                action_main = action_main_result[0]
+            else:
+                action_main = action_main_result
 
-            # Step environment with both actions combined
-            # Apply action_repeats to accumulate rewards (matching standard training)
-            # The opponent re-observes and re-acts each sub-step, matching how
-            # HockeyEnv_BasicOpponent internally re-computes opponent actions every step.
+            # Convert action to numpy array if it's a torch tensor, ensuring it's float32 for the environment
+            if isinstance(action_main, torch.Tensor):
+                action_main_np = action_main.detach().cpu().numpy().astype(np.float32)
+            else:
+                action_main_np = np.asarray(action_main, dtype=np.float32)
+
+            action_main = action_main_np
+
+            # PPO: store log_prob + value if available (on-policy training)
+            log_prob_main = None
+            value_main = None
+            if isinstance(action_main_result, tuple) and len(action_main_result) >= 2:
+                log_prob = action_main_result[1]
+                if log_prob is None:
+                    log_prob_main = None
+                elif isinstance(log_prob, torch.Tensor):
+                    log_prob = log_prob.detach().cpu()
+                    log_prob_main = float(log_prob.sum().item()) if log_prob.numel() > 1 else float(log_prob.item())
+                else:
+                    log_prob = np.asarray(log_prob)
+                    log_prob_main = float(log_prob.sum()) if log_prob.size > 1 else float(log_prob.item())
+
+            if log_prob_main is not None and hasattr(main_agent, "get_value"):
+                value_main = float(np.asarray(main_agent.get_value(obs_main)).reshape(-1)[0])
+
             total_reward_for_action = 0.0
             total_reward_opp_for_action = 0.0
 
+            terminated = False
+            truncated = False
+            next_state = state
+            info = {}
+
+            # repeat a given action for action_repeats steps, accumulating rewards and checking for done
             for _ in range(self._action_repeats):
-                # Opponent (Player 2) re-observes the MIRRORED observation each sub-step
                 obs_opponent = self._env.obs_agent_two()
                 action_opponent_result = opponent_agent.select_action(obs_opponent)
                 action_opponent = action_opponent_result[0] if isinstance(action_opponent_result, tuple) else action_opponent_result
 
-                combined_action = np.hstack([action_main, action_opponent])
+                if isinstance(action_opponent, torch.Tensor):
+                    action_opponent = action_opponent.detach().cpu().numpy().astype(np.float32)
+                else:
+                    action_opponent = np.asarray(action_opponent, dtype=np.float32)
+
+                combined_action = np.hstack([action_main, action_opponent]).astype(np.float32)
+
                 next_state, rewards, terminated, truncated, info = self._env.step(combined_action)
-                total_reward_for_action += rewards
-                total_reward_opp_for_action += self._env.get_reward_agent_two(self._env.get_info_agent_two())
+
+                total_reward_for_action += float(np.asarray(rewards).reshape(-1)[0])
+                total_reward_opp_for_action += float(self._env.get_reward_agent_two(self._env.get_info_agent_two()))
+
                 done = terminated or truncated
                 if done:
                     break
@@ -126,7 +202,27 @@ class LeagueWorker:
             score_opponent += total_reward_opp_for_action
 
             # Store transition with ACCUMULATED reward (critical for matching standard training!)
-            transition = TransitionState(state=obs_main, action=action_main, reward=total_reward_for_action, next_state=next_state, done=done)
+            # IMPORTANT for compatibility:
+            # - done (for off-policy) stays "terminated or truncated" (legacy behavior)
+            # - done_for_gae is terminated-only (PPO/GAE)
+            done_for_gae = bool(terminated)
+            pink_noise = getattr(main_agent, "last_pink_noise", None)
+            if pink_noise is not None:
+                pink_noise = np.asarray(pink_noise, dtype=np.float32).copy()
+
+            transition = TransitionState(
+                state=obs_main,
+                action=action_main,
+                reward=total_reward_for_action,
+                next_state=next_state,
+                done=done,
+                log_prob=log_prob_main,
+                value=value_main,
+                terminated=bool(terminated),
+                truncated=bool(truncated),
+                done_for_gae=done_for_gae,
+                pink_noise=pink_noise,
+            )
             self._transition.append(transition)
 
             state = next_state
@@ -160,26 +256,52 @@ class LeagueWorker:
 
     @final
     def get_orchestrator(self) -> Orchestrator:
+        """Getter for the orchestrator instance
+
+        Returns:
+            Orchestrator: orchestrator instance
+        """
         return self._orchestrator
 
     @final
     def get_env(self) -> HockeyEnv:
+        """Getter for the env instance
+
+        Returns:
+            HockeyEnv: hockey env used in the worker
+        """
         return self._env
 
     @final
     def get_transitions(self) -> list[TransitionState]:
+        """Getter for the transition states
+
+        Returns:
+            list[TransitionState]: transition states
+        """
         return self._transition
 
     @final
     def get_role(self) -> Optional[RoleWrapper]:
+        """Getter for the role of the worker (e.g. MainExploiterRole)"""
         return self._role
 
     @final
     def set_role(self, role: RoleWrapper) -> None:
+        """Setter for the role attribute
+
+        Args:
+            role (RoleWrapper): selected role
+        """
         self._role = role
 
     def check_exploiter_reset(self) -> bool:
-        """Check if MainExploiter should reset to main agent weights."""
+        """check if main exploiter should reset its weights. This is important that main exploiter is
+        does not converge to stuck in a really niche policy.
+
+        Returns:
+            bool: flag to indicate if exploiter should reset to main agent weights
+        """
         if self._role is None:
             return False
         if not isinstance(self._role, MainExploiterRole):
@@ -187,11 +309,11 @@ class LeagueWorker:
         return self._role.should_reset_to_main()
 
     def reset_exploiter_stats(self) -> None:
-        """Reset exploiter stats after weight copy."""
+        """Reset the stats of the exploiter. Needs to be called when the exploiter is resetted."""
         if isinstance(self._role, MainExploiterRole):
             self._role.reset_stats()
 
     def close(self) -> None:
-        """Clean up environment."""
+        """Closes an env session, when worker instance is closed."""
         if self._env is not None:
             self._env.close()

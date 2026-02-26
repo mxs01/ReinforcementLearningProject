@@ -27,7 +27,7 @@ os.makedirs(COMPETITION_DIR, exist_ok=True)
 # offline: log to disk only
 # disabled: no logging
 # shared: for use in shared environments like Colab -> don't use this
-ENABLE_WANDB_LOGGING: Literal["online", "offline", "disabled", "shared"] = "online"
+ENABLE_WANDB_LOGGING: Literal["online", "offline", "disabled", "shared"] = "disabled"
 ARTIFACT_NAME = "agent"
 ################################ DON'T CHANGE THESE ######################################
 ENTITY_NAME = "reinforcement_learningws25"
@@ -39,13 +39,13 @@ CHECKPOINT1_NAME = "HockeyRLAgent"
 
 
 ################################ Model Specific Constants ################################
-AVAILABLE_AGENTS = ["TD3", "SAC", "A_TD3"]
+AVAILABLE_AGENTS = ["TD3", "SAC", "A_TD3", "DISTRIBUTIONAL_SAC", "PPO"]
 
 
 ##########################################################################################
 
 ################################ Replay Buffer Constants #################################
-AVAILABLE_REPLAY_BUFFERS = ["STANDARD", "PRIORITIZED", "PER"]
+AVAILABLE_REPLAY_BUFFERS = ["STANDARD"]
 
 ##########################################################################################
 
@@ -191,7 +191,7 @@ TRAINING_SEEDS = np.loadtxt(SEEDS_DIR / "evaluation_seeds_training.txt", dtype=n
 #     3855447891,
 #     3606838437,
 # ]
-EVALUATION_SEEDS = np.loadtxt(SEEDS_DIR / "small_evaluation_seeds.txt", dtype=np.uint32).astype(np.uint32).tolist()
+EVALUATION_SEEDS = np.loadtxt(SEEDS_DIR / "evaluation_seeds.txt", dtype=np.uint32).astype(np.uint32).tolist()
 
 
 if __name__ == "__main__":

@@ -1,43 +1,46 @@
 """
-@fileoverview: Factory Module for Dynamic RL Agent Initialization
+@fileoverview: Registry module for RL Agents. Provides a decorator to register new agents and a dynamic initialization function.
+@description: This module defines a registry for RL agents, allowing for dynamic instantiation based on string identifiers. It includes a decorator for registering agents and a utility function to initialize agents from configurations.
 """
 
-import importlib
-import pkgutil
 from typing import Optional
 
-from configs.agents import Checkpoint
+from configs.agents import Checkpoint, DistributionalSACAgentConfig
 import gymnasium as gym
 import torch.nn as nn
-from configs import AgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig
+from configs import AgentConfig, SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig, PPOAgentConfig
 
 from agents import AbstractAgent
-from agents import __path__ as agents_path
 
 # Registry to hold all available RL Agents
 AGENT_REGISTRY: dict[str, nn.Module] = {}
 
 
-def fill_agent_registry_dynamically() -> None:
-    """Utility Method to dynamically fill registry with all models from agents module. It ignores the factory file."""
-    for model in pkgutil.iter_modules(agents_path):
-        # skip the factory module
-        if model.name == __file__.split("/")[-1].replace(".py", ""):
-            continue
+def register_rl_agent(name: str) -> callable:
+    """Decorator to register a new RL Agent in the AGENT_REGISTRY.
 
-        # import the module dynamically
-        module = importlib.import_module(f"agents.{model.name}")
+    Usage:
+        @register_rl_agent("my_agent")
+        class MyAgent(AbstractAgent):
+            ...
 
-        # iterate over all attributes in the module
-        for subclass in dir(module):
-            rl_agent = getattr(module, subclass)
+    Args:
+        name: The string identifier for this agent (e.g., "sac", "td3").
 
-            # check if the attribute is a subclass of nn.Module and not nn.Module itself
-            if isinstance(rl_agent, type) and issubclass(rl_agent, AbstractAgent) and rl_agent is not AbstractAgent:
-                AGENT_REGISTRY[model.name.upper()] = rl_agent
+    Returns:
+        Decorator function that registers the class.
 
+    Raises:
+        ValueError: If an agent with the same name is already registered.
+    """
 
-fill_agent_registry_dynamically()
+    def decorator(cls: type[AbstractAgent]) -> type[AbstractAgent]:
+        if name in AGENT_REGISTRY:
+            raise ValueError(f"Agent '{name}' is already registered.")
+        AGENT_REGISTRY[name] = cls
+        return cls
+
+    return decorator
 
 
 def transform_dict_to_agent_config(agent_dict: dict) -> AgentConfig:
@@ -56,6 +59,10 @@ def transform_dict_to_agent_config(agent_dict: dict) -> AgentConfig:
         return TD3AgentConfig(**agent_dict)
     if mode == "A_TD3":
         return A_TD3AgentConfig(**agent_dict)
+    if mode == "PPO":
+        return PPOAgentConfig(**agent_dict)
+    if mode == "DISTRIBUTIONAL_SAC":
+        return DistributionalSACAgentConfig(**agent_dict)
     else:
         return AgentConfig(**agent_dict)
 
@@ -91,8 +98,3 @@ def init_agent(
     if checkpoint is not None:
         agent.load_checkpoint(checkpoint)
     return agent
-
-
-if __name__ == "__main__":
-    fill_agent_registry_dynamically()
-    print(AGENT_REGISTRY)

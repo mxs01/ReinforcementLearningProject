@@ -9,7 +9,7 @@ from agents.A_TD3 import ATD3Agent
 from agents.TD3 import TD3Agent
 from configs import TrainingConfig
 from replay_buffer import init_replay_buffer
-from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, CHECKPOINT1_NAME
+from utils.constants import ENABLE_WANDB_LOGGING, ENTITY_NAME, CHECKPOINT1_NAME, PROJECT_NAME
 from utils.custom_parser import TrainingCLIParser
 from utils.logger import setup_logger
 import wandb
@@ -123,7 +123,6 @@ def main() -> None:
 
     else:
         wandb.init(project=CHECKPOINT1_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING, config=vars(config), job_type="training")
-        wandb.config.update(vars(config))
 
         logging.info("Initializing agents")
         agent = init_agent(
@@ -137,7 +136,7 @@ def main() -> None:
 
         # initialize the replay buffer based on config.replay_buffer
         logging.info(f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
-        replay_buffer = init_replay_buffer(config.replay_buffer)
+        replay_buffer = init_replay_buffer(config.replay_buffer, state_dim=state_shape, action_dim=action_dim)
         logging.info(f"Replay buffer initialized: {replay_buffer}")
 
         _ = train(
@@ -150,5 +149,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    wandb.login(key=os.environ["WANDB_API_KEY"])
-    main()
+    with wandb.init(project=PROJECT_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING):
+        main()
