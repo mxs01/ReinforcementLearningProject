@@ -116,7 +116,7 @@ class TestTargetNetworks:
         # Register a target with no matching online net
         from agents.SAC import SoftQNetwork
 
-        sac_agent._register_component("target_nonexistent", SoftQNetwork, ACTION_DIM, STATE_DIM)
+        sac_agent._register_component("target_nonexistent", SoftQNetwork, ACTION_DIM, STATE_DIM, hidden_sizes=[256, 256])
         with pytest.raises(RuntimeError, match="no registered trained model"):
             sac_agent._initialize_target_networks()
 

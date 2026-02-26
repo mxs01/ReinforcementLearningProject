@@ -14,7 +14,7 @@ if [ -z "${WANDB_API_KEY:-}" ]; then
     exit 1
 fi
 
-project_dir="$HOME/Dokumente/ReinforcementLearningProject"
+project_dir="$HOME/documents/ReinforcementLearningProject"
 
 cd "$project_dir"
 
@@ -25,7 +25,7 @@ eval "$(conda shell.bash hook)"
 conda activate rl_project
 
 
-python3 src/train_league.py --no_display \
+python src/train_league.py DISTRIBUTIONAL_SAC --no_display \
                                     --timesteps 10000000 \
                                     --batch_size 256 \
                                     --policy_lr 0.0001 \
@@ -36,13 +36,12 @@ python3 src/train_league.py --no_display \
                                     --alpha_lr 0.0001 \
                                     --lr_warmup_steps 1000 \
                                     --warmup_steps 25000 \
-                                    --update_frequency 300 \
                                     --eval_frequency 5000 \
                                     --action_repeats 2 \
                                     --opponent_pool_size 12 \
                                     --checkpoint_frequency 50000 \
                                     --main_agent_snapshot_frequency 200 \
                                     --enable_main_exploiter \
-                                    --agent_mode DISTRIBUTIONAL_SAC 
+
 
 echo DONE!

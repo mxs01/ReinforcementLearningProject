@@ -12,6 +12,7 @@ from configs.agents import TD3AgentConfig
 import logging
 import wandb
 import math
+from .registry import register_rl_agent
 
 
 def _truncate_weights(ratio: float, param1: float, param2: float) -> float:
@@ -23,6 +24,7 @@ def _truncate_weights(ratio: float, param1: float, param2: float) -> float:
     return min(2.0 / (1.0 + math.exp(-ratio / 2.0)), param2)
 
 
+@register_rl_agent("A_TD3")
 class ATD3Agent(TD3Agent):
     def __init__(
         self,
@@ -79,7 +81,8 @@ class ATD3Agent(TD3Agent):
             self.global_network.optimizers[netw].step()  # do global step
 
             with torch.no_grad():
-                self.networks[netw].load_state_dict(self.global_network.networks[netw].state_dict())  # update local network with global one
+                # update local network with global one
+                self.networks[netw].load_state_dict(self.global_network.networks[netw].state_dict())
 
     def _update_reward_actor(self, R_t: float) -> None:
         """Update the global weighted average reward value of the actor.
@@ -166,7 +169,8 @@ class ATD3Agent(TD3Agent):
             torch.Tensor: policy network loss
         """
         q = self.networks["critic_1"](states, self.networks["policy"](states))
-        loss = -(weights_actor * q.mean())  # if no adaptive actor weighting, then we just multiply by 1
+        # if no adaptive actor weighting, then we just multiply by 1
+        loss = -(weights_actor * q.mean())
         self.optimizers["policy"].zero_grad()
         loss.backward()
         self._push_to_global("policy")
@@ -250,7 +254,8 @@ class ATD3Agent(TD3Agent):
         with torch.no_grad():
             # target policy smoothing
             noise = (torch.randn_like(actions) * self.agent_config.policy_noise).clamp(-self.agent_config.noise_clip, self.agent_config.noise_clip)
-            next_actions = (self.networks["target_policy"](next_states) + noise).clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
+            # RescaleAction wrapper rescales to [-2, 2]
+            next_actions = (self.networks["target_policy"](next_states) + noise).clamp(-2, 2)
 
             # clipped double q-learning
             target_q1 = self.networks["target_critic_1"](next_states, next_actions)

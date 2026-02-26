@@ -27,7 +27,7 @@ os.makedirs(COMPETITION_DIR, exist_ok=True)
 # offline: log to disk only
 # disabled: no logging
 # shared: for use in shared environments like Colab -> don't use this
-ENABLE_WANDB_LOGGING: Literal["online", "offline", "disabled", "shared"] = "online"
+ENABLE_WANDB_LOGGING: Literal["online", "offline", "disabled", "shared"] = "disabled"
 ARTIFACT_NAME = "agent"
 ################################ DON'T CHANGE THESE ######################################
 ENTITY_NAME = "reinforcement_learningws25"
@@ -45,7 +45,7 @@ AVAILABLE_AGENTS = ["TD3", "SAC", "A_TD3", "DISTRIBUTIONAL_SAC", "PPO"]
 ##########################################################################################
 
 ################################ Replay Buffer Constants #################################
-AVAILABLE_REPLAY_BUFFERS = ["STANDARD", "PRIORITIZED", "PER"]
+AVAILABLE_REPLAY_BUFFERS = ["STANDARD"]
 
 ##########################################################################################
 

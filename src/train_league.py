@@ -62,6 +62,29 @@ def train_league(
 
     logging.info("Starting league training loop...")
 
+    # --- W&B: force a single consistent step axis for ALL logs (also inside agents) ---
+    # TD3Agent.training_step() calls wandb.log(metrics) WITHOUT step -> causes chart step mismatch.
+    # We monkeypatch wandb.log to inject step=global_step if missing.
+    if logging_enabled and not hasattr(train_league, "_wandb_log_patched"):
+        train_league._wandb_log_patched = True
+        # mutable ref for current step
+        train_league._wandb_step_ref = {"step": 0}
+        _orig_wandb_log = wandb.log
+
+        def _wandb_log_with_step(
+            data: Mapping[str, float] | None = None,
+            *args: Sequence[object],
+            **kwargs: object,
+        ) -> None:
+            # If caller didn't pass step, enforce our global step
+            data_dict: dict[str, float] = {} if data is None else dict(data)
+            if "step" not in kwargs or kwargs["step"] is None:
+                kwargs["step"] = int(train_league._wandb_step_ref["step"])
+            _orig_wandb_log(data_dict, *args, **kwargs)
+            return None
+
+        wandb.log = _wandb_log_with_step  # type: ignore[attr-defined]
+
     total_episodes = 0
     total_steps = 0
     all_workers = [main_worker, *exploiter_workers]
@@ -120,28 +143,35 @@ def train_league(
                 if logging_enabled:
                     wandb.log({"snapshots/count": len(orchestrator.get_opponent_pool().get_agent_ids())})
 
-            # Training steps per agent - train proportionally to episode length
-            # This matches the standard training ratio of ~1 training step per env step
-            if agent_steps[agent_id] > config.warmup_steps:
-                num_train_steps = max(1, result["steps"] // config.train_frequency)
-                for _ in range(num_train_steps):
-                    if config.replay_buffer.buffer_name == "PRIORITIZED":
-                        batch, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
-                        loss, td_errors = agent.training_step(
-                            batch=batch,
-                            step=agent_steps[agent_id],
-                            weights=weights,
-                        )
-                        replay_buffer.update_priorities(
-                            idxs=idxs,
-                            td_errors=td_errors,
-                        )
-                    else:
+                # Training steps per agent - train proportionally to episode length
+                # This matches the standard training ratio of ~1 training step per env step
+                loss = None
+                num_train_steps = 0
+                if agent_steps[agent_id] > config.warmup_steps:
+                    num_train_steps = max(1, result["steps"] // config.train_frequency)
+
+                    # W&B step MUST stay monotonic with the run's global_step.
+                    # Keep all gradient-update logs on the same global_step to avoid W&B dropping later logs.
+                    for _ in range(num_train_steps):
+                        # keep update counter (only for debug/logging)
+                        train_league._train_updates[agent_id] = train_league._train_updates.get(agent_id, 0) + 1
+
+                        # use env-step for agent schedules
+                        step_for_agent = agent_steps[agent_id]
+
+                        # ensure agent.training_step() logs at the current global_step (monkeypatched wandb.log)
+                        if logging_enabled and hasattr(train_league, "_wandb_step_ref"):
+                            train_league._wandb_step_ref["step"] = int(global_step)
+
                         batch = replay_buffer.sample_batch(batch_size=config.batch_size)
                         loss, _ = agent.training_step(
                             batch=batch,
-                            step=agent_steps[agent_id],
+                            step=step_for_agent,
                         )
+
+                    # optional: restore to episode step
+                    if logging_enabled and hasattr(train_league, "_wandb_step_ref"):
+                        train_league._wandb_step_ref["step"] = int(global_step)
 
                 if _is_loggable_role(role_name):
                     train_log = {
@@ -152,9 +182,16 @@ def train_league(
                     # Log risk-sensitivity metrics for distributional agents
                     if hasattr(agent, "_effective_risk_param"):
                         train_log["risk/param_effective"] = agent._effective_risk_param()
-                        train_log["risk/weights_entropy"] = agent._risk_weights_entropy()
+                        train_log["risk/weights_entropy"] = agent._debug_risk_weights_entropy()
                         train_log["risk/train_steps"] = agent._risk_train_steps
-                    wandb.log(train_log)
+
+                    if logging_enabled:
+                        _wandb_log(
+                            train_log,
+                            step=global_step,
+                            total_steps=total_steps,
+                            main_steps=agent_steps[main_agent_id],
+                        )
 
             # Check for MainExploiter reset
             if worker.check_exploiter_reset():
@@ -253,7 +290,8 @@ def _train_worker_league(
         )
         wandb.config.update(vars(config))
     else:
-        os.environ["WANDB_MODE"] = "disabled"  # disable logging for other workers
+        # disable logging for other workers
+        os.environ["WANDB_MODE"] = "disabled"
 
     # Initialize league components for each worker separately
     opponent_pool = OpponentPool(max_pool_size=config.opponent_pool_size)

@@ -7,7 +7,7 @@ import pytest
 import torch
 
 from agents.A_TD3 import ATD3Agent
-from agents.distributional_SAC import DistributionalSAC
+from agents import DistributionalSAC
 from agents.SAC import SACAgent
 from agents.TD3 import TD3Agent
 from configs.agents import SACAgentConfig, TD3AgentConfig, A_TD3AgentConfig, DistributionalSACAgentConfig

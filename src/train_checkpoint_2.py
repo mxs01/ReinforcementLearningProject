@@ -12,7 +12,6 @@ import wandb
 import os
 import torch.multiprocessing as mp
 
-from opponents.utils import load_opponent_model
 
 from utils.train_utils import train
 
@@ -34,10 +33,11 @@ def train_worker(rank: int, config: TrainingConfig, global_network: TD3Agent, st
         wandb.define_metric("eval/win_rate", summary="max")
         wandb.define_metric("train/loss", summary="min")
     else:
-        os.environ["WANDB_MODE"] = "disabled"  # disable logging for other workers
+        # disable logging for other workers
+        os.environ["WANDB_MODE"] = "disabled"
 
     # Separate instance of the training env for each worker
-    train_env = load_opponent_model(model_filename=config.opponent_model_filename, apply_custom_opponent=config.apply_custom_opponent)
+    train_env = gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
 
     agent = ATD3Agent(
         agent_config=config.agent,
@@ -64,8 +64,8 @@ def main() -> None:
         logging.info(f"{key:<15}: {value!s:>10}")
 
     # Setup the Hockey environment
-    train_env = load_opponent_model(model_filename=config.opponent_model_filename, apply_custom_opponent=config.apply_custom_opponent)
-    eval_env = load_opponent_model(model_filename=config.opponent_model_filename, apply_custom_opponent=config.apply_custom_opponent)
+    train_env = gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
+    eval_env = gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
     state_shape = train_env.observation_space.shape
 
     # continous action space
@@ -92,7 +92,7 @@ def main() -> None:
         for rank in range(config.num_workers):
             eval_env_workers = None
             if rank == 0:  # only use worker 0 for evaluation and logging
-                eval_env_workers = load_opponent_model(config.opponent_model_filename, apply_custom_opponent=config.apply_custom_opponent)
+                eval_env_workers = gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
             process = mp.Process(target=train_worker, args=(rank, config, global_network, state_shape, action_dim, eval_env_workers))
             process.start()
             processes.append(process)
@@ -101,7 +101,7 @@ def main() -> None:
             process.join()
 
         # global network for final evaluation
-        eval_env = load_opponent_model(model_filename=config.opponent_model_filename, apply_custom_opponent=config.apply_custom_opponent)
+        eval_env = gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
         global_network._eval_env = eval_env
         trained_agent = global_network
 

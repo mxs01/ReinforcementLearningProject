@@ -24,7 +24,7 @@ import wandb
 from agents.base import AbstractActorCriticAgent
 from configs import PPOAgentConfig
 from utils.ppo_noise import NoiseConfig, NoiseType, PPOExplorationNoise
-
+from agents.registry import register_rl_agent
 
 class ActorCriticNetwork(nn.Module):
     """Shared-backbone actor-critic network used by PPO.
@@ -89,6 +89,7 @@ def _tanh_squash_action_and_logprob(
     return action, logp
 
 
+@register_rl_agent("PPO")
 class PPOAgent(AbstractActorCriticAgent):
     def __init__(
         self,

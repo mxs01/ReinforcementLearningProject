@@ -6,7 +6,7 @@ import numpy as np
 import torch
 from pytest_mock import MockerFixture
 
-from agents.distributional_SAC import DistributionalSAC
+from agents import DistributionalSAC
 
 STATE_DIM = (18,)
 ACTION_DIM = (4,)
@@ -133,13 +133,13 @@ class TestRiskWeightsNeutral:
             torch.tensor(1.0),
         )
 
-    def test_neutral_risk_weights_entropy_is_max(self, dist_sac_agent: DistributionalSAC) -> None:
+    def test_neutral_debug_risk_weights_entropy_is_max(self, dist_sac_agent: DistributionalSAC) -> None:
         """Risk-neutral weights (uniform) should have max entropy = ln(N)."""
         import math
 
         N = dist_sac_agent.agent_config.num_quantiles
         expected_entropy = math.log(N)
-        actual = dist_sac_agent._risk_weights_entropy()
+        actual = dist_sac_agent._debug_risk_weights_entropy()
         assert abs(actual - expected_entropy) < 1e-5
 
 
@@ -172,8 +172,8 @@ class TestRiskWeightsPower:
 
     def test_power_entropy_less_than_neutral(self, dist_sac_power_agent: DistributionalSAC, dist_sac_agent: DistributionalSAC) -> None:
         """Non-uniform distortion should have lower entropy than uniform."""
-        neutral_entropy = dist_sac_agent._risk_weights_entropy()
-        power_entropy = dist_sac_power_agent._risk_weights_entropy()
+        neutral_entropy = dist_sac_agent._debug_risk_weights_entropy()
+        power_entropy = dist_sac_power_agent._debug_risk_weights_entropy()
         assert power_entropy < neutral_entropy, f"Power entropy {power_entropy} should be < neutral entropy {neutral_entropy}"
 
     def test_power_eta_one_is_uniform(self, dist_sac_agent: DistributionalSAC) -> None:
@@ -377,7 +377,7 @@ class TestRiskDistortionInvalid:
         )
         import pytest as pt
 
-        with pt.raises(ValueError, match="Unknown risk_distortion mode"):
+        with pt.raises(ValueError, match="Unknown risk distortion"):
             DistributionalSAC(
                 agent_config=config,
                 state_dim=STATE_DIM,

@@ -17,6 +17,7 @@ import numpy as np
 import torch
 
 from replay_buffer.rollout_base import AbstractRolloutBuffer
+from replay_buffer.registry import ROLLOUT_BUFFERS
 
 
 @dataclass
@@ -32,6 +33,7 @@ class PPORollout:
     zs: torch.Tensor
 
 
+@ROLLOUT_BUFFERS.register("ROLLOUT_BUFFER")
 class RolloutBuffer(AbstractRolloutBuffer):
     def __init__(
         self,

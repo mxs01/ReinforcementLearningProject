@@ -10,6 +10,12 @@ from typing import Optional
 
 class EloScorer:
     def __init__(self, initial_elo: float = 1000.0, k_factor: float = 32.0) -> None:
+        """Module to compute the elo scores for a league based training. The ELO is always computed for both players.
+
+        Args:
+            initial_elo (float, optional): Start ELO. Defaults to 1000.0.
+            k_factor (float, optional): . Defaults to 32.0.
+        """
         self.elo_ratings = {}
         self.initial_elo = initial_elo
         self.k_factor = k_factor
