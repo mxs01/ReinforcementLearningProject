@@ -275,46 +275,58 @@ class A_TD3AgentConfig(AgentCriticConfig):
 
 @dataclass
 class PPOAgentConfig(AgentConfig):
+    """Configuration dataclass for PPO Agent
+
+    Attributes:
+        policy_lr (float): Learning rate for the policy network.
+        gamma (float): Discount factor.
+        gae_lambda (float): Lambda parameter for generalized advantage estimation.
+        clip_eps (float): PPO clipping parameter.
+        ent_coef (float): Entropy regularization coefficient.
+        vf_coef (float): Value function loss coefficient.
+        ppo_epochs (int): Number of PPO optimization epochs per update.
+        minibatch_size (int): Minibatch size for PPO updates.
+        max_grad_norm (float): Gradient clipping norm.
+        log_lower_bound (float): Lower bound for log standard deviation.
+        log_upper_bound (float): Upper bound for log standard deviation.
+        epsilon (float): Numerical stability constant.
+        hidden_sizes (list[int]): Hidden layer sizes for actor and critic networks.
+        use_tanh_squash (bool): Enable tanh squashing in actor output.
+        target_kl (Optional[float]): Target KL divergence for early stopping.
+        noise_type (str): Exploration noise type ("none", "white", "pink", "ou").
+        noise_scale (float): Exploration noise scale in environment action space.
+        noise_beta (float): Spectral exponent for pink noise.
+        noise_theta (float): OU noise mean reversion strength.
+        noise_sigma (float): OU noise diffusion term.
+        noise_reset_on_done (bool): Reset noise state when episode terminates.
     """
-    Configuration dataclass for PPO Agent (on-policy).
 
-    Minimal required:
-      policy_lr
-
-    PPO hyperparams:
-      gamma, gae_lambda, clip_eps, ent_coef, vf_coef,
-      ppo_epochs, minibatch_size, max_grad_norm,
-      log_lower_bound, log_upper_bound, epsilon,
-      use_tanh_squash, target_kl
-    """
-
-    policy_lr: float = field(metadata={"help": "Learning rate for the policy optimizer"})
-
+    policy_lr: float = field(
+        metadata={"help": "Learning rate for the policy network"},
+    )
     gamma: float = field(
         default=0.99,
-        metadata={"help": "Discount factor for future rewards"},
+        metadata={"help": "Discount factor"},
     )
     gae_lambda: float = field(
         default=0.95,
-        metadata={"help": "GAE lambda for advantage estimation"},
+        metadata={"help": "Lambda parameter for GAE"},
     )
-
     clip_eps: float = field(
         default=0.2,
-        metadata={"help": "PPO clip epsilon for policy loss"},
+        metadata={"help": "PPO clipping parameter"},
     )
     ent_coef: float = field(
         default=0.0,
-        metadata={"help": "Entropy coefficient for exploration bonus"},
+        metadata={"help": "Entropy regularization coefficient"},
     )
     vf_coef: float = field(
         default=0.5,
         metadata={"help": "Value function loss coefficient"},
     )
-
     ppo_epochs: int = field(
         default=10,
-        metadata={"help": "Number of PPO epochs per rollout"},
+        metadata={"help": "Number of PPO optimization epochs per update"},
     )
     minibatch_size: int = field(
         default=64,
@@ -322,9 +334,8 @@ class PPOAgentConfig(AgentConfig):
     )
     max_grad_norm: float = field(
         default=0.5,
-        metadata={"help": "Gradient clipping norm for PPO"},
+        metadata={"help": "Gradient clipping norm"},
     )
-
     log_lower_bound: float = field(
         default=-5.0,
         metadata={"help": "Lower bound for log standard deviation"},
@@ -335,42 +346,43 @@ class PPOAgentConfig(AgentConfig):
     )
     epsilon: float = field(
         default=1e-6,
-        metadata={"help": "Numerical epsilon for stability (tanh/logprob)"},
+        metadata={"help": "Numerical epsilon for stability"},
     )
-
     hidden_sizes: list[int] = field(
         default_factory=lambda: [256, 256],
-        metadata={"help": "Hidden layer sizes for actor/critic networks"},
-    )
-
-    pink_beta: float = field(
-        default=1.0,
-        metadata={"help": "Spectral exponent beta for pink noise (1.0 ~ pink)"},
-    )
-    pink_scale: float = field(
-        default=0.05,
-        metadata={"help": "Pink noise scale in ENV action space"},
-    )
-    pink_scale_shoot: float = field(
-        default=0.02,
-        metadata={"help": "Smaller scale for shoot dimension (last action dim)"},
-    )
-    pink_reset_on_done: bool = field(
-        default=True,
-        metadata={"help": "Reset pink noise process at episode boundaries"},
-    )
-
-    use_pink_noise: bool = field(
-        default=False,
-        metadata={"help": "Enable pink noise exploration for PPO (train only)"},
+        metadata={"help": "Hidden layer sizes for actor and critic networks"},
     )
     use_tanh_squash: bool = field(
         default=True,
-        metadata={"help": "Use tanh squashing in PPO actor"},
+        metadata={"help": "Enable tanh squashing in actor output"},
     )
     target_kl: Optional[float] = field(
         default=None,
-        metadata={"help": "Target KL divergence for early stopping (PPO)"},
+        metadata={"help": "Target KL divergence for early stopping"},
+    )
+    noise_type: str = field(
+        default="none",
+        metadata={"help": "Exploration noise type: 'none', 'white', 'pink', or 'ou'"},
+    )
+    noise_scale: float = field(
+        default=0.0,
+        metadata={"help": "Exploration noise scale in environment action space"},
+    )
+    noise_beta: float = field(
+        default=1.0,
+        metadata={"help": "Spectral exponent for pink noise"},
+    )
+    noise_theta: float = field(
+        default=0.15,
+        metadata={"help": "OU noise mean reversion strength"},
+    )
+    noise_sigma: float = field(
+        default=0.2,
+        metadata={"help": "OU noise diffusion term"},
+    )
+    noise_reset_on_done: bool = field(
+        default=True,
+        metadata={"help": "Reset noise state when episode terminates"},
     )
 
 

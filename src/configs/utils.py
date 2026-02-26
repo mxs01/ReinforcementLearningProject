@@ -142,7 +142,7 @@ def add_dataclass_arguments(
         base_type = _get_base_type(f.type)
 
         # Handle boolean fields specially
-        if base_type == bool:
+        if base_type is bool:
             # Only add if not already present (avoid duplicates from inheritance)
             if arg_name not in [a.option_strings[0] for a in parser._actions if a.option_strings]:
                 parser.add_argument(
@@ -223,7 +223,7 @@ def create_agent_config(agent_type: str, args: dict[str, Any]) -> AgentConfig:
         >>> config = create_agent_config("SAC", args)
     """
     if agent_type not in AGENT_CONFIG_MAP:
-        raise ValueError(f"Unsupported agent type: {agent_type}. " f"Available types: {list(AGENT_CONFIG_MAP.keys())}")
+        raise ValueError(f"Unsupported agent type: {agent_type}. Available types: {list(AGENT_CONFIG_MAP.keys())}")
 
     config_cls = AGENT_CONFIG_MAP[agent_type]
 

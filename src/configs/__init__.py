@@ -4,8 +4,8 @@ from .training import TrainingConfig, EvalConfig, LeagueTrainingConfig
 from .utils import create_agent_config, dataclass_from_dict, add_dataclass_arguments, get_available_agents, AGENT_CONFIG_MAP
 
 __all__ = [
-    "A_TD3AgentConfig",
     "AGENT_CONFIG_MAP",
+    "A_TD3AgentConfig",
     "AgentConfig",
     "AgentCriticConfig",
     "Checkpoint",

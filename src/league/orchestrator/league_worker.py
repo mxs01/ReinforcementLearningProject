@@ -34,13 +34,14 @@ class TransitionState:
     next_state: np.ndarray
     done: bool
 
-    # PPO extras (optional to keep replay-buffer training untouched)
+    # PPO extras (optional, None if not provided by agent)
     log_prob: Optional[float] = None
     value: Optional[float] = None
     terminated: Optional[bool] = None
     truncated: Optional[bool] = None
     done_for_gae: Optional[bool] = None
-    pink_noise: np.ndarray | None = None
+    noise: np.ndarray | None = None
+    z: np.ndarray | None = None
 
 
 class LeagueWorker:
@@ -115,6 +116,14 @@ class LeagueWorker:
         if hasattr(main_agent, "reset_exploration"):
             main_agent.reset_exploration()
 
+        # --- Disable exploration noise for MAIN_EXPLOITER only ---
+        # We want exploiter to be a stable opponent; also avoids PPO logp mismatch if noise isn't stored.
+        if role_enum == "main_exploiter":
+            if hasattr(main_agent, "_noise"):
+                main_agent._noise = None
+            if hasattr(main_agent, "last_noise"):
+                main_agent.last_noise = None
+
         main_agent._set_model_to_train()
         opponent_agent._set_model_to_eval()
 
@@ -123,36 +132,22 @@ class LeagueWorker:
             obs_main = state
 
             action_main_result = main_agent.select_action(obs_main)
+
+            # --- capture pre-tanh z (preferred) ---
+            z_main = None
             if isinstance(action_main_result, tuple):
-                log_prob = action_main_result[1]
-                if log_prob is not None:
-                    if isinstance(log_prob, torch.Tensor):
-                        log_prob = log_prob.detach().cpu()
-                        log_prob_main = float(log_prob.sum().item()) if log_prob.numel() > 1 else float(log_prob.item())
-                    else:
-                        log_prob = np.asarray(log_prob)
-                        log_prob_main = float(log_prob.sum()) if log_prob.size > 1 else float(log_prob.item())
-
-                    if log_prob.ndim > 0 and log_prob.size > 1:
-                        logging.warning(f"[PPO] log_prob shape={log_prob.shape} (per-dim). Will SUM over dims for joint logp.")
-
-            # Extract action array (handle both tuple and array returns)
-            if isinstance(action_main_result, tuple):
-                action_main = action_main_result[0]
+                # expected: (action, log_prob) or (action, log_prob, z)
+                if len(action_main_result) >= 3:
+                    z_main = action_main_result[2]
+                else:
+                    z_main = getattr(main_agent, "last_z", None)
             else:
-                action_main = action_main_result
-
-            # Convert action to numpy array if it's a torch tensor, ensuring it's float32 for the environment
-            if isinstance(action_main, torch.Tensor):
-                action_main_np = action_main.detach().cpu().numpy().astype(np.float32)
-            else:
-                action_main_np = np.asarray(action_main, dtype=np.float32)
-
-            action_main = action_main_np
+                z_main = getattr(main_agent, "last_z", None)
 
             # PPO: store log_prob + value if available (on-policy training)
             log_prob_main = None
             value_main = None
+
             if isinstance(action_main_result, tuple) and len(action_main_result) >= 2:
                 log_prob = action_main_result[1]
                 if log_prob is None:
@@ -163,6 +158,29 @@ class LeagueWorker:
                 else:
                     log_prob = np.asarray(log_prob)
                     log_prob_main = float(log_prob.sum()) if log_prob.size > 1 else float(log_prob.item())
+
+                if log_prob is not None:
+                    lp_np = log_prob.numpy() if isinstance(log_prob, torch.Tensor) else np.asarray(log_prob)
+                    if lp_np.ndim > 0 and lp_np.size > 1:
+                        logging.warning(f"[PPO] log_prob shape={lp_np.shape} (per-dim). Will SUM over dims for joint logp.")
+
+            # Extract action array (handle both tuple and array returns)
+            action_main = action_main_result[0] if isinstance(action_main_result, tuple) else action_main_result
+
+            # Convert action to numpy array for the environment
+            if isinstance(action_main, torch.Tensor):
+                action_main = action_main.detach().cpu().numpy().astype(np.float32)
+            else:
+                action_main = np.asarray(action_main, dtype=np.float32)
+
+            # Convert z to numpy for storage (optional)
+            z_main_np = None
+            if z_main is not None:
+                if isinstance(z_main, torch.Tensor):
+                    z_main_np = z_main.detach().cpu().numpy().astype(np.float32)
+                else:
+                    z_main_np = np.asarray(z_main, dtype=np.float32)
+                z_main_np = z_main_np.copy()
 
             if log_prob_main is not None and hasattr(main_agent, "get_value"):
                 value_main = float(np.asarray(main_agent.get_value(obs_main)).reshape(-1)[0])
@@ -175,7 +193,7 @@ class LeagueWorker:
             next_state = state
             info = {}
 
-            # repeat a given action for action_repeats steps, accumulating rewards and checking for done
+            # repeat a given action for action_repeats steps
             for _ in range(self._action_repeats):
                 obs_opponent = self._env.obs_agent_two()
                 action_opponent_result = opponent_agent.select_action(obs_opponent)
@@ -197,18 +215,16 @@ class LeagueWorker:
                 if done:
                     break
 
-            # Accumulate scores (use accumulated rewards from action_repeats)
             score_main += total_reward_for_action
             score_opponent += total_reward_opp_for_action
 
-            # Store transition with ACCUMULATED reward (critical for matching standard training!)
-            # IMPORTANT for compatibility:
-            # - done (for off-policy) stays "terminated or truncated" (legacy behavior)
-            # - done_for_gae is terminated-only (PPO/GAE)
+            # PPO/GAE: terminated-only
             done_for_gae = bool(terminated)
-            pink_noise = getattr(main_agent, "last_pink_noise", None)
-            if pink_noise is not None:
-                pink_noise = np.asarray(pink_noise, dtype=np.float32).copy()
+
+            # Store per-step exploration noise if present (for PPO logp consistency / debugging)
+            noise = getattr(main_agent, "last_noise", None)
+            if noise is not None:
+                noise = np.asarray(noise, dtype=np.float32).copy()
 
             transition = TransitionState(
                 state=obs_main,
@@ -221,7 +237,8 @@ class LeagueWorker:
                 terminated=bool(terminated),
                 truncated=bool(truncated),
                 done_for_gae=done_for_gae,
-                pink_noise=pink_noise,
+                noise=noise,
+                z=z_main_np,
             )
             self._transition.append(transition)
 

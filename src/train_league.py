@@ -188,7 +188,7 @@ def train_league(
 
             # Track best model based on strong opponent win rate
             strong_win_rate = eval_metrics.get("eval/strong/win_rate", 0.0)
-            logging.info(f"Eval: weak={eval_metrics.get('eval/weak/win_rate', 0):.2%}, " f"strong={strong_win_rate:.2%}")
+            logging.info(f"Eval: weak={eval_metrics.get('eval/weak/win_rate', 0):.2%}, strong={strong_win_rate:.2%}")
 
         # Save checkpoint independently (step-based)
         if total_steps - train_league._last_checkpoint_step >= config.checkpoint_frequency and total_steps > config.warmup_steps:

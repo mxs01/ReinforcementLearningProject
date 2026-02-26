@@ -45,10 +45,6 @@ class ClassicMatchmaker(AbstractMatchmaker):
         self._main_baseline_mix: bool = False
         self._main_baseline_weak_pct: float = 0.0
         self._main_baseline_strong_pct: float = 0.0
-        self._main_bandpass_enabled = False
-        self._main_bandpass_low = 0.3
-        self._main_bandpass_high = 0.7
-        self._main_bandpass_alpha = 2.0
         self._main_live_exploiter_id: int | None = None
         self._main_live_exploiter_pct: float = 0.0
 
@@ -75,30 +71,6 @@ class ClassicMatchmaker(AbstractMatchmaker):
             if r < self._main_baseline_weak_pct + self._main_baseline_strong_pct:
                 return caller_id, self._strong_baseline_id
         # --- end baseline mix ---
-
-        # --- bandpass-filter ---
-        if self._main_bandpass_enabled and caller_id == self.main_agent_id:
-            pm = self.get_payoff_matrix()
-            candidates = pm.list_opponents_with_wr()
-
-            band = [(oid, wr) for (oid, wr) in candidates if self._main_bandpass_low <= wr <= self._main_bandpass_high]
-
-            if band:
-                weights = []
-                ids = []
-                for oid, wr in band:
-                    base = max(0.0, 1.0 - (abs(wr - 0.5) / 0.5))
-                    w = base**self._main_bandpass_alpha
-                    if w > 0:
-                        ids.append(oid)
-                        weights.append(w)
-
-                if ids:
-                    opp = random.choices(ids, weights=weights, k=1)[0]
-                    if not _banned(opp):
-                        self._last_opponent_by_caller[caller_id] = opp
-                        return caller_id, opp
-        # --- bandpass-filter end ---
 
         if role is not None and role == AgentRole.MAIN_EXPLOITER:
             return caller_id, self.main_agent_id
@@ -159,12 +131,6 @@ class ClassicMatchmaker(AbstractMatchmaker):
         self._strong_baseline_id = strong_id
         self._main_baseline_weak_pct = float(weak_pct)
         self._main_baseline_strong_pct = float(strong_pct)
-
-    def set_main_bandpass_sampling(self, enabled: bool, low: float, high: float, alpha: float) -> None:
-        self._main_bandpass_enabled = bool(enabled)
-        self._main_bandpass_low = float(low)
-        self._main_bandpass_high = float(high)
-        self._main_bandpass_alpha = float(alpha)
 
     def set_main_live_exploiter(self, exploiter_id: int | None, pct: float) -> None:
         self._main_live_exploiter_id = exploiter_id
