@@ -380,30 +380,6 @@ def _create_league_parent() -> ArgumentParser:
         help="Percentage of live exploiter matches.",
     )
     parser.add_argument(
-        "--main_bandpass_sampling",
-        action="store_true",
-        default=False,
-        help="Use bandpass sampling for main agent.",
-    )
-    parser.add_argument(
-        "--main_bandpass_low",
-        type=float,
-        default=0.30,
-        help="Lower bound for bandpass sampling.",
-    )
-    parser.add_argument(
-        "--main_bandpass_high",
-        type=float,
-        default=0.70,
-        help="Upper bound for bandpass sampling.",
-    )
-    parser.add_argument(
-        "--main_bandpass_alpha",
-        type=float,
-        default=2.0,
-        help="Alpha for bandpass sampling.",
-    )
-    parser.add_argument(
         "--eval_frequency",
         type=int,
         default=10000,
