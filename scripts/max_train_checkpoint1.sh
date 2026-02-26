@@ -31,7 +31,7 @@ python3 src/train_checkpoint_1.py --no_display \
     --train_frequency 1 \
     --eval_frequency 5000 \
     --action_repeats 1 \
-    --checkpoint_frequency 50000 \
-    --agent_mode DISTRIBUTIONAL_SAC \
+    --checkpoint_frequency 5000 \
+    --agent_mode SAC \
     --risk_distortion neutral
 echo "DONE!"
