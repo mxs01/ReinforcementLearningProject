@@ -5,7 +5,7 @@ import os
 
 import torch
 from agents import init_agent
-from opponents.utils import load_opponent_model
+from hockey.hockey_env import gym
 from utils.constants import ENTITY_NAME, EVALUATION_SEEDS, PROJECT_NAME
 from configs import AgentConfig
 from utils.custom_parser import EvalCLIParser
@@ -30,7 +30,7 @@ def main(prefix: Literal["eval", "test"] = "eval", agent: Optional[AbstractAgent
     config = EvalCLIParser().parse_to_dataclass()
     setup_logger(config.log_level, config.file_logging)
 
-    eval_env = load_opponent_model(model_filename=config.opponent_model_filename, apply_custom_opponent=config.apply_custom_opponent)
+    eval_env = gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
 
     if agent is None:
         logging.info(f"No agent provided. Downloading model from the run_path: {config.run_path}")

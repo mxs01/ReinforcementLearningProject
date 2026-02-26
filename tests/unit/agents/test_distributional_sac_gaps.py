@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 import torch
 
-from agents.distributional_SAC import DistributionalSAC
+from agents import DistributionalSAC
 from configs.agents import DistributionalSACAgentConfig
 
 STATE_DIM = (18,)

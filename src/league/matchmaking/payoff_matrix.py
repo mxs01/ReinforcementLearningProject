@@ -65,6 +65,11 @@ class PayOffMatrix:
 
     @final
     def _remove_pruned_agent(self, pruned_agent_id: int) -> None:
+        """Remove a pruned agent from the payoff matrix.
+
+        Args:
+            pruned_agent_id (int): ID of the pruned agent
+        """
         matrix_idx = self.agent_id_to_matrix_idx[pruned_agent_id]
 
         # remove the mappings
@@ -146,19 +151,40 @@ class PayOffMatrix:
         return np.divide(win_score, total_games, out=np.full_like(win_score, 0.0), where=total_games != 0)
 
     def get_win_ratio(self, main_agent_id: int, opponent_id: int) -> float:
-        """Convenience accessor that returns the win ratio between two agent ids."""
+        """Utility method to get the main agent and another agent.
+
+        Args:
+            main_agent_id (int): main agent id
+            opponent_id (int): opponent id
+
+        Raise:
+            ValueError: If either the main agent or opponent is not registered in the payoff matrix.
+
+        Returns:
+            float: win ratio of main agent against opponent
+        """
         idx_main = self.assign_agent_id(main_agent_id)
         idx_opp = self.assign_agent_id(opponent_id)
+
+        if idx_main not in self.agent_id_to_matrix_idx.values():
+            raise ValueError(f"Main agent id {main_agent_id} is not registered in the payoff matrix.")
+        if idx_opp not in self.agent_id_to_matrix_idx.values():
+            raise ValueError(f"Opponent id {opponent_id} is not registered in the payoff matrix.")
+
         return float(self.win_ratio_matrix[idx_main, idx_opp])
 
     @final
     def sample_match(self) -> tuple[int, int]:
         """Sample a match from the opponent pool based on payoff matrix
 
+        Raises:
+            RuntimeError: If the main agent is not set in the payoff matrix.
+            RuntimeError: If there are not enough opponents registered in the payoff matrix to sample a match
+
         Returns:
             tuple[int, int]: id of main agent, id of sampled opponent
         """
-        if self.main_agent_matrix_idx is None:
+        if self.main_agent_matrix_idx is None or self.main_agent_matrix_idx not in self.matrix_idx_to_agent_id:
             raise RuntimeError("Main agent is not set in the payoff matrix. You need to run update_payoff at least once before sampling.")
 
         if len(self.matrix_idx_to_agent_id) <= 1:
@@ -221,7 +247,14 @@ class PayOffMatrix:
         return random.choice(indices_of_weak_opponents.tolist())
 
     def get_winrate_main_vs(self, opponent_id: int) -> float | None:
-        """Return estimated winrate of MAIN vs opponent (including draws=0.5). None if no games."""
+        """Utility method to get the win rate between main and opponent.
+
+        Args:
+            opponent_id (int): opponent id
+
+        Returns:
+            float | None: win rate of main agent vs opponent, or None if no games played or opponent not registered
+        """
         if self.main_agent_matrix_idx is None:
             return None
         if opponent_id not in self.agent_id_to_matrix_idx:
@@ -238,7 +271,11 @@ class PayOffMatrix:
         return (wins + 0.5 * draws) / n
 
     def list_opponents_with_wr(self) -> list[tuple[int, float]]:
-        """List (opponent_id, winrate_main_vs_opponent) for all registered opponents with data."""
+        """List all opponents, with at least a single game
+
+        Returns:
+            list[tuple[int, float]]: list of (opponent_id, winrate) for all opponents with at least one game played against the main agent.
+        """
         res: list[tuple[int, float]] = []
         if self.main_agent_matrix_idx is None:
             return res

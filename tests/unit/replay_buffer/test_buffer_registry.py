@@ -7,7 +7,7 @@ import pytest
 
 from replay_buffer.base import AbstractReplayBuffer
 from replay_buffer.standard import ReplayBuffer
-from replay_buffer.registry import REPLAY_BUFFER_REGISTRY, init_replay_buffer
+from replay_buffer.registry import REPLAY_BUFFERS, init_replay_buffer
 from configs.replay_buffer import ReplayBufferConfig
 
 STATE_DIM = (18,)
@@ -93,20 +93,37 @@ class TestAbstractReplayBuffer:
 
 class TestBufferRegistry:
     def test_registry_not_empty(self) -> None:
-        assert len(REPLAY_BUFFER_REGISTRY) > 0
+        assert len(REPLAY_BUFFERS) > 0
 
     def test_registry_contains_standard(self) -> None:
-        assert "STANDARD" in REPLAY_BUFFER_REGISTRY
-
-    def test_registry_contains_prioritized(self) -> None:
-        assert "PRIORITIZED" in REPLAY_BUFFER_REGISTRY
-
-    def test_registry_contains_per(self) -> None:
-        assert "PER" in REPLAY_BUFFER_REGISTRY
+        assert "STANDARD" in REPLAY_BUFFERS
 
     def test_registry_values_are_buffer_subclasses(self) -> None:
-        for name, cls in REPLAY_BUFFER_REGISTRY.items():
+        for name, cls in REPLAY_BUFFERS.items():
             assert issubclass(cls, AbstractReplayBuffer), f"{name} is not a subclass of AbstractReplayBuffer"
+
+    def test_registry_available_returns_sorted_list(self) -> None:
+        available = REPLAY_BUFFERS.available()
+        assert isinstance(available, list)
+        assert available == sorted(available)
+        assert "STANDARD" in available
+
+    def test_registry_getitem(self) -> None:
+        cls = REPLAY_BUFFERS["STANDARD"]
+        assert cls is ReplayBuffer
+
+    def test_registry_getitem_unknown_raises_keyerror(self) -> None:
+        with pytest.raises(KeyError, match="not registered"):
+            _ = REPLAY_BUFFERS["NONEXISTENT"]
+
+    def test_registry_get_returns_none_for_unknown(self) -> None:
+        result = REPLAY_BUFFERS.get("NONEXISTENT")
+        assert result is None
+
+    def test_registry_repr(self) -> None:
+        r = repr(REPLAY_BUFFERS)
+        assert "Registry" in r
+        assert "replay_buffers" in r
 
 
 class TestInitReplayBuffer:
@@ -116,29 +133,12 @@ class TestInitReplayBuffer:
         assert isinstance(buf, ReplayBuffer)
         assert buf.buffer_size == 100
 
-    def test_init_prioritized(self) -> None:
-        cfg = ReplayBufferConfig(buffer_name="prioritized", buffer_size=100, kwargs={"alpha_buffer": 0.5})
-        buf = init_replay_buffer(cfg)
-        assert isinstance(buf, AbstractReplayBuffer)
-        assert buf.alpha_buffer == 0.5
-
-    def test_init_per_with_dims(self) -> None:
-        cfg = ReplayBufferConfig(buffer_name="per", buffer_size=100)
-        buf = init_replay_buffer(cfg, state_dim=STATE_DIM, action_dim=ACTION_DIM)
-        assert isinstance(buf, AbstractReplayBuffer)
-        assert buf.states.shape == (100, STATE_DIM[0])
-
     def test_init_unknown_raises(self) -> None:
         cfg = ReplayBufferConfig(buffer_name="nonexistent", buffer_size=100)
         with pytest.raises(ValueError, match="not recognized"):
             init_replay_buffer(cfg)
 
-    def test_init_with_kwargs(self) -> None:
-        cfg = ReplayBufferConfig(
-            buffer_name="prioritized",
-            buffer_size=50,
-            kwargs={"alpha_buffer": 0.8, "beta": 0.5},
-        )
+    def test_init_case_insensitive(self) -> None:
+        cfg = ReplayBufferConfig(buffer_name="Standard", buffer_size=100)
         buf = init_replay_buffer(cfg)
-        assert buf.alpha_buffer == 0.8
-        assert buf.beta == 0.5
+        assert isinstance(buf, ReplayBuffer)

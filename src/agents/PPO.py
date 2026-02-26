@@ -18,6 +18,7 @@ from typing import NoReturn
 from agents.base import AbstractActorCriticAgent
 from utils.pink_noise import PinkNoiseConfig, PinkNoiseProcess
 from configs import PPOAgentConfig
+from agents.registry import register_rl_agent
 
 
 class ActorCriticNetwork(nn.Module):
@@ -81,6 +82,7 @@ def _tanh_squash_action_and_logprob(
     return a, logp
 
 
+@register_rl_agent("PPO")
 class PPOAgent(AbstractActorCriticAgent):
     def __init__(
         self,
@@ -143,7 +145,8 @@ class PPOAgent(AbstractActorCriticAgent):
         self.pink_reset_on_done = bool(getattr(agent_config, "pink_reset_on_done", True))
 
         self._pink = None
-        self.last_pink_noise = None  # will store the noise actually used for this action (ENV-space shift)
+        # will store the noise actually used for this action (ENV-space shift)
+        self.last_pink_noise = None
 
         # Advantage clamp: OFF by default
         self.adv_clip = getattr(agent_config, "adv_clip", None)
@@ -311,7 +314,12 @@ class PPOAgent(AbstractActorCriticAgent):
                 eps[-1] *= self.pink_scale_shoot / max(self.pink_scale, 1e-8)
             eps_env_np = eps
 
-            eps_env = torch.tensor(eps, device=self.device, dtype=torch.float32).unsqueeze(0)  # [1, act_dim]
+            eps_env = torch.tensor(
+                # [1, act_dim]
+                eps,
+                device=self.device,
+                dtype=torch.float32,
+            ).unsqueeze(0)
             if getattr(self, "_needs_rescale", False):
                 eps_pre = eps_env / self._scale.unsqueeze(0).clamp_min(1e-8)
             else:

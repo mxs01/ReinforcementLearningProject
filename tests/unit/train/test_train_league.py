@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Any, Sequence, TypedDict
+from typing import Sequence, TypedDict
 
 import pytest
 import wandb
@@ -91,16 +91,6 @@ class DummyReplayBuffer:
     def clear(self) -> None:
         self.cleared = True
         self.added_states.clear()
-
-
-class PrioritizedDummyReplayBuffer(DummyReplayBuffer):
-    """Mimics the prioritized buffer sample interface (returns batch, idxs, weights)."""
-
-    def sample_batch(self, batch_size: int) -> tuple[dict[str, Any], list[int], list[float]]:  # type: ignore[override]
-        batch = {"buffer_id": self.buffer_id, "batch_size": batch_size}
-        idxs = list(range(batch_size))
-        weights = [1.0] * batch_size
-        return batch, idxs, weights
 
 
 @dataclass
@@ -357,7 +347,7 @@ class TestTrainLeagueBasic:
 
 
 class TestTrainLeagueTrainingDispatch:
-    """Training step dispatch: standard vs prioritized buffer."""
+    """Training step dispatch for standard buffer."""
 
     def setup_method(self) -> None:
         _cleanup_train_league_state()
@@ -386,31 +376,6 @@ class TestTrainLeagueTrainingDispatch:
 
         assert len(agent.trained_batches) >= 1
         assert buf.updated_priorities == []  # no priority updates for standard buffer
-
-    def test_prioritized_buffer_training(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Prioritized buffer path: sample returns (batch, idxs, weights), priorities updated."""
-        monkeypatch.setattr(wandb, "log", lambda *a, **kw: None)
-        config = _make_config(timesteps=1, warmup_steps=0, buffer_name="PRIORITIZED")
-        agent = DummyAgent("main")
-        pool = DummyOpponentPool({1: agent})
-        orch = DummyOrchestrator(pool)
-        worker = DummyWorker(agent_id=1, role_name="main_agent", steps=1)
-        buf = PrioritizedDummyReplayBuffer("pbuf")
-
-        train_league(
-            orchestrator=orch,
-            main_worker=worker,
-            exploiter_workers=[],
-            main_agent_id=1,
-            main_exploiter_id=None,
-            league_exploiter_id=None,
-            config=config,
-            replay_buffers={1: buf},
-            evaluator=None,
-        )
-
-        assert len(agent.trained_batches) >= 1
-        assert len(buf.updated_priorities) >= 1  # priorities were updated
 
     def test_train_frequency_controls_num_train_steps(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Higher train_frequency means fewer training steps per episode."""

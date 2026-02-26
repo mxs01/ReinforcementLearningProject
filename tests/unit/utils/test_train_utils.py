@@ -58,14 +58,9 @@ def _make_agent() -> MagicMock:
     return agent
 
 
-def _make_replay_buffer(buffer_name: str = "STANDARD") -> MagicMock:
+def _make_replay_buffer() -> MagicMock:
     rb = MagicMock()
-    if buffer_name == "STANDARD":
-        rb.sample_batch.return_value = ("batch",)
-    elif buffer_name == "PRIORITIZED":
-        rb.sample_batch.return_value = (("batch",), [0, 1], [1.0, 1.0])
-    elif buffer_name == "PER":
-        rb.sample_batch.return_value = ("s", "a", "r", "ns", "d", [0, 1])
+    rb.sample_batch.return_value = ("batch",)
     return rb
 
 
@@ -77,7 +72,7 @@ class TestTrain:
         config = _make_config(timesteps=5, warmup_steps=0)
         env = _make_env()
         agent = _make_agent()
-        rb = _make_replay_buffer("STANDARD")
+        rb = _make_replay_buffer()
 
         result = train(env, rb, agent, config, logging_enabled=False)
 
@@ -86,46 +81,12 @@ class TestTrain:
         assert rb.add_experience.call_count == 5
 
     @patch("utils.train_utils.TRAINING_SEEDS", [42])
-    def test_prioritized_buffer_path(self) -> None:
-        config = _make_config(
-            timesteps=5,
-            warmup_steps=0,
-            buffer_name="PRIORITIZED",
-        )
-        env = _make_env()
-        agent = _make_agent()
-        rb = _make_replay_buffer("PRIORITIZED")
-
-        train(env, rb, agent, config, logging_enabled=False)
-
-        # Steps 1..4 are > warmup_steps=0 and step % 1 == 0
-        assert agent.training_step.call_count >= 1
-        # Priorities should be updated after each training step
-        assert rb.update_priorities.call_count == agent.training_step.call_count
-
-    @patch("utils.train_utils.TRAINING_SEEDS", [42])
-    def test_per_buffer_path(self) -> None:
-        config = _make_config(
-            timesteps=5,
-            warmup_steps=0,
-            buffer_name="PER",
-        )
-        env = _make_env()
-        agent = _make_agent()
-        rb = _make_replay_buffer("PER")
-
-        train(env, rb, agent, config, logging_enabled=False)
-
-        assert agent.training_step.call_count >= 1
-        assert rb.update_priorities.call_count == agent.training_step.call_count
-
-    @patch("utils.train_utils.TRAINING_SEEDS", [42])
     def test_checkpoint_saving_at_correct_frequency(self) -> None:
         # checkpoint_frequency=3 means save at steps 3 (step>0 and step%3==0)
         config = _make_config(timesteps=7, warmup_steps=10, checkpoint_frequency=3)
         env = _make_env()
         agent = _make_agent()
-        rb = _make_replay_buffer("STANDARD")
+        rb = _make_replay_buffer()
 
         train(env, rb, agent, config, logging_enabled=True)
 
@@ -140,7 +101,7 @@ class TestTrain:
         config = _make_config(timesteps=7, warmup_steps=10, checkpoint_frequency=3)
         env = _make_env()
         agent = _make_agent()
-        rb = _make_replay_buffer("STANDARD")
+        rb = _make_replay_buffer()
 
         train(env, rb, agent, config, logging_enabled=False)
 
@@ -153,7 +114,7 @@ class TestTrain:
         env.reset.return_value = ("state", {})
         env.step.return_value = ("next_state", 1.0, False, False, {})
         agent = _make_agent()
-        rb = _make_replay_buffer("STANDARD")
+        rb = _make_replay_buffer()
 
         train(env, rb, agent, config, logging_enabled=False)
 
@@ -166,7 +127,7 @@ class TestTrain:
         # done at env.step call index 2 (i.e. step=2 in the loop)
         env = _make_env(done_at_step=2)
         agent = _make_agent()
-        rb = _make_replay_buffer("STANDARD")
+        rb = _make_replay_buffer()
 
         train(env, rb, agent, config, logging_enabled=False)
 

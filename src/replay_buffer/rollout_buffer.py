@@ -8,6 +8,7 @@ import numpy as np
 import torch
 from dataclasses import dataclass
 from replay_buffer.rollout_base import AbstractRolloutBuffer
+from replay_buffer.registry import ROLLOUT_BUFFERS
 
 
 @dataclass
@@ -21,6 +22,7 @@ class PPORollout:
     pink_noises: torch.Tensor
 
 
+@ROLLOUT_BUFFERS.register("ROLLOUT_BUFFER")
 class RolloutBuffer(AbstractRolloutBuffer):
     def __init__(
         self,

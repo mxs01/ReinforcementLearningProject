@@ -12,6 +12,7 @@ from agents.base import AbstractActorCriticAgent
 from typing import Optional
 
 from configs.agents import TD3AgentConfig
+from agents.registry import register_rl_agent
 
 
 class ActorNetwork(nn.Module):
@@ -91,6 +92,7 @@ class CriticNetwork(torch.nn.Module):
         return self.mlp(state_action)
 
 
+@register_rl_agent("TD3")
 class TD3Agent(AbstractActorCriticAgent):
     def __init__(self, agent_config: TD3AgentConfig, state_dim: tuple, action_dim: tuple, train_env: gym.Env, eval_env: gym.Env) -> None:
         """Constructor for a TD3 Agent
@@ -135,7 +137,7 @@ class TD3Agent(AbstractActorCriticAgent):
         # exploration noise
         noise = torch.randn_like(action) * self.agent_config.exploration_noise
         action = action + noise
-        action = action.clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
+        action = action.clamp(-2, 2)  # RescaleAction wrapper rescales to [-2, 2]
 
         return action, None  # deterministic action but using the actor critic agent interface
 
@@ -150,7 +152,7 @@ class TD3Agent(AbstractActorCriticAgent):
         """
         state = torch.tensor(state, dtype=torch.float32, device=self.device)
         action = self.networks["policy"](state)
-        action = action.clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
+        action = action.clamp(-2, 2)  # RescaleAction wrapper rescales to [-2, 2]
 
         return action
 
@@ -235,7 +237,7 @@ class TD3Agent(AbstractActorCriticAgent):
         with torch.no_grad():
             # target policy smoothing
             noise = (torch.randn_like(actions) * self.agent_config.policy_noise).clamp(-self.agent_config.noise_clip, self.agent_config.noise_clip)
-            next_actions = (self.networks["target_policy"](next_states) + noise).clamp(-1, 1)  # RescaleAction wrapper rescales to [-1, 1]
+            next_actions = (self.networks["target_policy"](next_states) + noise).clamp(-2, 2)  # RescaleAction wrapper rescales to [-2, 2]
 
             # clipped double q-learning
             target_q1 = self.networks["target_critic_1"](next_states, next_actions)

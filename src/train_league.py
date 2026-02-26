@@ -138,7 +138,8 @@ def train_league(
     # We monkeypatch wandb.log to inject step=global_step if missing.
     if logging_enabled and not hasattr(train_league, "_wandb_log_patched"):
         train_league._wandb_log_patched = True
-        train_league._wandb_step_ref = {"step": 0}  # mutable ref for current step
+        # mutable ref for current step
+        train_league._wandb_step_ref = {"step": 0}
         _orig_wandb_log = wandb.log
 
         def _wandb_log_with_step(
@@ -337,20 +338,11 @@ def train_league(
                         if logging_enabled and hasattr(train_league, "_wandb_step_ref"):
                             train_league._wandb_step_ref["step"] = int(global_step)
 
-                        if config.replay_buffer.buffer_name == "PRIORITIZED":
-                            batch, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
-                            loss, td_errors = agent.training_step(
-                                batch=batch,
-                                step=step_for_agent,
-                                weights=weights,
-                            )
-                            replay_buffer.update_priorities(idxs=idxs, td_errors=td_errors)
-                        else:
-                            batch = replay_buffer.sample_batch(batch_size=config.batch_size)
-                            loss, _ = agent.training_step(
-                                batch=batch,
-                                step=step_for_agent,
-                            )
+                        batch = replay_buffer.sample_batch(batch_size=config.batch_size)
+                        loss, _ = agent.training_step(
+                            batch=batch,
+                            step=step_for_agent,
+                        )
 
                     # optional: restore to episode step
                     if logging_enabled and hasattr(train_league, "_wandb_step_ref"):
@@ -364,15 +356,16 @@ def train_league(
                     # Log risk-sensitivity metrics for distributional agents
                     if hasattr(agent, "_effective_risk_param"):
                         train_log["risk/param_effective"] = agent._effective_risk_param()
-                        train_log["risk/weights_entropy"] = agent._risk_weights_entropy()
+                        train_log["risk/weights_entropy"] = agent._debug_risk_weights_entropy()
                         train_log["risk/train_steps"] = agent._risk_train_steps
 
-                    _wandb_log(
-                        train_log,
-                        step=global_step,
-                        total_steps=total_steps,
-                        main_steps=agent_steps[main_agent_id],
-                    )
+                    if logging_enabled:
+                        _wandb_log(
+                            train_log,
+                            step=global_step,
+                            total_steps=total_steps,
+                            main_steps=agent_steps[main_agent_id],
+                        )
 
             # Check for MainExploiter reset
             if worker.check_exploiter_reset():
@@ -548,7 +541,8 @@ def _train_worker_league(
         )
         wandb.config.update(vars(config))
     else:
-        os.environ["WANDB_MODE"] = "disabled"  # disable logging for other workers
+        # disable logging for other workers
+        os.environ["WANDB_MODE"] = "disabled"
 
     # Initialize league components for each worker separately
     opponent_pool = OpponentPool(max_pool_size=config.opponent_pool_size)

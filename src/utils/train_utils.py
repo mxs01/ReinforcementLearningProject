@@ -36,23 +36,9 @@ def train(train_env: gym.Env, replay_buffer: AbstractReplayBuffer, agent: Abstra
 
         if step > config.warmup_steps and step % config.train_frequency == 0:
             # sample a batch from the replay buffer
-            if config.replay_buffer.buffer_name == "PRIORITIZED":
-                batch, idxs, weights = replay_buffer.sample_batch(batch_size=config.batch_size)
-                # train the policy network
-                _loss, td_errors = agent.training_step(batch=batch, step=step, weights=weights)
-                # update priorities
-                replay_buffer.update_priorities(idxs=idxs, td_errors=td_errors)
-            elif config.replay_buffer.buffer_name == "PER":
-                s, a, r, ns, d, idxs = replay_buffer.sample_batch(batch_size=config.batch_size)
-                batch = (s, a, r, ns, d)
-                # train the policy network
-                _loss, td_errors = agent.training_step(batch=batch, step=step)
-                # update priorities
-                replay_buffer.update_priorities(idxs=idxs, td_errors=td_errors)
-            else:  # assuming STANDARD replay buffer as default
-                batch = replay_buffer.sample_batch(batch_size=config.batch_size)
-                # train the policy network
-                _loss, _ = agent.training_step(batch=batch, step=step)
+            batch = replay_buffer.sample_batch(batch_size=config.batch_size)
+            # train the policy network
+            _loss, _ = agent.training_step(batch=batch, step=step)
 
         if step % config.checkpoint_frequency == 0 and step > 0 and logging_enabled:
             agent.save_checkpoint(artifact_name=config.agent.agent_mode, step=step, seeds=TRAINING_SEEDS)
