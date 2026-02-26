@@ -1,15 +1,6 @@
-"""Registry Module for Replay Buffer and Rollout Buffer initialization.
-
-This module provides decorator-based registration for buffer classes using
-the generic Registry pattern.
-
-Example:
-    @REPLAY_BUFFERS.register("STANDARD")
-    class ReplayBuffer(AbstractReplayBuffer):
-        ...
-
-    buffer_cls = REPLAY_BUFFERS["STANDARD"]
-    buffer = buffer_cls(buffer_size=1000)
+"""
+@fileoverview: Registry for replay buffers and rollout buffers with generic decorator registration.
+@description: The module defines two registries for Replay and Rollout Buffers. It implements the generic registry decorator pattern from src/utils/registry.py to allow for a simple registration of new buffers.
 """
 
 from __future__ import annotations
@@ -23,7 +14,7 @@ from replay_buffer.base import AbstractReplayBuffer
 from replay_buffer.rollout_base import AbstractRolloutBuffer
 from utils.registry import Registry
 
-# Create registries for different buffer types
+# Instantiation of generic registries for replay and rollout buffer.
 REPLAY_BUFFERS: Registry[AbstractReplayBuffer] = Registry("replay_buffers")
 ROLLOUT_BUFFERS: Registry[AbstractRolloutBuffer] = Registry("rollout_buffers")
 
@@ -44,7 +35,7 @@ def init_replay_buffer(
         Initialized replay buffer instance.
 
     Raises:
-        ValueError: If buffer_name is not recognized.
+        ValueError: If the buffer is not recognized.
     """
     mode = config.buffer_name.upper()
     buffer_size = config.buffer_size
@@ -55,7 +46,7 @@ def init_replay_buffer(
     except KeyError:
         raise ValueError(f"Buffer mode '{mode}' is not recognized. Available buffers: {REPLAY_BUFFERS.available()}")
 
-    # Inspect constructor to pass only supported arguments
+    # Inspector used to check if the buffer class requires state_dim or action_dim, and only pass them if needed.
     signature = inspect.signature(buffer_class.__init__)
     init_args: dict = {"buffer_size": buffer_size}
 
@@ -105,8 +96,7 @@ def init_rollout_buffer(
     )
 
 
-# Import buffer modules to trigger registration
-# These imports MUST come after REPLAY_BUFFERS and ROLLOUT_BUFFERS are defined
+# call those imports to ensure buffers are registered
 from replay_buffer import standard  # noqa: E402, F401
 from replay_buffer import rollout_buffer  # noqa: E402, F401
 
@@ -114,4 +104,3 @@ from replay_buffer import rollout_buffer  # noqa: E402, F401
 if __name__ == "__main__":
     print("REPLAY_BUFFERS:", REPLAY_BUFFERS)
     print("ROLLOUT_BUFFERS:", ROLLOUT_BUFFERS)
-    print(repr(REPLAY_BUFFERS["STANDARD"](buffer_size=1000)))

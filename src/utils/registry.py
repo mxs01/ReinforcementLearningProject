@@ -1,73 +1,55 @@
-"""Generic Registry class for decorator-based registration of classes.
-
-This module provides a reusable Registry pattern that can be used for any type
-of registry (buffers, agents, risk models, etc.) with type-safe generics.
-
-Example usage:
-    from utils.registry import Registry
-    from replay_buffer.base import AbstractReplayBuffer
-
-    REPLAY_BUFFERS: Registry[AbstractReplayBuffer] = Registry("replay_buffers")
-
-    @REPLAY_BUFFERS.register("STANDARD")
-    class ReplayBuffer(AbstractReplayBuffer):
-        ...
-
-    # Access registered class
-    buffer_cls = REPLAY_BUFFERS["STANDARD"]
-    buffer = buffer_cls(buffer_size=1000)
+"""
+@fileoverview: Registry with decorator registration, necessary because replay buffer and rolout buffer don't share the same base class.
+@description: This module provides an generic and high level registry implementation to allow for unified decorators with the same syntax for different types of objects. It is used for both replay buffers and rollout buffers, which don't share the same base class, but should have the same decorator syntax for registration.
 """
 
 from __future__ import annotations
 
-from typing import Callable, Generic, Iterator, TypeVar
+from typing import Callable, Generic, Iterator, Optional, TypeVar
 
 T = TypeVar("T")
 
 
 class Registry(Generic[T]):
-    """A generic registry for decorator-based class registration.
-
-    Type Parameters:
-        T: The base type that all registered classes must be compatible with.
-
-    Attributes:
-        name: Human-readable name for this registry (used in error messages).
-    """
-
     def __init__(self, name: str) -> None:
         """Initialize a new registry.
-
         Args:
-            name: Human-readable name for the registry (e.g., "replay_buffers").
+            name (str): Name of the registry (e.g., "replay_buffers").
         """
         self._name = name
         self._registry: dict[str, type[T]] = {}
 
     @property
     def name(self) -> str:
-        """Human-readable name for this registry."""
+        """Getter for the name of the registry
+
+        Returns:
+            str: Name of the registry
+        """
         return self._name
 
     def register(self, name: str) -> Callable[[type[T]], type[T]]:
-        """Decorator to register a class under the given name.
+        """Main hook function to register a decorator.
 
         Args:
-            name: The key to register the class under (e.g., "STANDARD").
+            name (str): The name to register the class under.
 
         Returns:
-            A decorator that registers the class and returns it unchanged.
-
-        Raises:
-            ValueError: If a class is already registered under the given name.
-
-        Example:
-            @REPLAY_BUFFERS.register("STANDARD")
-            class ReplayBuffer(AbstractReplayBuffer):
-                ...
+            Callable[[type[T]], type[T]]: A decorator that registers the class and returns it unchanged.
         """
 
         def decorator(cls: type[T]) -> type[T]:
+            """Generic decorator call, to allow for T as cls return object.
+
+            Args:
+                cls (type[T]): cls which the decorator should register.
+
+            Raises:
+                ValueError: If a class is already registered under the given name.
+
+            Returns:
+                type[T]: The registered class.
+            """
             if name in self._registry:
                 existing = self._registry[name]
                 raise ValueError(f"Cannot register {cls.__name__} as '{name}' in {self._name}: '{name}' is already registered to {existing.__name__}")
@@ -77,16 +59,16 @@ class Registry(Generic[T]):
         return decorator
 
     def __getitem__(self, name: str) -> type[T]:
-        """Get a registered class by name.
+        """Simple getter function, to retrieve an object from the registry
 
         Args:
-            name: The key the class was registered under.
-
-        Returns:
-            The registered class.
+            name (str): Name of the registry
 
         Raises:
-            KeyError: If no class is registered under the given name.
+            KeyError: if the class does not exist
+
+        Returns:
+            type[T]: Instance of the registered object.
         """
         if name not in self._registry:
             available = ", ".join(sorted(self._registry.keys())) or "(none)"
@@ -94,52 +76,56 @@ class Registry(Generic[T]):
         return self._registry[name]
 
     def __contains__(self, name: str) -> bool:
-        """Check if a name is registered.
+        """Simple contains function, to check if a name is registered in the registry
 
         Args:
-            name: The key to check.
+            name (str): The name to check.
 
         Returns:
-            True if a class is registered under the given name.
+            bool: True if the name is registered, False otherwise.
         """
         return name in self._registry
 
     def __iter__(self) -> Iterator[str]:
-        """Iterate over registered names."""
+        """Simple iterator to iterate over registered objects in the registry.
+
+        Returns:
+            Iterator[str]: Iterator over registered names.
+        """
         return iter(self._registry)
 
     def __len__(self) -> int:
-        """Return the number of registered classes."""
+        """Length of the elements in the registry
+
+        Returns:
+            int: number of registered objects in the registry
+        """
         return len(self._registry)
 
     def available(self) -> list[str]:
-        """Return a sorted list of all registered names.
+        """Utility method to get the available objects in the registry.
 
         Returns:
-            Sorted list of registered keys.
+            list[str]: names sorted alphabetically
         """
         return sorted(self._registry.keys())
 
     def items(self) -> Iterator[tuple[str, type[T]]]:
-        """Iterate over (name, class) pairs.
+        """Utility iterator, which internally uses dict items method
 
         Yields:
-            Tuples of (registered_name, class).
+            Iterator[tuple[str, type[T]]]: key, values of registry dict in form of an iterator
         """
         yield from self._registry.items()
 
-    def get(self, name: str, default: type[T] | None = None) -> type[T] | None:
-        """Get a registered class by name, or return a default.
+    def get(self, name: str, default: Optional[type[T]] = None) -> type[T] | None:
+        """Simple generic getter to extract values from registry.
 
         Args:
-            name: The key to look up.
-            default: Value to return if name is not registered.
+            name (str): Name of the object in the registry.
+            default (Optional[type[T]]): Default if element not found. Defaults to None.
 
         Returns:
-            The registered class, or the default value.
+            type[T] | None: The registered class or the default value.
         """
         return self._registry.get(name, default)
-
-    def __repr__(self) -> str:
-        """Return a string representation of the registry."""
-        return f"Registry(name={self._name!r}, entries={list(self._registry.keys())})"
