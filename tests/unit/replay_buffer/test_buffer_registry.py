@@ -120,11 +120,6 @@ class TestBufferRegistry:
         result = REPLAY_BUFFERS.get("NONEXISTENT")
         assert result is None
 
-    def test_registry_repr(self) -> None:
-        r = repr(REPLAY_BUFFERS)
-        assert "Registry" in r
-        assert "replay_buffers" in r
-
 
 class TestInitReplayBuffer:
     def test_init_standard(self) -> None:

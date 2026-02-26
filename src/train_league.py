@@ -27,7 +27,14 @@ from replay_buffer import AbstractReplayBuffer
 
 
 def _is_loggable_role(role_name: str) -> bool:
-    """Return True if role should create W&B dashboard entries."""
+    """utility method to control if snapshot should create entry in W&B dashboard
+
+    Args:
+        role_name (str): role name
+
+    Returns:
+        bool: true if it is main agent, main exploiter or league exploiter. Else false
+    """
     return role_name in {"main_agent", "main_exploiter", "league_exploiter"}
 
 
@@ -96,8 +103,7 @@ def train_league(
                 f"Opponent: {result['opponent_id']}"
             )
 
-            # WandB logging - only for main agent and exploiters (avoid extra dashboards)
-            # main_agent, main_exploiter, league_exploiter
+            # WANDB logging only for main agent and exploiters (avoid extra dashboards)
             role_name = worker.get_role().role.name.lower()
             if _is_loggable_role(role_name):
                 wandb.log(
@@ -115,8 +121,6 @@ def train_league(
                 logging.info(f"Snapshot taken for agent {agent_id}")
                 wandb.log({"snapshots/count": len(orchestrator.get_opponent_pool().get_agent_ids())})
 
-            # Training steps per agent - train proportionally to episode length
-            # This matches the standard training ratio of ~1 training step per env step
             if agent_steps[agent_id] > config.warmup_steps:
                 num_train_steps = max(1, result["steps"] // config.train_frequency)
                 for _ in range(num_train_steps):
@@ -165,8 +169,6 @@ def train_league(
                 if evaluator is not None:
                     evaluator.update_exploiter(agent)
 
-        # === EVALUATION & CHECKPOINTING (outside worker loop, only for main agent) ===
-        # Track last eval/checkpoint steps to ensure we don't miss any
         if not hasattr(train_league, "_last_eval_step"):
             train_league._last_eval_step = 0
             train_league._last_checkpoint_step = 0
@@ -258,9 +260,7 @@ def main() -> None:
         matchmaker=matchmaker,
     )
 
-    # Add built-in BasicOpponent (weak & strong) to the pool
-    # These agents are marked as never_delete and will always remain in the pool
-    logging.info("Adding fixed baseline opponents (weak & strong) to pool...")
+    logging.info("Adding the baseline opponents to the pool")
     weak_opponent = BasicOpponentWrapper(weak=True, name="weak")
     weak_id, _ = opponent_pool.add_agent(weak_opponent, never_delete=True)
     payoff_matrix.add_agent(weak_id)
@@ -273,14 +273,8 @@ def main() -> None:
     elo_scorer.add_agent(strong_id)
     logging.info(f"  Strong opponent added with ID {strong_id} (never_delete=True)")
 
-    # Setup the Hockey environment for two-player league play
-    # Direct interaction to ignore OrderEnforcing wrapper
     train_env = HockeyEnv_BasicOpponent()
     state_shape = train_env.observation_space.shape
-
-    # Each agent controls ONE player with 4D actions (fx, fy, torque, shoot).
-    # The 8D combined action for env.step() is constructed by LeagueWorker
-    # via np.hstack([action_player1, action_player2]).
     action_dim = 4
 
     logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")
@@ -295,8 +289,6 @@ def main() -> None:
         eval_env=None,
     )
 
-    # Add main agent to pool and matchmaking systems
-    # never_delete=True prevents the training agent from being pruned when the pool is full
     main_agent_id, _ = opponent_pool.add_agent(main_agent, never_delete=True)
     payoff_matrix.add_agent(main_agent_id)
     elo_scorer.add_agent(main_agent_id)
@@ -305,6 +297,7 @@ def main() -> None:
     # Create role for main agent
     snapshot_interval = config.main_agent_snapshot_frequency
     if config.disable_snapshots:
+        # set extremely high snapshot interval to "de-facto" prevent snapshot generation
         snapshot_interval = 10**12
     main_role = MainAgentRole(agent_id=main_agent_id, snapshot_interval=snapshot_interval)
     main_worker = LeagueWorker(
@@ -314,13 +307,11 @@ def main() -> None:
         action_repeats=config.action_repeats,
     )
 
-    # Initialize exploiter agents
     exploiter_workers = []
     main_exploiter = None
     main_exploiter_id: Optional[int] = None
     league_exploiter_id: Optional[int] = None
 
-    # Main Exploiter - focuses on finding weaknesses in the main agent
     if not config.enable_main_exploiter:
         logging.info("Main Exploiter disabled (use --enable_main_exploiter or --enable_exploiters to enable).")
     else:
@@ -333,7 +324,6 @@ def main() -> None:
             train_env=exploiter_env,
             eval_env=None,
         )
-        # Start with main agent's weights
         main_exploiter.copy_weights_from(main_agent)
 
         me_id, _ = opponent_pool.add_agent(main_exploiter, never_delete=True)
@@ -354,7 +344,6 @@ def main() -> None:
         )
         exploiter_workers.append(me_worker)
 
-    # League Exploiter - targets the entire historical league
     if not config.enable_league_exploiter:
         logging.info("League Exploiter disabled (use --enable_league_exploiter or --enable_exploiters to enable).")
     else:
@@ -367,7 +356,7 @@ def main() -> None:
             train_env=le_env,
             eval_env=None,
         )
-        # Start with main agent's weights
+
         league_exploiter.copy_weights_from(main_agent)
 
         le_id, _ = opponent_pool.add_agent(league_exploiter, never_delete=True)
@@ -390,7 +379,6 @@ def main() -> None:
 
     logging.info(f"League initialized with {len(opponent_pool.get_agent_ids())} agents")
 
-    # Initialize League Evaluator with built-in baselines (Hockey-One-v0)
     logging.info("Initializing League Evaluator with weak/strong baselines...")
     evaluator = LeagueEvaluator(
         num_episodes_per_opponent=config.eval_episodes,
@@ -399,7 +387,6 @@ def main() -> None:
     )
     logging.info("League Evaluator initialized.")
 
-    # Initialize replay buffers (one per training agent)
     logging.info(f"Initializing replay buffers: {config.replay_buffer.buffer_name}")
     replay_buffers: dict[int, AbstractReplayBuffer] = {
         main_agent_id: init_replay_buffer(config.replay_buffer),
@@ -423,7 +410,7 @@ def main() -> None:
             evaluator=evaluator,
         )
     finally:
-        # Cleanup
+        # clean up the resources.
         main_worker.close()
         for worker in exploiter_workers:
             worker.close()
