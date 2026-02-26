@@ -109,26 +109,19 @@ class SACAgent(AbstractActorCriticAgent):
             train_env (gym.Env): the training gymnasium environment
             eval_env (gym.Env): the evaluation gymnasium environment
         """
-        super().__init__(agent_config=agent_config, state_dim=state_dim,
-                         action_dim=action_dim, train_env=train_env, eval_env=eval_env)
+        super().__init__(agent_config=agent_config, state_dim=state_dim, action_dim=action_dim, train_env=train_env, eval_env=eval_env)
 
         if not agent_config.hidden_sizes:
-            raise ValueError(
-                "hidden_sizes must be specified in the agent_config for DistributionalSAC.")
+            raise ValueError("hidden_sizes must be specified in the agent_config for DistributionalSAC.")
 
         hidden_sizes = agent_config.hidden_sizes
 
         # fill the registry with the networks and their optimizers
-        self._register_component("policy", ActorNetwork, action_dim,
-                                 state_dim, agent_config.policy_lr, hidden_sizes=hidden_sizes)
-        self._register_component("soft_qnet_1", SoftQNetwork, action_dim,
-                                 state_dim, agent_config.critic_lr, hidden_sizes=hidden_sizes)
-        self._register_component("soft_qnet_2", SoftQNetwork, action_dim,
-                                 state_dim, agent_config.critic_lr, hidden_sizes=hidden_sizes)
-        self._register_component(
-            "target_soft_qnet_1", SoftQNetwork, action_dim, state_dim, hidden_sizes=hidden_sizes)
-        self._register_component(
-            "target_soft_qnet_2", SoftQNetwork, action_dim, state_dim, hidden_sizes=hidden_sizes)
+        self._register_component("policy", ActorNetwork, action_dim, state_dim, agent_config.policy_lr, hidden_sizes=hidden_sizes)
+        self._register_component("soft_qnet_1", SoftQNetwork, action_dim, state_dim, agent_config.critic_lr, hidden_sizes=hidden_sizes)
+        self._register_component("soft_qnet_2", SoftQNetwork, action_dim, state_dim, agent_config.critic_lr, hidden_sizes=hidden_sizes)
+        self._register_component("target_soft_qnet_1", SoftQNetwork, action_dim, state_dim, hidden_sizes=hidden_sizes)
+        self._register_component("target_soft_qnet_2", SoftQNetwork, action_dim, state_dim, hidden_sizes=hidden_sizes)
 
         self._init_alpha(action_dim)
 
@@ -143,16 +136,13 @@ class SACAgent(AbstractActorCriticAgent):
             action_dim (tuple): _description_
         """
         self.target_entropy = torch.tensor(
-            self.agent_config.target_entropy if self.agent_config.target_entropy is not None else -
-            0.5 * float(action_dim[0]),
+            self.agent_config.target_entropy if self.agent_config.target_entropy is not None else -0.5 * float(action_dim[0]),
             device=self.device,
         )
         if self.agent_config.auto_alpha:
             init_log_alpha = float(np.log(self.agent_config.alpha_init))
-            self.log_alpha = torch.tensor(
-                init_log_alpha, dtype=torch.float32, device=self.device, requires_grad=True)
-            self.alpha_optimizer = torch.optim.Adam(
-                [self.log_alpha], lr=self.agent_config.alpha_lr)
+            self.log_alpha = torch.tensor(init_log_alpha, dtype=torch.float32, device=self.device, requires_grad=True)
+            self.alpha_optimizer = torch.optim.Adam([self.log_alpha], lr=self.agent_config.alpha_lr)
         else:
             self.log_alpha = None
             self.alpha_optimizer = None
@@ -167,8 +157,7 @@ class SACAgent(AbstractActorCriticAgent):
             tuple[torch.Tensor, torch.Tensor]: mu and sigma
         """
         mu, log_std = self.networks["policy"](state)
-        log_std = torch.clamp(
-            log_std, min=self.agent_config.log_lower_bound, max=self.agent_config.log_upper_bound)
+        log_std = torch.clamp(log_std, min=self.agent_config.log_lower_bound, max=self.agent_config.log_upper_bound)
         sigma = log_std.exp()
         return mu, sigma
 
@@ -231,8 +220,7 @@ class SACAgent(AbstractActorCriticAgent):
             torch.Tensor: deterministic action (tanh of mean)
         """
         # transform state to tensor and add batch dimension
-        state_tensor = torch.tensor(
-            state, dtype=torch.float32, device=self.device).unsqueeze(0)
+        state_tensor = torch.tensor(state, dtype=torch.float32, device=self.device).unsqueeze(0)
         with torch.no_grad():
             mu, _ = self._compute_mu_sigma(state_tensor)
             action = torch.tanh(mu)
@@ -248,8 +236,7 @@ class SACAgent(AbstractActorCriticAgent):
             tuple[torch.Tensor, torch.Tensor]: next actions and their log probabilities
         """
         with torch.no_grad():
-            next_actions, log_prob_next_actions = self._select_action_train(
-                next_states)
+            next_actions, log_prob_next_actions = self._select_action_train(next_states)
         return next_actions, log_prob_next_actions
 
     def _compute_target_q_values(self, next_states: torch.Tensor, next_actions: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -263,10 +250,8 @@ class SACAgent(AbstractActorCriticAgent):
             tuple[torch.Tensor, torch.Tensor]: target_q1_values, target_q2_values
         """
         with torch.no_grad():
-            target_q1 = self.networks["target_soft_qnet_1"](
-                next_states, next_actions)
-            target_q2 = self.networks["target_soft_qnet_2"](
-                next_states, next_actions)
+            target_q1 = self.networks["target_soft_qnet_1"](next_states, next_actions)
+            target_q2 = self.networks["target_soft_qnet_2"](next_states, next_actions)
         return target_q1, target_q2
 
     def _update_policy_network(self, states: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -280,16 +265,14 @@ class SACAgent(AbstractActorCriticAgent):
         """
         action, log_prob_action = self._select_action_train(states)
 
-        q_min = torch.min(self.networks["soft_qnet_1"](
-            states, action), self.networks["soft_qnet_2"](states, action))
+        q_min = torch.min(self.networks["soft_qnet_1"](states, action), self.networks["soft_qnet_2"](states, action))
 
         alpha = self._current_alpha().detach()
         loss = (alpha * log_prob_action - q_min).mean()
 
         self.optimizers["policy"].zero_grad()
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(
-            self.networks["policy"].parameters(), max_norm=self.agent_config.grad_clip_norm)
+        torch.nn.utils.clip_grad_norm_(self.networks["policy"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["policy"].step()
         return loss, log_prob_action.detach()
 
@@ -315,23 +298,19 @@ class SACAgent(AbstractActorCriticAgent):
             loss_q1 = F.mse_loss(q_1_pred, soft_bellmann_target)
             loss_q2 = F.mse_loss(q_2_pred, soft_bellmann_target)
         else:
-            loss_q1 = (weights * F.mse_loss(q_1_pred,
-                       soft_bellmann_target, reduction="none")).mean()
-            loss_q2 = (weights * F.mse_loss(q_2_pred,
-                       soft_bellmann_target, reduction="none")).mean()
+            loss_q1 = (weights * F.mse_loss(q_1_pred, soft_bellmann_target, reduction="none")).mean()
+            loss_q2 = (weights * F.mse_loss(q_2_pred, soft_bellmann_target, reduction="none")).mean()
 
         # optimize soft q network 1
         self.optimizers["soft_qnet_1"].zero_grad()
         loss_q1.backward()
-        torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_1"].parameters(
-        ), max_norm=self.agent_config.grad_clip_norm)
+        torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_1"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["soft_qnet_1"].step()
 
         # optimize soft q network 2
         self.optimizers["soft_qnet_2"].zero_grad()
         loss_q2.backward()
-        torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_2"].parameters(
-        ), max_norm=self.agent_config.grad_clip_norm)
+        torch.nn.utils.clip_grad_norm_(self.networks["soft_qnet_2"].parameters(), max_norm=self.agent_config.grad_clip_norm)
         self.optimizers["soft_qnet_2"].step()
 
         return loss_q1, loss_q2
@@ -366,8 +345,7 @@ class SACAgent(AbstractActorCriticAgent):
         if not self.agent_config.auto_alpha:
             return None, alpha
 
-        alpha_loss = -(self.log_alpha * (log_prob_actions +
-                       self.target_entropy).detach()).mean()
+        alpha_loss = -(self.log_alpha * (log_prob_actions + self.target_entropy).detach()).mean()
         self.alpha_optimizer.zero_grad()
         alpha_loss.backward()
         self.alpha_optimizer.step()
@@ -392,23 +370,19 @@ class SACAgent(AbstractActorCriticAgent):
         Returns:
             dict: training metrics to log to W&B
         """
-        next_actions, log_prob_next_actions = self._soft_policy_evaluation(
-            next_states)
+        next_actions, log_prob_next_actions = self._soft_policy_evaluation(next_states)
 
-        target_q1_values, target_q2_values = self._compute_target_q_values(
-            next_states, next_actions)
+        target_q1_values, target_q2_values = self._compute_target_q_values(next_states, next_actions)
 
         q_target = torch.min(target_q1_values, target_q2_values)
 
-        soft_bellmann_target = self._compute_soft_bellmann_target(
-            rewards, dones, q_target, log_prob_next_actions)
+        soft_bellmann_target = self._compute_soft_bellmann_target(rewards, dones, q_target, log_prob_next_actions)
 
         with torch.no_grad():
             td_errors = (
                 (
                     (
-                        torch.abs(self.networks["soft_qnet_1"](
-                            states, actions) - soft_bellmann_target)
+                        torch.abs(self.networks["soft_qnet_1"](states, actions) - soft_bellmann_target)
                         + torch.abs(self.networks["soft_qnet_2"](states, actions) - soft_bellmann_target)
                     )
                     / 2
@@ -419,8 +393,7 @@ class SACAgent(AbstractActorCriticAgent):
             )
 
         # update the critic networks
-        loss_q1, loss_q2 = self._update_critic_networks(
-            states, actions, soft_bellmann_target, weights)
+        loss_q1, loss_q2 = self._update_critic_networks(states, actions, soft_bellmann_target, weights)
 
         # update the policy network
         loss_p, log_prob_action = self._update_policy_network(states)
