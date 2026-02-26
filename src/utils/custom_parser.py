@@ -172,15 +172,7 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--epsilon", type=float, default=1e-6, help="Numerical epsilon (tanh/logprob stability).")
         self.add_argument("--use_tanh_squash", action="store_true", default=True, help="Use tanh squashing in PPO actor.")
         self.add_argument("--target_kl", type=float, default=None, help="Optional target KL for early stopping (PPO).")
-        # --- Pink Noise (PPO exploration) ---
-        self.add_argument("--use_pink_noise", action="store_true", default=False, help="Enable pink noise exploration for PPO (train only).")
-        self.add_argument("--pink_scale", type=float, default=0.0, help="Pink noise scale in ENV action space.")
-        self.add_argument("--pink_beta", type=float, default=1.0, help="Spectral exponent beta (1.0 ~ pink).")
-        self.add_argument("--pink_scale_shoot", type=float, default=0.0, help="Optional smaller scale for shoot dimension (last action dim).")
-        self.add_argument("--pink_reset_on_done", action="store_true", default=True, help="Reset pink noise process at episode boundaries.")
-        # optional: allow disabling reset explicitly
-        self.add_argument("--no_pink_reset_on_done", action="store_false", dest="pink_reset_on_done", help="Do not reset pink noise at episode boundaries.")
-
+    
         # --- opponent selection ---
         self.add_argument("--resume_path", type=str, default=None, help="Path to a local .pth checkpoint to resume training from.")
         self.add_argument("--opponent_mode", type=str, default="basic", choices=["basic", "trained", "curriculum"], help="Opponent selection mode.")
@@ -188,7 +180,13 @@ class TrainingCLIParser(BaseCLIParser):
         self.add_argument("--selfplay_pool", type=str, default=None, help="Comma-separated list of self-play model paths or a directory.")
         self.add_argument("--selfplay_update_every", type=int, default=200000, help="How often to snapshot/add self-play models.")
         self.add_argument("--selfplay_max_pool", type=int, default=8, help="Max number of self-play models to keep.")
-
+        self.add_argument("--noise_type", type=str, choices=["none", "white", "pink", "ou"], default="none", help="Exploration noise type for PPO (train only).")
+        # --- Noise parameters for PPO ---
+        self.add_argument("--noise_scale", type=float, default=0.0, help="Scale of exploration noise in ENV action space.")
+        self.add_argument("--noise_beta", type=float, default=1.0, help="Pink noise spectral exponent beta (only used if noise_type=pink).")
+        self.add_argument("--noise_theta", type=float, default=0.15, help="OU noise theta parameter (only used if noise_type=ou).")
+        self.add_argument("--noise_sigma", type=float, default=0.2, help="OU noise sigma parameter (only used if noise_type=ou).")
+        self.add_argument("--noise_reset_on_done", action="store_true", default=False, help="Reset exploration noise at episode boundaries.")
         # --- RolloutBuffer (PPO) args ---
         self.add_argument("--rollout_buffer_name", type=str, default="ROLLOUT_BUFFER", help="Rollout buffer registry key.")
         self.add_argument("--rollout_len", type=int, default=2048, help="Number of steps per PPO rollout.")
@@ -326,14 +324,15 @@ class TrainingCLIParser(BaseCLIParser):
                 epsilon=args.pop("epsilon"),
                 use_tanh_squash=args.pop("use_tanh_squash"),
                 target_kl=args.pop("target_kl"),
-                eval_frequency=args.pop("eval_frequency"),
+                eval_frequency=eval_frequency,
                 train_from_checkpoint=args.pop("train_from_checkpoint", False),
                 load_model_path=args.pop("load_model_path", None),
-                use_pink_noise=args.pop("use_pink_noise"),
-                pink_scale=args.pop("pink_scale"),
-                pink_beta=args.pop("pink_beta"),
-                pink_scale_shoot=args.pop("pink_scale_shoot"),
-                pink_reset_on_done=args.pop("pink_reset_on_done"),
+                noise_type=args.pop("noise_type"),
+                noise_scale=args.pop("noise_scale"),
+                noise_beta=args.pop("noise_beta"),
+                noise_theta=args.pop("noise_theta"),
+                noise_sigma=args.pop("noise_sigma"),
+                noise_reset_on_done=args.pop("noise_reset_on_done"),
             )
         else:
             agent_config = AgentConfig(agent_mode=agent_mode, agent_filename=args["agent_filename"])

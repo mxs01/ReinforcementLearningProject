@@ -154,18 +154,35 @@ class PPOAgentConfig(AgentConfig):
     """
     Configuration dataclass for PPO Agent (on-policy).
 
-    Minimal required:
+    Core:
       policy_lr
 
-    PPO hyperparams:
-      gamma, gae_lambda, clip_eps, ent_coef, vf_coef,
-      ppo_epochs, minibatch_size, max_grad_norm,
-      log_lower_bound, log_upper_bound, epsilon,
+    PPO hyperparameters:
+      gamma, gae_lambda, clip_eps,
+      ent_coef, vf_coef,
+      ppo_epochs, minibatch_size,
+      max_grad_norm,
+      log_lower_bound, log_upper_bound,
+      epsilon,
       use_tanh_squash, target_kl
+
+    Exploration Noise (train only):
+      noise_type: "none" | "white" | "pink" | "ou"
+      noise_scale: applied in ENV action space
+      noise_beta: spectral exponent (pink only)
+      noise_theta: OU mean reversion strength
+      noise_sigma: OU diffusion term
+      noise_reset_on_done: reset noise state at episode boundaries
     """
 
+    # =========================
+    # Core
+    # =========================
     policy_lr: float
 
+    # =========================
+    # PPO Hyperparameters
+    # =========================
     gamma: float = 0.99
     gae_lambda: float = 0.95
 
@@ -181,14 +198,20 @@ class PPOAgentConfig(AgentConfig):
     log_upper_bound: float = 0.5
     epsilon: float = 1e-6
 
-    pink_beta: float = 1.0
-    pink_scale: float = 0.05
-    pink_scale_shoot: float = 0.02
-    pink_reset_on_done: bool = True
-
-    use_pink_noise: bool = False
     use_tanh_squash: bool = True
     target_kl: Optional[float] = None
+
+    noise_type: str = "none"          # "none" | "white" | "pink" | "ou"
+    noise_scale: float = 0.0          # ENV-space scaling
+
+    # Pink parameters
+    noise_beta: float = 1.0           # 1.0 = "classical" pink
+
+    # OU parameters
+    noise_theta: float = 0.15
+    noise_sigma: float = 0.2
+
+    noise_reset_on_done: bool = True
 
 
 @dataclass
