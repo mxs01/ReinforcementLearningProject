@@ -14,16 +14,16 @@ if [ -z "${WANDB_API_KEY:-}" ]; then
     exit 1
 fi
 
-project_dir="$HOME/Dokumente/ReinforcementLearningProject"
+project_dir="$HOME/Documents/ReinforcementLearningProject"
 
 cd "$project_dir"
 
 mkdir -p logs/eval_logs
 
 # Configuration
-RUN_PATH="reinforcement_learningws25/HockeyRLAgent/SAC_main_agent-q6445qyn.pth:v40" # <-- Run ID restored
-TAG="v40" 
-AGENT_FILENAME="SAC_main_agent-q6445qyn.pth" # <-- Exact W&B Artifact Name
+RUN_PATH="reinforcement_learningws25/HockeyRLAgent/DISTRIBUTIONAL_SAC_main_agent-93yrfdj4.pth:v62" # <-- Run ID restored
+TAG="v62" 
+AGENT_FILENAME="DISTRIBUTIONAL_SAC_main_agent-93yrfdj4.pth" # <-- Exact W&B Artifact Name
 APPLY_CUSTOM_OPPONENT=false  # In Bash, this is just a string "true"
 OPPONENT_FILE_NAME="SAC.pth"
 
@@ -36,22 +36,11 @@ echo "AGENT FILENAME: $AGENT_FILENAME"
 eval "$(conda shell.bash hook)"
 conda activate rl_project
 
-if [ "$APPLY_CUSTOM_OPPONENT" = true ]; then
-    echo "Running with custom opponent: $OPPONENT_FILE_NAME"
-    python3 src/eval_checkpoint_2.py \
+
+echo "Running without custom opponent"
+python src/eval_checkpoint_2.py \
         --run_path "$RUN_PATH" \
         --tag "$TAG" \
-        --agent_filename "$AGENT_FILENAME" \
-        --no_display \
-        --opponent_model_filename "$OPPONENT_FILE_NAME" \
-        --apply_custom_opponent
-else
-    echo "Running without custom opponent"
-    python3 src/eval_checkpoint_2.py \
-        --run_path "$RUN_PATH" \
-        --tag "$TAG" \
-        --agent_filename "$AGENT_FILENAME" \
-        --no_display
-fi
+        --agent_filename "$AGENT_FILENAME" 
 
 echo "DONE!"
