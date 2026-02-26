@@ -33,19 +33,16 @@ def main(prefix: Literal["eval", "test"] = "eval", agent: Optional[AbstractAgent
     eval_env = gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
 
     if agent is None:
-        logging.info(
-            f"No agent provided. Downloading model from the run_path: {config.run_path}")
+        logging.info(f"No agent provided. Downloading model from the run_path: {config.run_path}")
         artifact_dir = download_model_artifact(
             artifact_name=config.agent_filename,
             run_path=config.run_path,
             tag=config.tag,
         )
         if config.agent_filename.startswith("A_TD3"):
-            checkpoint_dict = torch.load(os.path.join(
-                artifact_dir, f"{config.agent_filename.rsplit('-', 1)[0]}.pth"), weights_only=False, map_location=torch.device("cpu"))
+            checkpoint_dict = torch.load(os.path.join(artifact_dir, f"{config.agent_filename.rsplit('-', 1)[0]}.pth"), weights_only=False, map_location=torch.device("cpu"))
         else:
-            checkpoint_dict = torch.load(os.path.join(
-                artifact_dir, f"{config.agent_filename}.pth"), weights_only=False)
+            checkpoint_dict = torch.load(os.path.join(artifact_dir, f"{config.agent_filename}.pth"), weights_only=False)
 
         # TODO: Tidy this hacky part up
         # remove step from checkpoint dict to avoid conflicts
@@ -66,23 +63,18 @@ def main(prefix: Literal["eval", "test"] = "eval", agent: Optional[AbstractAgent
         state_shape = checkpoint_dict.pop("state_dim", None)
 
         if state_shape != eval_env.observation_space.shape:
-            logging.error(
-                f"State shape from checkpoint {state_shape} does not match eval env {eval_env.observation_space.shape}. Using eval env shape.")
-            raise ValueError(
-                "State shape mismatch between checkpoint and eval environment.")
+            logging.error(f"State shape from checkpoint {state_shape} does not match eval env {eval_env.observation_space.shape}. Using eval env shape.")
+            raise ValueError("State shape mismatch between checkpoint and eval environment.")
 
         # Compare action_dim from checkpoint with eval env action space
         # Box spaces have .shape, Discrete spaces have .n
         env_action_shape = eval_env.action_space.shape
         env_action_n = getattr(eval_env.action_space, "n", None)
         if action_dim != env_action_shape and action_dim != env_action_n:
-            logging.error(
-                f"Action dim from checkpoint {action_dim} does not match eval env {env_action_shape} or {env_action_n}. Using eval env action dim.")
-            raise ValueError(
-                "Action dim mismatch between checkpoint and eval environment.")
+            logging.error(f"Action dim from checkpoint {action_dim} does not match eval env {env_action_shape} or {env_action_n}. Using eval env action dim.")
+            raise ValueError("Action dim mismatch between checkpoint and eval environment.")
 
-        logging.info(
-            f"State space shape: {state_shape} | Action space dimension: {action_dim}")
+        logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")
 
         if action_dim is None:
             raise ValueError("No action_dim found in the checkpoint.")

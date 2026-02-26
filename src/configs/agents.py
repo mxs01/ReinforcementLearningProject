@@ -163,15 +163,11 @@ class DistributionalSACAgentConfig(SACAgentConfig):
     )
     risk_param: float = field(
         default=1.0,
-        metadata={
-            "help": "Parameter for risk distortion. power: eta (>1 risk-seeking). cvar: alpha in (0,1]. wang: beta (>0 risk-seeking)"
-        },
+        metadata={"help": "Parameter for risk distortion. power: eta (>1 risk-seeking). cvar: alpha in (0,1]. wang: beta (>0 risk-seeking)"},
     )
     risk_schedule: bool = field(
         default=False,
-        metadata={
-            "help": "Linearly anneal risk_param from neutral toward target over risk_schedule_steps"
-        },
+        metadata={"help": "Linearly anneal risk_param from neutral toward target over risk_schedule_steps"},
     )
     risk_schedule_steps: int = field(
         default=2_000_000,

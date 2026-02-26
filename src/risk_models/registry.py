@@ -12,7 +12,7 @@ from risk_models.base import BaseRiskDistortion
 RISK_DISTORTION_REGISTRY: dict[str, Type[BaseRiskDistortion]] = {}
 
 
-def register_risk_distortion(name: str)->callable:
+def register_risk_distortion(name: str) -> callable:
     """Decorator to register a risk distortion class.
 
     Usage:

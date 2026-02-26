@@ -26,8 +26,7 @@ def train_worker(rank: int, config: TrainingConfig, global_network: TD3Agent, st
     rank_0_worker = rank == 0
 
     if rank_0_worker and ENABLE_WANDB_LOGGING:  # only worker 0 logs
-        wandb.init(project=PROJECT_NAME, entity=ENTITY_NAME, config=vars(
-            config), job_type="training", reinit=True, settings=wandb.Settings(init_timeout=120))
+        wandb.init(project=PROJECT_NAME, entity=ENTITY_NAME, config=vars(config), job_type="training", reinit=True, settings=wandb.Settings(init_timeout=120))
         logging.info(f"Rank 0: WandB initialized with run-id {wandb.run.id}")
         wandb.define_metric("train/reward", summary="max")
         wandb.define_metric("eval/mean_reward", summary="max")
@@ -38,8 +37,7 @@ def train_worker(rank: int, config: TrainingConfig, global_network: TD3Agent, st
         os.environ["WANDB_MODE"] = "disabled"
 
     # Separate instance of the training env for each worker
-    train_env = gym.make(
-        "Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
+    train_env = gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
 
     agent = ATD3Agent(
         agent_config=config.agent,
@@ -50,11 +48,9 @@ def train_worker(rank: int, config: TrainingConfig, global_network: TD3Agent, st
         global_network=global_network,
         logging_enabled=rank_0_worker,
     )
-    replay_buffer = init_replay_buffer(
-        config.replay_buffer, state_dim=state_shape, action_dim=action_dim)
+    replay_buffer = init_replay_buffer(config.replay_buffer, state_dim=state_shape, action_dim=action_dim)
 
-    train(train_env=train_env, replay_buffer=replay_buffer,
-          agent=agent, config=config, logging_enabled=rank_0_worker)
+    train(train_env=train_env, replay_buffer=replay_buffer, agent=agent, config=config, logging_enabled=rank_0_worker)
     if rank_0_worker and ENABLE_WANDB_LOGGING:
         wandb.finish()
 
@@ -68,10 +64,8 @@ def main() -> None:
         logging.info(f"{key:<15}: {value!s:>10}")
 
     # Setup the Hockey environment
-    train_env = gym.make(
-        "Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
-    eval_env = gym.make(
-        "Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
+    train_env = gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
+    eval_env = gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
     state_shape = train_env.observation_space.shape
 
     # continous action space
@@ -81,15 +75,13 @@ def main() -> None:
     else:
         action_dim = train_env.action_space.n
 
-    logging.info(
-        f"State space shape: {state_shape} | Action space dimension: {action_dim}")
+    logging.info(f"State space shape: {state_shape} | Action space dimension: {action_dim}")
 
     if config.agent.agent_mode == "A_TD3":
         logging.info(f"Starting A-TD3 with {config.num_workers} workers.")
 
         train_env.close()
-        global_network = init_agent(
-            config.agent, state_shape, (action_dim,), None, None)
+        global_network = init_agent(config.agent, state_shape, (action_dim,), None, None)
 
         for netw in global_network.networks.values():
             netw.share_memory()  # shared global network
@@ -101,8 +93,7 @@ def main() -> None:
             eval_env_workers = None
             if rank == 0:  # only use worker 0 for evaluation and logging
                 eval_env_workers = gym.make("Hockey-One-v0", disable_env_checker=True, weak_opponent=False)
-            process = mp.Process(target=train_worker, args=(
-                rank, config, global_network, state_shape, action_dim, eval_env_workers))
+            process = mp.Process(target=train_worker, args=(rank, config, global_network, state_shape, action_dim, eval_env_workers))
             process.start()
             processes.append(process)
 
@@ -115,26 +106,21 @@ def main() -> None:
         trained_agent = global_network
 
     else:
-        wandb.init(project=PROJECT_NAME, entity=ENTITY_NAME,
-                   mode=ENABLE_WANDB_LOGGING, config=vars(config), job_type="training")
+        wandb.init(project=PROJECT_NAME, entity=ENTITY_NAME, mode=ENABLE_WANDB_LOGGING, config=vars(config), job_type="training")
         wandb.define_metric("train/reward", summary="max")
         wandb.define_metric("eval/mean_reward", summary="max")
         wandb.define_metric("eval/win_rate", summary="max")
         wandb.define_metric("train/loss", summary="min")
         logging.info("Initializing agents")
-        agent = init_agent(agent_config=config.agent, train_env=train_env,
-                           eval_env=eval_env, state_dim=state_shape, action_dim=(action_dim,))
+        agent = init_agent(agent_config=config.agent, train_env=train_env, eval_env=eval_env, state_dim=state_shape, action_dim=(action_dim,))
 
         logging.info("Initialized agents.")
 
-        logging.info(
-            f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
-        replay_buffer = init_replay_buffer(
-            config.replay_buffer, state_dim=state_shape, action_dim=action_dim)
+        logging.info(f"Initializing replay buffer: {config.replay_buffer.buffer_name}")
+        replay_buffer = init_replay_buffer(config.replay_buffer, state_dim=state_shape, action_dim=action_dim)
         logging.info(f"Replay buffer initialized: {replay_buffer}")
 
-        trained_agent = train(train_env=train_env, replay_buffer=replay_buffer,
-                              agent=agent, config=config, logging_enabled=True)
+        trained_agent = train(train_env=train_env, replay_buffer=replay_buffer, agent=agent, config=config, logging_enabled=True)
 
     logging.info("Training completed. Start final excessive evaluation.")
 

@@ -53,10 +53,7 @@ def init_replay_buffer(
     try:
         buffer_class = REPLAY_BUFFERS[mode]
     except KeyError:
-        raise ValueError(
-            f"Buffer mode '{mode}' is not recognized. "
-            f"Available buffers: {REPLAY_BUFFERS.available()}"
-        )
+        raise ValueError(f"Buffer mode '{mode}' is not recognized. " f"Available buffers: {REPLAY_BUFFERS.available()}")
 
     # Inspect constructor to pass only supported arguments
     signature = inspect.signature(buffer_class.__init__)
@@ -97,10 +94,7 @@ def init_rollout_buffer(
     try:
         buffer_class = ROLLOUT_BUFFERS[mode]
     except KeyError:
-        raise ValueError(
-            f"Rollout buffer mode '{mode}' is not recognized. "
-            f"Available rollout buffers: {ROLLOUT_BUFFERS.available()}"
-        )
+        raise ValueError(f"Rollout buffer mode '{mode}' is not recognized. " f"Available rollout buffers: {ROLLOUT_BUFFERS.available()}")
 
     return buffer_class(
         rollout_len=config.rollout_len,

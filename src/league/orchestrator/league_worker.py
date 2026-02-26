@@ -1,6 +1,7 @@
 """
-    @fileoverview: Worker module used for running games by the orchestrator in league-based training.
+@fileoverview: Worker module used for running games by the orchestrator in league-based training.
 """
+
 from typing import final, Optional, Literal, TypedDict
 from hockey.hockey_env import HockeyEnv
 import numpy as np
@@ -14,6 +15,7 @@ import logging
 
 class EpisodeResult(TypedDict):
     """Results Interface for a single episode run by the LeagueWorker."""
+
     winner: Optional[int]
     score_main: float
     score_opponent: float
@@ -26,7 +28,6 @@ class EpisodeResult(TypedDict):
 
 @dataclass(frozen=True)
 class TransitionState:
-
     state: np.ndarray
     action: np.ndarray
     reward: float
@@ -78,8 +79,7 @@ class LeagueWorker:
         return "draw"
 
     def _reset_transitions(self) -> None:
-        """Utility method to reset the transitions collected.
-        """
+        """Utility method to reset the transitions collected."""
         self._transition = []
 
     @final
@@ -107,8 +107,7 @@ class LeagueWorker:
         # Sample opponent based on role or matchmaker
         main_agent_id = agent_id
         role_enum = self._role.role if self._role else None
-        opponent_agent_id = self.get_orchestrator().get_matchmaker(
-        ).sample_opponent(role_enum, agent_id=main_agent_id)[1]
+        opponent_agent_id = self.get_orchestrator().get_matchmaker().sample_opponent(role_enum, agent_id=main_agent_id)[1]
         main_agent = self._orchestrator.get_opponent_pool().get_opponent(main_agent_id)
         opponent_agent = self._orchestrator.get_opponent_pool().get_opponent(opponent_agent_id)
 
@@ -129,16 +128,13 @@ class LeagueWorker:
                 if log_prob is not None:
                     if isinstance(log_prob, torch.Tensor):
                         log_prob = log_prob.detach().cpu()
-                        log_prob_main = float(
-                            log_prob.sum().item()) if log_prob.numel() > 1 else float(log_prob.item())
+                        log_prob_main = float(log_prob.sum().item()) if log_prob.numel() > 1 else float(log_prob.item())
                     else:
                         log_prob = np.asarray(log_prob)
-                        log_prob_main = float(
-                            log_prob.sum()) if log_prob.size > 1 else float(log_prob.item())
+                        log_prob_main = float(log_prob.sum()) if log_prob.size > 1 else float(log_prob.item())
 
                     if log_prob.ndim > 0 and log_prob.size > 1:
-                        logging.warning(
-                            f"[PPO] log_prob shape={log_prob.shape} (per-dim). Will SUM over dims for joint logp.")
+                        logging.warning(f"[PPO] log_prob shape={log_prob.shape} (per-dim). Will SUM over dims for joint logp.")
 
             # Extract action array (handle both tuple and array returns)
             if isinstance(action_main_result, tuple):
@@ -163,16 +159,13 @@ class LeagueWorker:
                     log_prob_main = None
                 elif isinstance(log_prob, torch.Tensor):
                     log_prob = log_prob.detach().cpu()
-                    log_prob_main = float(
-                        log_prob.sum().item()) if log_prob.numel() > 1 else float(log_prob.item())
+                    log_prob_main = float(log_prob.sum().item()) if log_prob.numel() > 1 else float(log_prob.item())
                 else:
                     log_prob = np.asarray(log_prob)
-                    log_prob_main = float(
-                        log_prob.sum()) if log_prob.size > 1 else float(log_prob.item())
+                    log_prob_main = float(log_prob.sum()) if log_prob.size > 1 else float(log_prob.item())
 
             if log_prob_main is not None and hasattr(main_agent, "get_value"):
-                value_main = float(np.asarray(
-                    main_agent.get_value(obs_main)).reshape(-1)[0])
+                value_main = float(np.asarray(main_agent.get_value(obs_main)).reshape(-1)[0])
 
             total_reward_for_action = 0.0
             total_reward_opp_for_action = 0.0
@@ -185,27 +178,20 @@ class LeagueWorker:
             # repeat a given action for action_repeats steps, accumulating rewards and checking for done
             for _ in range(self._action_repeats):
                 obs_opponent = self._env.obs_agent_two()
-                action_opponent_result = opponent_agent.select_action(
-                    obs_opponent)
-                action_opponent = action_opponent_result[0] if isinstance(
-                    action_opponent_result, tuple) else action_opponent_result
+                action_opponent_result = opponent_agent.select_action(obs_opponent)
+                action_opponent = action_opponent_result[0] if isinstance(action_opponent_result, tuple) else action_opponent_result
 
                 if isinstance(action_opponent, torch.Tensor):
                     action_opponent = action_opponent.detach().cpu().numpy().astype(np.float32)
                 else:
-                    action_opponent = np.asarray(
-                        action_opponent, dtype=np.float32)
+                    action_opponent = np.asarray(action_opponent, dtype=np.float32)
 
-                combined_action = np.hstack(
-                    [action_main, action_opponent]).astype(np.float32)
+                combined_action = np.hstack([action_main, action_opponent]).astype(np.float32)
 
-                next_state, rewards, terminated, truncated, info = self._env.step(
-                    combined_action)
+                next_state, rewards, terminated, truncated, info = self._env.step(combined_action)
 
-                total_reward_for_action += float(
-                    np.asarray(rewards).reshape(-1)[0])
-                total_reward_opp_for_action += float(
-                    self._env.get_reward_agent_two(self._env.get_info_agent_two()))
+                total_reward_for_action += float(np.asarray(rewards).reshape(-1)[0])
+                total_reward_opp_for_action += float(self._env.get_reward_agent_two(self._env.get_info_agent_two()))
 
                 done = terminated or truncated
                 if done:
@@ -249,8 +235,7 @@ class LeagueWorker:
             outcome = self._determine_outcome(winner)
             self._role.update_stats(outcome)
 
-        self.get_orchestrator()._process_game_result(main_agent_id=main_agent_id,
-                                                     opponent_agent_id=opponent_agent_id, winner=winner)
+        self.get_orchestrator()._process_game_result(main_agent_id=main_agent_id, opponent_agent_id=opponent_agent_id, winner=winner)
 
         # Check if snapshot should be taken based on role
         snapshot_taken = False
@@ -298,8 +283,7 @@ class LeagueWorker:
 
     @final
     def get_role(self) -> Optional[RoleWrapper]:
-        """Getter for the role of the worker (e.g. MainExploiterRole)
-        """
+        """Getter for the role of the worker (e.g. MainExploiterRole)"""
         return self._role
 
     @final
@@ -312,7 +296,7 @@ class LeagueWorker:
         self._role = role
 
     def check_exploiter_reset(self) -> bool:
-        """check if main exploiter should reset its weights. This is important that main exploiter is 
+        """check if main exploiter should reset its weights. This is important that main exploiter is
         does not converge to stuck in a really niche policy.
 
         Returns:
@@ -325,13 +309,11 @@ class LeagueWorker:
         return self._role.should_reset_to_main()
 
     def reset_exploiter_stats(self) -> None:
-        """Reset the stats of the exploiter. Needs to be called when the exploiter is resetted.
-        """
+        """Reset the stats of the exploiter. Needs to be called when the exploiter is resetted."""
         if isinstance(self._role, MainExploiterRole):
             self._role.reset_stats()
 
     def close(self) -> None:
-        """Closes an env session, when worker instance is closed.
-        """
+        """Closes an env session, when worker instance is closed."""
         if self._env is not None:
             self._env.close()

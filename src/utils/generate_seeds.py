@@ -1,6 +1,7 @@
 """
-	@fileoverview: Simple seed generation script for evaluation seeds during training.
+@fileoverview: Simple seed generation script for evaluation seeds during training.
 """
+
 from pathlib import Path
 import numpy as np
 

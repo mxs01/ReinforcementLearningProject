@@ -199,8 +199,7 @@ def add_dataclass_arguments(
                     parser.add_argument(arg_name, **kwargs)
         # Skip complex types that can't be parsed from CLI
         else:
-            logging.debug(
-                f"Skipping field '{f.name}' with complex type {f.type}")
+            logging.debug(f"Skipping field '{f.name}' with complex type {f.type}")
 
 
 def create_agent_config(agent_type: str, args: dict[str, Any]) -> AgentConfig:
@@ -224,10 +223,7 @@ def create_agent_config(agent_type: str, args: dict[str, Any]) -> AgentConfig:
         >>> config = create_agent_config("SAC", args)
     """
     if agent_type not in AGENT_CONFIG_MAP:
-        raise ValueError(
-            f"Unsupported agent type: {agent_type}. "
-            f"Available types: {list(AGENT_CONFIG_MAP.keys())}"
-        )
+        raise ValueError(f"Unsupported agent type: {agent_type}. " f"Available types: {list(AGENT_CONFIG_MAP.keys())}")
 
     config_cls = AGENT_CONFIG_MAP[agent_type]
 
@@ -236,8 +232,7 @@ def create_agent_config(agent_type: str, args: dict[str, Any]) -> AgentConfig:
 
     # Transform --no_normalize_rewards flag to normalize_rewards=False
     if "no_normalize_rewards" in args_copy:
-        args_copy["normalize_rewards"] = not args_copy.pop(
-            "no_normalize_rewards")
+        args_copy["normalize_rewards"] = not args_copy.pop("no_normalize_rewards")
 
     # Ensure agent_mode is set
     args_copy["agent_mode"] = agent_type

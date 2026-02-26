@@ -50,7 +50,7 @@ class AbstractMatchmaker(ABC):
         """Getter for the main agent id in the current matchmaker.
 
         Returns:
-            int: main agent id 
+            int: main agent id
         """
         return self.main_agent_id
 
@@ -74,11 +74,9 @@ class AbstractMatchmaker(ABC):
                 matrix_result (float): The result to update in the payoff matrix (1, 0, or -1).
                 elo_result (float): The result to update in the Elo scorer (1.0, 0.5, or 0.0).
         """
-        self.get_payoff_matrix().update_payoff(main_agent_id=agent_id,
-                                               opponent_id=opponent_id, result=matrix_result)
+        self.get_payoff_matrix().update_payoff(main_agent_id=agent_id, opponent_id=opponent_id, result=matrix_result)
 
-        self.get_elo_scorer().update_elo(agent_id=agent_id,
-                                         opponent_id=opponent_id, result_score=elo_result)
+        self.get_elo_scorer().update_elo(agent_id=agent_id, opponent_id=opponent_id, result_score=elo_result)
 
     @abstractmethod
     def sample_opponent(self, role: Optional[AgentRole] = None, agent_id: Optional[int] = None) -> tuple[int, int]:

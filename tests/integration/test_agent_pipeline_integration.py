@@ -140,6 +140,7 @@ class TestAgentTrainingStepIntegration:
         loss, td_errors = agent.training_step(batch, step=0)
         assert isinstance(loss, float)
 
+
 # ============================================================================
 # Agent registry integration
 # ============================================================================

@@ -8,11 +8,11 @@ Usage:
     # Training
     python train.py SAC --policy_lr 1e-4 --auto_alpha
     python train.py PPO --policy_lr 3e-4 --clip_eps 0.2
-    
+
     # Get agent-specific help
     python train.py SAC --help
     python train.py PPO --help
-    
+
     # League training
     python league_train.py SAC --opponent_pool_size 100
 """
@@ -44,6 +44,7 @@ T = TypeVar("T")
 # =============================================================================
 # Parent Parsers (shared arguments defined once)
 # =============================================================================
+
 
 def _create_common_parent() -> ArgumentParser:
     """Create parent parser with arguments common to all parsers."""
@@ -422,6 +423,7 @@ _LEAGUE_PARENT = _create_league_parent()
 # CLI Parsers
 # =============================================================================
 
+
 class BaseCLIParser(ArgumentParser, ABC):
     """Base class for CLI parsers."""
 
@@ -435,7 +437,7 @@ class BaseCLIParser(ArgumentParser, ABC):
 
 class TrainingCLIParser(BaseCLIParser):
     """CLI Parser for training with agent-specific subparsers.
-    
+
     Usage:
         python train.py SAC --policy_lr 1e-4 --auto_alpha
         python train.py PPO --policy_lr 3e-4 --ppo_epochs 10
@@ -443,7 +445,7 @@ class TrainingCLIParser(BaseCLIParser):
 
     def __init__(self, description: str = "Training CLI with agent-specific arguments."):
         super().__init__(description=description)
-        
+
         # Create subparsers for each agent type
         subparsers = self.add_subparsers(
             dest="agent_mode",
@@ -453,7 +455,7 @@ class TrainingCLIParser(BaseCLIParser):
             required=True,
             parser_class=ArgumentParser,
         )
-        
+
         # Create a subparser for each agent type, inheriting from parent parsers
         for agent_name, config_cls in AGENT_CONFIG_MAP.items():
             sub = subparsers.add_parser(
@@ -464,9 +466,7 @@ class TrainingCLIParser(BaseCLIParser):
             )
             self._add_agent_specific_arguments(sub, agent_name, config_cls)
 
-    def _add_agent_specific_arguments(
-        self, parser: ArgumentParser, agent_name: str, agent_config_cls: type
-    ) -> None:
+    def _add_agent_specific_arguments(self, parser: ArgumentParser, agent_name: str, agent_config_cls: type) -> None:
         """Add agent-specific arguments to a subparser."""
         # PPO-specific: Rollout buffer arguments
         if agent_name == "PPO":
@@ -482,7 +482,7 @@ class TrainingCLIParser(BaseCLIParser):
                 default=2048,
                 help="Number of steps per PPO rollout.",
             )
-        
+
         # Auto-generate agent-specific arguments from dataclass
         exclude_fields = {
             "agent_mode",  # Set automatically from subparser
@@ -491,23 +491,23 @@ class TrainingCLIParser(BaseCLIParser):
             "load_model_path",
             "eval_frequency",  # We have eval_episodes instead
         }
-        
+
         add_dataclass_arguments(parser, agent_config_cls, exclude=exclude_fields)
 
     def parse_to_dataclass(self) -> TrainingConfig:
         """Parse CLI arguments and create TrainingConfig."""
         args = vars(self.parse_args())
         agent_mode = args["agent_mode"]
-        
+
         # Create agent config using the utility
         agent_config = create_agent_config(agent_mode, args.copy())
-        
+
         # Create replay buffer config
         replay_buffer_config = ReplayBufferConfig(
             buffer_name=args.get("replay_buffer", "STANDARD"),
             buffer_size=args.get("buffer_size", 1000000),
         )
-        
+
         # Create rollout buffer config (PPO only)
         rollout_buffer_config = None
         if agent_mode == "PPO":
@@ -519,7 +519,7 @@ class TrainingCLIParser(BaseCLIParser):
                     "gae_lambda": getattr(agent_config, "gae_lambda", 0.95),
                 },
             )
-        
+
         # Create TrainingConfig using dataclass_from_dict
         training_args = {
             **args,
@@ -527,7 +527,7 @@ class TrainingCLIParser(BaseCLIParser):
             "replay_buffer": replay_buffer_config,
             "rollout_buffer": rollout_buffer_config,
         }
-        
+
         return dataclass_from_dict(TrainingConfig, training_args)
 
 
@@ -538,7 +538,7 @@ class EvalCLIParser(BaseCLIParser):
         super().__init__(description="Argument Parser for the evaluation script.")
         # Inherit common arguments from parent
         self._inherit_from_parent(_COMMON_PARENT)
-        
+
         self.add_argument(
             "--run_path",
             type=str,
@@ -572,10 +572,10 @@ class EvalCLIParser(BaseCLIParser):
 
         if unknown_args:
             logging.warning(f"Unknown arguments ignored in eval parser: {unknown_args}")
-        
+
         args = vars(known_args)
         args.pop("num_workers", None)  # Not used for evaluation
-        
+
         return dataclass_from_dict(EvalConfig, args)
 
 
@@ -600,7 +600,7 @@ class CompetitionCLIParser(ArgumentParser):
 
 class LeagueCLIParser(BaseCLIParser):
     """CLI Parser for league-based training with agent-specific subparsers.
-    
+
     Usage:
         python league_train.py SAC --opponent_pool_size 100 --enable_main_exploiter
         python league_train.py PPO --opponent_pool_size 50 --main_baseline_mix
@@ -608,7 +608,7 @@ class LeagueCLIParser(BaseCLIParser):
 
     def __init__(self, description: str = "League training CLI with agent-specific arguments."):
         super().__init__(description=description)
-        
+
         # Create subparsers for each agent type
         subparsers = self.add_subparsers(
             dest="agent_mode",
@@ -618,7 +618,7 @@ class LeagueCLIParser(BaseCLIParser):
             required=True,
             parser_class=ArgumentParser,
         )
-        
+
         # Create a subparser for each agent type, inheriting from all parent parsers
         for agent_name, config_cls in AGENT_CONFIG_MAP.items():
             sub = subparsers.add_parser(
@@ -629,9 +629,7 @@ class LeagueCLIParser(BaseCLIParser):
             )
             self._add_agent_specific_arguments(sub, agent_name, config_cls)
 
-    def _add_agent_specific_arguments(
-        self, parser: ArgumentParser, agent_name: str, agent_config_cls: type
-    ) -> None:
+    def _add_agent_specific_arguments(self, parser: ArgumentParser, agent_name: str, agent_config_cls: type) -> None:
         """Add agent-specific arguments to a subparser."""
         # PPO-specific: Rollout buffer arguments
         if agent_name == "PPO":
@@ -647,7 +645,7 @@ class LeagueCLIParser(BaseCLIParser):
                 default=2048,
                 help="Number of steps per PPO rollout.",
             )
-        
+
         # Auto-generate agent-specific arguments from dataclass
         exclude_fields = {
             "agent_mode",  # Set automatically from subparser
@@ -656,29 +654,29 @@ class LeagueCLIParser(BaseCLIParser):
             "load_model_path",
             "eval_frequency",  # Already in league parent
         }
-        
+
         add_dataclass_arguments(parser, agent_config_cls, exclude=exclude_fields)
 
     def parse_to_dataclass(self) -> LeagueTrainingConfig:
         """Parse CLI arguments and create LeagueTrainingConfig."""
         args = vars(self.parse_args())
         agent_mode = args["agent_mode"]
-        
+
         # Handle enable_exploiters shortcut
         if args.get("enable_exploiters"):
             args["enable_main_exploiter"] = True
             args["enable_league_exploiter"] = True
         args.pop("enable_exploiters", None)
-        
+
         # Create agent config
         agent_config = create_agent_config(agent_mode, args.copy())
-        
+
         # Create replay buffer config
         replay_buffer_config = ReplayBufferConfig(
             buffer_name=args.get("replay_buffer", "STANDARD"),
             buffer_size=args.get("buffer_size", 1000000),
         )
-        
+
         # Create rollout buffer config (PPO only)
         rollout_buffer_config = None
         if agent_mode == "PPO":
@@ -690,7 +688,7 @@ class LeagueCLIParser(BaseCLIParser):
                     "gae_lambda": getattr(agent_config, "gae_lambda", 0.95),
                 },
             )
-        
+
         # Create LeagueTrainingConfig
         league_args = {
             **args,
@@ -698,5 +696,5 @@ class LeagueCLIParser(BaseCLIParser):
             "replay_buffer": replay_buffer_config,
             "rollout_buffer": rollout_buffer_config,
         }
-        
+
         return dataclass_from_dict(LeagueTrainingConfig, league_args)

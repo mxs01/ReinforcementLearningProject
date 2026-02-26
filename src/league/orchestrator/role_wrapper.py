@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
 class AgentRole(Enum):
     """Enum defining the different agent roles in the league."""
+
     MAIN_AGENT = auto()
     MAIN_EXPLOITER = auto()
     LEAGUE_EXPLOITER = auto()
