@@ -253,18 +253,17 @@ GAE defines the estimator as
 \hat{A}_t = \sum_{l=0}^{\infty} (\gamma \lambda)^l \delta_{t+l},
 \end{align*}
 where the temporal-difference residual is 
-$\delta_t = r_t + \gamma V_{\theta_{\text{old}}}(s_{t+1}) - V_{\theta_{\text{old}}}(s_t)$.
+$\delta_t = r_t + \gamma V_{\theta}(s_{t+1}) - V_{\theta}(s_t)$.
 In episodic environments, we apply a termination mask $(1-d_t)$ and treat value estimates as fixed during rollout collection, computing the estimator with backward recursion.
 
-The parameter $\lambda$ controls the bias–variance trade-off. Returns are computed as $\hat{R}_t = \hat{A}_t + V_{\theta_{\text{old}}}(s_t)$.
+The parameter $\lambda$ controls the bias–variance trade-off. Returns are computed as $\hat{R}_t = \hat{A}_t + V_{\theta}(s_t)$.
 
 Advantages are normalized within each rollout batch to improve training stability.
 
 \subsubsection{Exploration Noise Analysis (Contribution)}
 
-Following the colored-noise exploration framework of \cite{eberhard2023pink}, 
-we hypothesize that temporally correlated exploration improves learning 
-in environments requiring smooth and coordinated action sequences.
+Following the colored-noise exploration of \cite{eberhard2023pink}, 
+we hypothesize that temporally correlated exploration improves learning in environments requiring smooth and coordinated action sequences.
 
 In standard PPO, action samples are conditionally independent given the state, resulting in temporally uncorrelated exploration noise.
 In dynamic continuous-control tasks such as air hockey, however, inertia 
@@ -287,25 +286,20 @@ PPO ratio are computed with respect to the same noise-conditioned distribution.
 The realized noise is stored during rollout collection and reused during 
 updates to ensure strict likelihood consistency.
 
-Within this controlled framework, we systematically compare white 
-(i.i.d. Gaussian), Ornstein–Uhlenbeck, and pink noise to quantify how 
-different temporal correlation structures affect exploration efficiency 
-and learning stability.
-
 % \newpage %nur kurz für seiten überblick
 \section{Experimental Evaluation}\label{sec:Evaluation}
 \subsection{Pendulum-v1 Sanity Check}\label{sec:PendulumEnv}
 \begin{figure}[t]
     \centering
-    \includegraphics[width=0.95\linewidth]{images/pendulum_ppo_td3.png}
+    \includegraphics[width=0.71\linewidth]{images/pendulum.png}
     \caption{Performance validation on the Pendulum-v1 environment. Average rewards are plotted over training steps with moving average smoothing. Corresponding algorithm pairs are color-coded. Dashed lines denote baselines algorithms, while solid lines represent modifications.}
     \label{fig:pendulum}
 \end{figure}
-To validate our implementations, we performed sanity checks on the Pendulum-v1 environment using fixed sets of hyperparameters, documented in the appendix. As shown in Fig.~\ref{fig:pendulum}, all standard algorithms and their modifications solved the environment, because the average rewards stabilize above -245. The left subplot compares all our standard algorithms and their modifications, while the right subplot illustrates a focused reward scale for SAC and TD3. The upward trends verify the correctness of our implementations. The plots start at step 25 000 because of an initial replay buffer warmup period. Since this environment served as a sanity check, we focused our hyperparameter tuning on the hockey environment.
+To validate our implementations, we performed sanity checks on the Pendulum-v1 environment using fixed sets of hyperparameters, documented in the appendix. As shown in Fig.~\ref{fig:pendulum}, all standard algorithms and their modifications solved the environment, because the average rewards stabilize above -245. The upward trends verify the correctness of our implementations. Since this environment served as a sanity check, we focused our hyperparameter tuning on the hockey environment.
 %The results of the sanity checks are illustrated in Fig.~\ref{fig:pendulum}. The left one displays a comparison of all three standard algorithms and their modifications. The right one focuses only on the SAC and TD3 variants with a more appropriate performance scale.
 %The reward curves start at step 25000 because we used this initial period to fill the replay buffer with transitions. Across all configurations, the average reward follows an upward trend and stabilizes above -245. This value indicates that the environment has been solved. Since this environment served primarily as a sanity check, we focused our hyperparameter tuning on the main challenge, the hockey environment.
 \subsection{Hockey Environment}\label{sec:HockeyEnv}
-We conducted several experiments in the hockey environment to evaluate the agent's performance. Initial training against weak or strong opponents was followed by self-play training using pretrained agents as a starting point. However, self-training led to catastrophic forgetting. If agents specialized against themselves, the win rates against baseline opponents significantly decreased. To overcome this lack of generalization, we implemented league-based training. All of the following results utilize this framework with a shared set of parameters, documented in Table~\ref{tab:league_params}.
+We conducted several experiments in the hockey environment to evaluate the agent's performance. Initial training against weak or strong opponents was followed by self-play training using pretrained agents as a starting point. However, self-training led to catastrophic forgetting. If agents specialized against themselves, the win rates against baseline opponents significantly decreased. To overcome this lack of generalization, we implemented league-based training. All of the following results utilize this framework unless states otherwise. Detailed configurations for each curve are documented in appendix~\ref{sec: appendix}.
 
 
 \subsubsection{Distributional SAC (Maximilian Schnitt)}
@@ -347,28 +341,46 @@ In both subplots of the second row (Figure \ref{fig:dsac_sac_com}), the standard
 %I evaluated the A-TD3 algorithm through league-based experiments, focusing on two analysis. First, I benchmarked the standard TD3 against A-TD3 to analyze the impact of the asynchronous framework and the adaptive weighting. Second, I determined the influence of key hyperparameters, specifically policy update frequency, worker count, and exploration noise, on the A-TD3 agent's convergence. In each experiment, I varied only the hyperparameters explicitly mentioned in the figure legends, while all others remained constant at their default values, documented in Tables~\ref{tab:td3_params} and \ref{tab:atd3_params}.\\ \\
 I evaluated the A-TD3 algorithm through league-based experiments. First, I focused on the benchmark against standard TD3 to analyze the impact of the asynchronous framework and adaptive weighting. Second, I determined how policy update frequency, worker count, and exploration noise affect convergence speed and stability. In each experiment, I varied only the hyperparameters explicitly mentioned in the figure legends, while keeping all others fixed at the default values, documented in \ref{tab:td3_params} \ref{tab:atd3_params}.
 
-Fig.~\ref{fig:atd3_td3_com} compares standard TD3 against A-TD3 variants with and without adaptive weighting. Against both weak (left) and strong (right) opponents, A-TD3 (red and purple curves) shows an accelerated convergence speed compared to the standard TD3 (green curve). Specifically against the weak opponent, both A-TD3 variants achieve a win rate of 0.95 within approximately one million training steps, whereas standard TD3 requires roughly two million steps to reach the same performance. A similar increase in convergence speed is obtained against the strong opponent. This increase in training efficiency is due to the asynchronous workers in A-TD3. While the performance of the weighted and non-weighted A-TD3 is similar against the weak opponent, the advantages of gradient scaling are visible in the strong opponent setting. Here, the weighting leads to an earlier and more stable plateau. By filtering noisy gradient updates, the weighting reduces the gradient variance.\\
+Fig.~\ref{fig:atd3_td3_com} compares standard TD3 against A-TD3 variants with and without adaptive weighting. Against both weak (left) and strong (right) opponents, A-TD3 (orange and purple curves) shows an accelerated convergence speed compared to the standard TD3 (green curve). Specifically against the weak opponent, both A-TD3 variants achieve a win rate of 0.95 within approximately one million training steps, whereas standard TD3 requires roughly two million steps to reach the same performance. A similar increase in convergence speed is obtained against the strong opponent. This increase in training efficiency is due to the asynchronous workers in A-TD3. While the performance of the weighted and non-weighted A-TD3 is similar against the weak opponent, the advantages of gradient scaling are better visible in the strong opponent setting. By filtering noisy gradient updates, the weighting leads to an earlier and more stable plateau. These results suggest that adaptive weighting stabilizes the policy in more complex settings while asynchronous workers increase speed.\\
 %The performance comparison between the standard TD3 and A-TD3, with and without adaptive weighting, is illustrated in Fig.~\ref{fig:atd3_td3_com}. Across both the weak (left) and strong (right) opponents, A-TD3 (red and purple curves) shows an accelerated convergence speed compared to the standard TD3 (green curve). Specifically against the weak opponent, both A-TD3 variants achieve a win rate of 0.95 within approximately one million training steps, whereas standard TD3 requires roughly two million steps to reach the same performance. A similar increase of convergence speed is obtained against the strong opponent. This increase in training efficiency, is due to the asynchronous workers in A-TD3. While the performance of the weighted and non-weighted A-TD3 is similar against the weak opponent, the advantages of gradient scaling are visible in the strong opponent setting. Here, the weighting leads to an earlier and more stable plateau. By filtering noisy gradient updates, the weighting reduces the gradient variance. \\
 Second, I analyzed the policy update frequency and the interaction between worker count and exploration noise, as shown in Fig.~\ref{fig:atd3_hyper}. The left subplot demonstrates the win rate against strong opponents for update frequencies in $\{2,10,30\}$. While all configurations converge to a similar win rate, an update frequency of $2$ yields the most efficient convergence. As the update frequency decreases, the learning process and so the convergence speed slows down. This is because the actor performs fewer optimization steps per transition, requiring more total steps to reach the same asymptotic performance. By utilizing multiple workers and adaptive weighting, the gradient updates are regularized and more frequent policy updates seem to lead to a faster convergence without introducing divergence risks. The right subplot illustrates the interaction between the number of parallel workers in $\{4, 10\}$ and the exploration noise in $\{0.1, 0.2\}$. At a fixed worker count, an exploration noise of 0.2 accelerates convergence. This acceleration is driven by the agent's increased ability to explore the state space and to find high-reward actions earlier than with a lower noise level. Furthermore, increasing the number of workers also leads to a training acceleration, though the cause differs from that of the exploration noise. More workers increase the probability that at least one parallel agent encounters a high-reward transition. Consequently, the worker count influences the efficiency to discover high-quality data.
 
-\subsubsection{PPO (Dominique Mayer)}
-\textcolor{blue}{nur grober ablauf. ich kürze und verbessere das noch textuell. Ich mach also meine Hauptanalyse nicht im tournament-modus, weil das zu viele variablen hat um den noise-einfluss sauber zu sehen}
 
-The experimental evaluation of PPO focuses on a controlled analysis of exploration noise in the hockey environment. In contrast to the off-policy approaches above, PPO is trained on-policy using a curriculum-based opponent schedule to ensure stable learning while preserving interpretability of the ablation.
+\subsubsection{Exploration Noise Ablation (Dominique Mayer)}
 
-All experiments are conducted from scratch in normal game mode. During training, the probability of sampling the strong baseline opponent is gradually increased, enabling progressive task difficulty. Pure self-play from pretrained checkpoints led to over-specialization and decreased win rates against baseline opponents; therefore, curriculum-based training serves as the primary evaluation setting. All PPO hyperparameters are fixed across experiments, and each configuration is trained with five random seeds.
+I analyze temporally correlated exploration noise in PPO, isolating temporal action correlation while keeping the on-policy training setup unchanged. PPO’s on-policy updates enable this comparison without replay buffers or off-policy corrections that could confound noise dynamics. Within this controlled framework, I compare three exploration processes: white (i.i.d. Gaussian), Ornstein–Uhlenbeck (OU), and pink noise ($\beta \approx 1$). I modify only the sampling distribution during rollout collection, while keeping the PPO objective and optimization unchanged. Exploration noise shifts the mean of the Gaussian policy in latent action space, and I compute log-probabilities consistently with the modified distribution to preserve likelihood correctness. No exploration noise is applied during evaluation. For a fair comparison, I calibrate the noise magnitude of each process to match a target RMS in latent action space (RMS $\approx 0.036$ under identical reset conditions). Due to the $\tanh$ squashing, the effective perturbation in action space is reduced near the bounds, such that differences across methods stem primarily from their temporal correlation structure.
 
-We compare three exploration strategies: white noise (i.i.d. Gaussian), Ornstein–Uhlenbeck noise, and pink noise ($\beta \approx 1$). Only the sampling distribution during rollout collection is modified, while the PPO objective and optimization procedure remain unchanged. The noise shifts the mean of the Gaussian policy, and log-probabilities are computed consistently with the modified distribution. No exploration noise is applied during evaluation.
+All experiments are initialized from a pretrained checkpoint with the Basic Weak Opponent to study exploration during continued learning under a non-trivial policy, rather than conflating the results with early skill acquisition. A from-scratch strong-only study is provided in Appendix~\ref{fig:curriculum_ablation} to analyze early learning effects. I train under a fixed opponent mixture (50\% weak, 30\% strong, 20\% self-play snapshots), which remains constant throughout training. Self-play opponents are sampled from a fixed snapshot pool to maintain a stationary and reproducible training distribution. Each configuration is trained with five independent seeds under identical hyperparameters (see Appendix~\ref{tab:ppo_params} for details).
 
-We calibrated the noise scale per noise type to match a target RMS of $\epsilon_z$ in latent action space, measured over $N$ steps under the same episode-reset regime as training.
+Noise variants are additionally evaluated in the dynamic league-based setting. However, due to strong non-stationarity and PPO’s on-policy updates (which discard rollout data after each update), training dynamics are substantially less stable and do not yield clearly interpretable differences. I therefore report the controlled fixed-mixture ablation as the primary evaluation. Fig.~\ref{fig:ppo_plot_and_table} summarizes the results.
+All three noise processes converge to a comparable performance level. White noise achieves the highest final win rate (0.618 $\pm$ 0.029) and the largest AUC with 2.754. Pink noise reaches a win rate of 0.6 slightly faster, indicating mildly accelerated intermediate learning, but converges to a slightly lower final winrate. OU noise exhibits slower threshold attainment and reduced final performance. Against the weak opponent, all variants saturated evenly, showing no relevant differences.
 
-To ensure fairness, we match the empirical standard deviation of the effective action perturbations across noise types by calibrating a global scaling factor for each process. This guarantees that differences in performance arise from temporal correlation structure rather than exploration magnitude.
+Overall, temporally correlated exploration mainly affects intermediate learning dynamics but does not consistently improve final performance in this stationary mixed-opponent PPO setting, contrarely to the initial hypothesis. This indicates that temporal action correlation alone is insufficient to substantially enhance on-policy actor-critic performance and remains strongly dependent on the training regime.
 
-Performance is evaluated deterministically against both weak and strong baseline opponents. The primary metrics are win rate against the weak and strong opponents. Additionally, we report episodic return, policy entropy, action smoothness $\|a_t - a_{t-1}\|_2$, and lag-1 autocorrelation of actions. All results are reported as mean $\pm$ standard deviation over five seeds.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{images/PPO/Pretrained_Self_Play.png}
 
-To account for the competitive nature of the environment, we additionally evaluate PPO in the league-based training framework. Due to increased non-stationarity, this setting is treated as a robustness analysis, while the main conclusions are drawn from the controlled curriculum-based experiments.
+\vspace{0.3em}
+\small
+\begin{tabular}{lccc}
+\toprule
+\textbf{Noise} & \textbf{Final $\pm$ Std} & \textbf{AUC} & \textbf{Steps to 0.6} \\
+\midrule
+White & $0.618 \pm 0.029$ & 2.754 & 2.17M \\
+Pink  & $0.588 \pm 0.030$ & 2.727 & 2.00M \\
+OU    & $0.580 \pm 0.026$ & 2.661 & 2.53M \\
+\bottomrule
+\end{tabular}
 
-\newpage
+\caption{
+Win-rate curves against weak and strong opponents and quantitative comparison on the strong opponent. 
+Final performance is computed over the last training window (mean $\pm$ std. across 5 seeds). 
+AUC denotes the area under the win-rate curve over training. 
+Steps to 0.6 indicate the number of training steps required to first reach a win rate of 0.6.
+}
+\label{fig:ppo_plot_and_table}
+\end{figure*}
 
 \section{Discussion}\label{sec:Discussion}
 
@@ -376,25 +388,31 @@ We compared three different actor-critic approaches, including a deterministic m
 
 A central difference between the algorithms is the use of replay-based off-policy updates (TD3, SAC) versus strict on-policy updates (PPO). Replay-based methods were more sample-efficient, whereas PPO enabled a cleaner ablation study of exploration due to on-policy updates. In the league-based setting, this difference became relevant, since replay-buffers may contain transitions generated against "earlier" opponent versions, while on-policy updates reflect the current training distribution. 
 
-\textcolor{blue}{lest euch eure parts am besten nochmal durch, ihr seid die experten}
-The distributional extension of SAC mainly affected performance against the strong opponent rather than early convergence speed. The weaker performance in the beginning can be explained by the non-stationarity introduced by the annealing of the risk parameter $ \eta$. When $\eta$ became stationary, the agent showed a clear and sustained improvement and consistently outperformed the non-risk variants. This suggests that risk-sensitive quantile weighting is helpful against the strong opponent, where avoiding low-tail outcomes and decisive trajectories matter. Also, the reduced variance in later training stages suggests increased robustness and stability of the learned policy.
+The distributional SAC variant mainly improved performance against the strong opponent rather than early convergence. Initial instability can be attributed to the annealing of the risk parameter $\eta$. Once $\eta$ stabilized, performance improved consistently and surpassed the non-risk variant, suggesting that risk-sensitive quantile weighting is beneficial in competitive settings. Reduced variance in later stages indicates increased robustness.
 
-The main effect of A-TD3 was a significantly faster convergence compared to standard TD3. The asynchronous worker setup allowed multiple environments to run in parallel, which helped the agent discover rewarding transitions earlier. This effect was consistent across different update frequencies and worker configurations, mainly influencing how quickly strong performance was reached. Adaptive gradient weighting contributed to stabilizing training, especially against the strong opponent. However, both variants reached similar final performance levels, indicating that the modification primarily improved training speed rather than asymptotic performance.
+The main effect of A-TD3 was a significantly faster convergence compared to standard TD3. The asynchronous worker setup enabled parallel data collection, allowing the agent to discover rewarding transitions earlier. This primarily accelerated convergence without affecting asymptotic performance. Adaptive gradient weighting further stabilized training, especially against the strong opponent. Both variants reached similar final performance, indicating that the modification mainly improved convergence speed.
 
-\textcolor{blue}{Meinen Teil nochmal leicht überarbeiten, wenn ich evaluation durch habe}
-For PPO, the main goal was not to maximize the final performance, but the controlled comparison of different exploration noise models. We tested white, Ornstein-Uhlenbeck and pink-noise under identical training settings. Pink noise resulted in smoother action-sequences and improved early learning in the physics-based hockey environment, but benefits may shrink under strong non-stationarity in league training. Under league-based training, the differences between the noise types became less pronounced, which suggests that adapting to changing opponents matters more than the exact form of the exploration noise.
+For PPO, the primary objective was a controlled comparison of exploration noise models under identical training conditions. While all variants reached similar final performance, temporally correlated noise mainly affected intermediate learning dynamics without providing a consistent advantage over standard Gaussian exploration. These findings indicate that temporal action correlation alone does not substantially enhance performance in this stationary setting. In the league-based environment, where strong non-stationarity amplifies structural differences between on- and off-policy methods.
 
-Hyperparameter tuning was not exhaustive due to computational constraints. In addition, using multiple training seeds would further strengthen the statistical validity of the results, especially given the stochastic nature of the environment and the training setup. Random initialization and sampling effects can influence learning dynamics and additional runs would show consistent trends from run-specific fluctuations. Moreover, we found it more challenging to bring PPO to the same performance level as the off-policy methods within the league-based setting, likely due to the higher sample requirements of on-policy training under non-stationary conditions.
+While hyperparameter tuning was not exhaustive due to computational constraints, the main trends were consistent across seeds. Additional runs would further reduce variance, particularly in the non-stationary league setting.
 
-\vspace{1em}
-Overall, the choice of algorithm depends on the objective and the structural properties of the training setup. A-TD3 mainly improved training efficiency by accelerating convergence through parallel data colletion, without fundamentally changing asymptotic performance. The distributional SAC variant showed the highest robustness and overall stability, suggesting that modeling the full return distribution provides a structural advantage in continuous control settings. PPO, while less sample-efficient, provided a suitable framework for systematically analyzing exploration strategies in a controlled way and highlighting how noise can influence early learning dynamics. 
-
-
-\textcolor{blue}{Der letzte Satz hier gefällt mir noch nicht.. Ich will irgendwas schreiben mit trade-offs.. macht das sinn?}In the end, no method clearly dominates and the choice depends on what matters most: speed, robustness, or controlled experimentation.
+Overall, the choice of algorithm depends on the objective and the structural properties of the training setup. A-TD3 improved training efficiency by accelerating convergence through parallel data colletion, without fundamentally changing asymptotic performance. The distributional SAC variant showed the highest robustness and overall stability, suggesting that modeling the full return distribution provides a structural advantage in continuous control settings. PPO, while less sample-efficient in the league setting, provided a clean framework for a controlled ablation of exploration noise and its effect on learning dynamics.
 
 \newpage
 \appendix
+\section{Additional Studies}
+\subsection{Noise Exploration Ablation from Scratch against only Basic Strong Opponent}
+\begin{figure*}[h]
+\centering
+\includegraphics[width=\textwidth]{images/PPO/Curriculum_Ablation.png}
+\caption{
+Learning curves of PPO with different exploration noise types (OU, Pink, White) against weak (left) and strong (right) opponents from scratch. 
+Lines show mean win rate over five training seeds with shaded standard deviation.
+}
+\label{fig:curriculum_ablation}
+\end{figure*}
 \section{Hyperparameter Description and Configuration}
+\label{sec: appendix}
 This section documents the parameters we used throughout the experiments. Unless we specified otherwise in the evaluation section, all other parameters remained constant at their default values.
 
 \subsection{General Training Parameters}
@@ -413,6 +431,8 @@ Eval Frequency & 10 000 & Frequency (in steps) to run baseline evaluation \\\bot
 \caption{General Training Parameters}
 \label{tab:general_params}
 \end{table}
+
+\newpage
 
 \subsection{League Training Parameters}
 \begin{table}[h]
@@ -442,8 +462,6 @@ Main Baseline Strong Pct & 0.15 & Probability that main agent plays vs strong ba
 \label{tab:league_params}
 \end{table}
 
-\newpage
-
 \subsection{Actor Critic Agent Parameters}
 \begin{table}[h]
 \centering
@@ -462,8 +480,10 @@ Grad Clip Norm & 1.0 & Maximum gradient norm for gradient clipping \\ \bottomrul
 \label{tab:actor_critic_params}
 \end{table}
 
-\subsection{Distributional SAC}
-\begin{table}[ht]
+\newpage
+
+\subsection{SAC \& Distributional SAC}
+\begin{table}[h]
 \centering
 \small
 \resizebox{\textwidth}{!}{%
@@ -475,6 +495,7 @@ Flag
 & DSAC $\gamma=0.99$, $\alpha_0=0.5$
 & DSAC $\gamma=0.995$, $\alpha_0=0.5$, $\eta=1.5$ \\
 \midrule
+agent\_mode & SAC & DISTRIBUTIONAL\_SAC & DISTRIBUTIONAL\_SAC & DISTRIBUTIONAL\_SAC \\
 timesteps & 10000000 & 10000000 & 10000000 & 10000000 \\
 batch\_size & 256 & 256 & 256 & 256 \\
 policy\_lr & 0.0001 & 0.0001 & 0.0001 & 0.0003 \\
@@ -485,14 +506,12 @@ alpha\_init & 0.5 & 0.2 & 0.5 & 0.5 \\
 alpha\_lr & 0.0001 & 0.0001 & 0.0001 & 0.0001 \\
 lr\_warmup\_steps & 1000 & 1000 & 1000 & 1000 \\
 warmup\_steps & 25000 & 25000 & 25000 & 25000 \\
-update\_frequency & 300 & 300 & 300 & 300 \\
 eval\_frequency & 5000 & 5000 & 5000 & 5000 \\
 action\_repeats & 2 & 2 & 2 & 2 \\
 opponent\_pool\_size & 12 & 12 & 12 & 12 \\
 checkpoint\_frequency & 50000 & 50000 & 50000 & 50000 \\
 main\_agent\_snapshot\_frequency & 200 & 200 & 200 & 200 \\
 enable\_main\_exploiter & true & true & true & true \\
-agent\_mode & SAC & DISTRIBUTIONAL\_SAC & DISTRIBUTIONAL\_SAC & DISTRIBUTIONAL\_SAC \\
 risk\_distortion & -- & -- & -- & power \\
 risk\_param & -- & -- & -- & 1.5 \\
 risk\_schedule & -- & -- & -- & true \\
@@ -504,9 +523,11 @@ risk\_schedule\_steps & -- & -- & -- & 2000000 \\
 \end{table}
 
 
-\newpage
+
+
+
 \subsection{TD3 Parameters}
-\begin{table}[h]
+\begin{table}[H]
 \centering
 \begin{tabular}{@{}lll@{}}
 \toprule
@@ -520,8 +541,11 @@ Update Frequency & 2.0 & Frequency of policy and target network updates \\ \bott
 \label{tab:td3_params}
 \end{table}
 
+
+\newpage
+
 \subsection{A-TD3 Parameters}
-\begin{table}[h]
+\begin{table}[H]
 \centering
 \begin{tabular}{@{}lll@{}}
 \toprule
@@ -540,40 +564,44 @@ Actor Critic Eta2 & 1.5 & Truncation factor (max) for critic updates \\ \bottomr
 \label{tab:atd3_params}
 \end{table}
 
-\newpage
+
 \subsection{PPO Parameters}
-\begin{table}[h]
+
+\begin{table}
 \centering
 \begin{tabular}{@{}lll@{}}
 \toprule
-\textbf{Parameter} & \textbf{Default} & \textbf{Description} \\ \midrule
-Gae Lambda & 0.95 & GAE lambda for advantage estimation \\ 
-Clip Eps & 0.2 & PPO clip epsilon for policy loss \\ 
-Ent Coef & 0.0 & Entropy coefficient for exploration bonus \\ 
+\textbf{Parameter} & \textbf{Value} & \textbf{Description} \\ \midrule
+GAE Lambda & 0.95 & GAE parameter for advantage estimation \\ 
+Clip Eps & 0.15 & PPO clipping parameter \\ 
+Ent Coef & 0.001 & Entropy regularization coefficient \\ 
 Vf Coef & 0.5 & Value function loss coefficient \\
-PPO Epochs & 10 & Number of PPO epochs per rollout \\
-Minibatch Size & 64 & Minibatch size for PPO updates \\ 
-Max Grad Norm & 0.5 & Gradient clipping norm for PPO \\ 
-Log Lower Bound & -5.0 & Lower bound for log standard deviation \\
-Log Upper Bound & 0.5 & Upper bound for log standard deviation \\
-Epsilon & 1e-6 & Numerical epsilon for stability (tanh/logprob) \\
-Hidden Sizes & (256, 256) & Hidden layer sizes for actor/critic networks \\
-Pink Beta & 1.0 & Spectral exponent beta for pink noise (1.0 ~ pink) \\
-Pink Scale & 0.05 & Pink noise scale in ENV action space \\
-Pink Scale Shoot & 0.02 & Smaller scale for shoot dimension (last action dim) \\
-Pink Reset On Done & True & Reset pink noise process at episode boundaries \\
-Use Pink Noise & False & Enable pink noise exploration for PPO (train only) \\
-Use Tanh Squash & True & Use tanh squashing in PPO actor \\
-Target Kl & None & Target KL divergence for early stopping (PPO)\\ \bottomrule
+PPO Epochs & 3 & Number of PPO epochs per rollout \\
+Minibatch Size & 128 & Minibatch size for PPO updates \\ 
+Max Grad Norm & 0.5 & Gradient clipping norm \\
+Log Std Bounds & [-2.0, 0.0] & Clamp range for log standard deviation \\
+Hidden Sizes & (128,128) & Actor/Critic hidden layer sizes \\
+Use Tanh Squash & True & Tanh-squashed Gaussian policy \\
+Target KL & 0.01 & Early stopping KL threshold \\ \midrule
+Noise Types & White / OU / Pink ($\beta=1$) & Exploration processes compared \\
+White Scale & 0.036 & Latent RMS-matched scale \\
+OU Scale & 0.019 & RMS-matched scale \\
+OU Theta & 0.15 & Mean reversion parameter \\
+OU Sigma & 1.0 & Diffusion parameter \\
+Pink Scale & 0.036 & Latent RMS-matched scale \\
+Noise Reset On Done & True & Reset noise at episode boundaries \\ 
+\bottomrule
 \end{tabular}
-\caption{PPO Parameters}
+\caption{PPO hyperparameters and exploration noise configurations used in all experiments.}
 \label{tab:ppo_params}
 \end{table}
 
 
 \section{AI Usage}
 We used AI tools only for smart autocompletion, debugging and as grammar checker (Grammarly and DeepL). No AI was used for the writing of the report.
+
 \newpage
+
 \bibliographystyle{abbrv}
 \bibliography{main}
 \end{document}
