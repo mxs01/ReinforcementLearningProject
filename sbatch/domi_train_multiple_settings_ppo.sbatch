@@ -64,7 +64,7 @@ singularity exec --nv --env-file "$project_dir/.env" \
     "$container_img" \
     python3 /workspace/src/train_multiple_settings_ppo.py PPO --no_display \
         --seed ${SEED} \
-        --resume_path /workspace/checkpoints/PPO_PhaseA_Weak_seed3/step_1000000.pth \
+        --resume_path /workspace/checkpoints/best.pth \
         --wandb_group PPO_NoiseAblation_FixedMix \
         --wandb_name_prefix OU_s${SEED} \
         --timesteps 6000000 \
