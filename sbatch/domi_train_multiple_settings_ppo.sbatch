@@ -16,8 +16,8 @@
 #SBATCH --gres=gpu:1
 #SBATCH --time=1-00:00:00
 
-#SBATCH --error=tcml_runs/ou_s%a.%J.err
-#SBATCH --output=tcml_runs/ou_s%a.%J.out
+#SBATCH --error=/home/%u/RL/ReinforcementLearningProject/tcml_runs/ou_s%a.%J.err
+#SBATCH --output=/home/%u/RL/ReinforcementLearningProject/tcml_runs/ou_s%a.%J.out
 
 #SBATCH --array=1-5
 # 5 seeds via SLURM_ARRAY_TASK_ID
@@ -31,23 +31,23 @@ set -euo pipefail
 
 SEED=${SLURM_ARRAY_TASK_ID}
 
-if [ ! -f .env ]; then
-    echo "Error: .env file not found" >&2
-    exit 1
-fi
-
-source .env
-
-if [ -z "${WANDB_API_KEY:-}" ]; then
-    echo "Error: WANDB_API_KEY is not set" >&2
-    exit 1
-fi
-
 project_dir="$HOME/RL/ReinforcementLearningProject"
 container_img="$project_dir/container/hockey.sif"
 
 cd "$project_dir"
 mkdir -p tcml_runs
+
+if [ ! -f "$project_dir/.env" ]; then
+    echo "Error: $project_dir/.env file not found" >&2
+    exit 1
+fi
+
+source "$project_dir/.env"
+
+if [ -z "${WANDB_API_KEY:-}" ]; then
+    echo "Error: WANDB_API_KEY is not set" >&2
+    exit 1
+fi
 
 export WANDB_MODE=online
 export WANDB__SERVICE_WAIT=300
@@ -57,9 +57,8 @@ export MKL_NUM_THREADS=4
 
 echo "PPO Noise Ablation (OU) - Seed ${SEED}"
 
-
 # CAREFUL: 5 SEEDS WILL START AUTOMATICALLY DUE TO SLURM ARRAY
-singularity exec --nv --env-file .env \
+singularity exec --nv --env-file "$project_dir/.env" \
     -B "$project_dir":/workspace \
     --pwd /workspace \
     "$container_img" \

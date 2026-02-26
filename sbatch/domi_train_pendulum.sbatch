@@ -18,8 +18,8 @@
 #SBATCH --gres=gpu:1
 #SBATCH --time=0-03:00:00
 
-#SBATCH --error=tcml_runs/pendulum_sanity_pink_smooth.%J.err
-#SBATCH --output=tcml_runs/pendulum_sanity_pink_smooth.%J.out
+#SBATCH --error=/home/%u/RL/ReinforcementLearningProject/tcml_runs/pendulum_sanity_pink_smooth.%J.err
+#SBATCH --output=/home/%u/RL/ReinforcementLearningProject/tcml_runs/pendulum_sanity_pink_smooth.%J.out
 
 
 ####
@@ -28,23 +28,23 @@
 
 set -euo pipefail
 
-if [ ! -f .env ]; then
-    echo "Error: .env file not found" >&2
-    exit 1
-fi
-
-source .env
-
-if [ -z "${WANDB_API_KEY:-}" ]; then
-    echo "Error: WANDB_API_KEY is not set" >&2
-    exit 1
-fi
-
 project_dir="$HOME/RL/ReinforcementLearningProject"
 container_img="$project_dir/container/hockey.sif"
 
 cd "$project_dir"
 mkdir -p tcml_runs
+
+if [ ! -f "$project_dir/.env" ]; then
+    echo "Error: $project_dir/.env file not found" >&2
+    exit 1
+fi
+
+source "$project_dir/.env"
+
+if [ -z "${WANDB_API_KEY:-}" ]; then
+    echo "Error: WANDB_API_KEY is not set" >&2
+    exit 1
+fi
 
 export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK}"
 export MKL_NUM_THREADS="${SLURM_CPUS_PER_TASK}"
@@ -59,7 +59,7 @@ TIMESTEPS="${TIMESTEPS_OVERRIDE:-700000}"
 WANDB_GROUP="${WANDB_GROUP_OVERRIDE:-PPO_Pendulum_Sanity_Pink_Smooth}"
 WANDB_PREFIX="${WANDB_PREFIX_OVERRIDE:-PPO_Pendulum_Sanity_Pink_Smooth}"
 
-PINK_SCALE="${PINK_SCALE_OVERRIDE:-0.036}"  
+PINK_SCALE="${PINK_SCALE_OVERRIDE:-0.036}"
 
 echo "[INFO] JOB_ID      : ${SLURM_JOB_ID}"
 echo "[INFO] SEED        : 1"
@@ -70,7 +70,7 @@ echo "[INFO] MODE        : PINK (SMOOTH)"
 echo "[INFO] PINK_SCALE  : ${PINK_SCALE}"
 
 singularity exec --nv \
-    --env-file .env \
+    --env-file "$project_dir/.env" \
     -B "$project_dir":/workspace \
     --pwd /workspace \
     "$container_img" \
