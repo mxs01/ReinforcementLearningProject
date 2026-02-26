@@ -70,7 +70,7 @@ class Registry(Generic[T]):
         def decorator(cls: type[T]) -> type[T]:
             if name in self._registry:
                 existing = self._registry[name]
-                raise ValueError(f"Cannot register {cls.__name__} as '{name}' in {self._name}: " f"'{name}' is already registered to {existing.__name__}")
+                raise ValueError(f"Cannot register {cls.__name__} as '{name}' in {self._name}: '{name}' is already registered to {existing.__name__}")
             self._registry[name] = cls
             return cls
 
@@ -90,7 +90,7 @@ class Registry(Generic[T]):
         """
         if name not in self._registry:
             available = ", ".join(sorted(self._registry.keys())) or "(none)"
-            raise KeyError(f"'{name}' is not registered in {self._name}. " f"Available: {available}")
+            raise KeyError(f"'{name}' is not registered in {self._name}. Available: {available}")
         return self._registry[name]
 
     def __contains__(self, name: str) -> bool:

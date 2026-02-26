@@ -26,6 +26,7 @@ from configs import PPOAgentConfig
 from utils.ppo_noise import NoiseConfig, NoiseType, PPOExplorationNoise
 from agents.registry import register_rl_agent
 
+
 class ActorCriticNetwork(nn.Module):
     """Shared-backbone actor-critic network used by PPO.
 
@@ -80,9 +81,7 @@ def _tanh_log_det_jacobian(z: torch.Tensor) -> torch.Tensor:
     return (2.0 * (log2 - z - F.softplus(-2.0 * z))).sum(dim=-1)
 
 
-def _tanh_squash_action_and_logprob(
-    dist: torch.distributions.Normal, z: torch.Tensor
-) -> tuple[torch.Tensor, torch.Tensor]:
+def _tanh_squash_action_and_logprob(dist: torch.distributions.Normal, z: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     """Apply tanh squashing to latent action z and compute corrected log-prob."""
     action = torch.tanh(z)
     logp = dist.log_prob(z).sum(dim=-1) - _tanh_log_det_jacobian(z)
@@ -197,14 +196,9 @@ class PPOAgent(AbstractActorCriticAgent):
         self._bias = (self._act_high + self._act_low) / 2.0
 
         # only apply rescale if env range is not[-1, 1]
-        self._needs_rescale = bool(
-            torch.any(torch.abs(self._scale - 1.0) > 1e-6) or torch.any(torch.abs(self._bias) > 1e-6)
-        )
+        self._needs_rescale = bool(torch.any(torch.abs(self._scale - 1.0) > 1e-6) or torch.any(torch.abs(self._bias) > 1e-6))
 
-
-    def _dist_and_value(
-        self, states: torch.Tensor
-    ) -> tuple[torch.distributions.Normal, torch.Tensor, torch.Tensor, torch.Tensor]:
+    def _dist_and_value(self, states: torch.Tensor) -> tuple[torch.distributions.Normal, torch.Tensor, torch.Tensor, torch.Tensor]:
         """Build the action distribution and compute the value estimate.
 
         Args:
@@ -307,7 +301,7 @@ class PPOAgent(AbstractActorCriticAgent):
         dist, _value, mu, log_std = self._dist_and_value(state_t)
         std = log_std.exp()
 
-        # shift the mean by a noise process 
+        # shift the mean by a noise process
         eps_z_np: Optional[np.ndarray] = None
         if self._noise is not None:
             eps_z_np = self._noise.sample()
@@ -369,7 +363,7 @@ class PPOAgent(AbstractActorCriticAgent):
         self._sanity_check_networks()
         self._set_model_to_train()
 
-        # move batch to device 
+        # move batch to device
         states = batch["states"].to(self.device).float()
         actions = batch["actions"].to(self.device).float()
 
@@ -394,7 +388,7 @@ class PPOAgent(AbstractActorCriticAgent):
         if zs is not None:
             zs = zs.to(self.device).float()
 
-        # evaluate behavior log-probs under current policy 
+        # evaluate behavior log-probs under current policy
         logp, entropy, value, _ = self.evaluate_actions(states, actions, noises=noises, zs=zs)
 
         # PPO ratio
@@ -406,7 +400,7 @@ class PPOAgent(AbstractActorCriticAgent):
         clipped = torch.clamp(ratio, 1.0 - self.clip_eps, 1.0 + self.clip_eps) * adv
         loss_policy = -torch.min(unclipped, clipped).mean()
 
-        # value function loss 
+        # value function loss
         value_clip_active = False
         if self.clip_value_loss and "values_old" in batch:
             values_old = batch["values_old"].to(self.device).float().view(-1)
@@ -419,7 +413,7 @@ class PPOAgent(AbstractActorCriticAgent):
         else:
             loss_value = F.mse_loss(value, returns)
 
-        # entropy regularization 
+        # entropy regularization
         loss_entropy = -entropy.mean()
 
         # sum of losses
@@ -511,7 +505,6 @@ class PPOAgent(AbstractActorCriticAgent):
         )
         return step
 
-
     def save_checkpoint_local(
         self,
         artifact_name: str,
@@ -571,7 +564,6 @@ class PPOAgent(AbstractActorCriticAgent):
             "selection_score": float(selection_score),
         }
 
-
     def log_checkpoint_to_wandb(
         self,
         artifact_name: str,
@@ -597,16 +589,12 @@ class PPOAgent(AbstractActorCriticAgent):
         art.add_file(step_path, name=f"{artifact_name}.pth")
         wandb.log_artifact(art, aliases=aliases)
 
-    # Off-policy interface not used 
+    # Off-policy interface not used
     def _update_policy_network(self, states: torch.Tensor) -> torch.Tensor:
         raise NotImplementedError("PPO uses training_step_rollout(...)")
 
-    def _update_critic_networks(
-        self, states: torch.Tensor, actions: torch.Tensor, soft_bellmann_target: torch.Tensor
-    ) -> tuple[torch.Tensor, torch.Tensor]:
+    def _update_critic_networks(self, states: torch.Tensor, actions: torch.Tensor, soft_bellmann_target: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         raise NotImplementedError("PPO uses training_step_rollout(...)")
 
-    def _train(
-        self, states: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_states: torch.Tensor, dones: torch.Tensor
-    ) -> dict:
+    def _train(self, states: torch.Tensor, actions: torch.Tensor, rewards: torch.Tensor, next_states: torch.Tensor, dones: torch.Tensor) -> dict:
         raise NotImplementedError("PPO uses training_step_rollout(...)")

@@ -41,7 +41,7 @@ class TransitionState:
     truncated: Optional[bool] = None
     done_for_gae: Optional[bool] = None
     noise: np.ndarray | None = None
-    z: np.ndarray | None = None 
+    z: np.ndarray | None = None
 
 
 class LeagueWorker:
@@ -108,9 +108,7 @@ class LeagueWorker:
         # Sample opponent based on role or matchmaker
         main_agent_id = agent_id
         role_enum = self._role.role if self._role else None
-        opponent_agent_id = self.get_orchestrator().get_matchmaker().sample_opponent(
-            role_enum, agent_id=main_agent_id
-        )[1]
+        opponent_agent_id = self.get_orchestrator().get_matchmaker().sample_opponent(role_enum, agent_id=main_agent_id)[1]
         main_agent = self._orchestrator.get_opponent_pool().get_opponent(main_agent_id)
         opponent_agent = self._orchestrator.get_opponent_pool().get_opponent(opponent_agent_id)
 
@@ -164,9 +162,7 @@ class LeagueWorker:
                 if log_prob is not None:
                     lp_np = log_prob.numpy() if isinstance(log_prob, torch.Tensor) else np.asarray(log_prob)
                     if lp_np.ndim > 0 and lp_np.size > 1:
-                        logging.warning(
-                            f"[PPO] log_prob shape={lp_np.shape} (per-dim). Will SUM over dims for joint logp."
-                        )
+                        logging.warning(f"[PPO] log_prob shape={lp_np.shape} (per-dim). Will SUM over dims for joint logp.")
 
             # Extract action array (handle both tuple and array returns)
             action_main = action_main_result[0] if isinstance(action_main_result, tuple) else action_main_result

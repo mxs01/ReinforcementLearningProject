@@ -2,6 +2,7 @@
 @author: Dominique Mayer
 @fileoverview: PPO training sanity script on Pendulum-v1 (Checkpoint 1).
 """
+
 # ruff: noqa: ANN001
 from __future__ import annotations
 
@@ -33,8 +34,7 @@ def _buffer_add(
     noise: np.ndarray | None,
     z: np.ndarray | None,
 ) -> None:
-    """Add transition to buffer.
-    """
+    """Add transition to buffer."""
     try:
         rollout_buffer.add(
             state=state,
@@ -86,8 +86,7 @@ def eval_pendulum(agent, eval_env: gym.Env, n_episodes: int = 5) -> float:
 
 # PPO logprob consistency check
 def _logprob_consistency_check(agent, rollout_buffer, step: int, n: int = 256) -> None:
-    """Recompute logp under current policy for stored rollout items and compare to logp_old for sanity.
-    """
+    """Recompute logp under current policy for stored rollout items and compare to logp_old for sanity."""
     states = getattr(rollout_buffer, "states", None)
     actions = getattr(rollout_buffer, "actions", None)
     logp_old = getattr(rollout_buffer, "log_probs", None)
@@ -128,29 +127,17 @@ def _logprob_consistency_check(agent, rollout_buffer, step: int, n: int = 256) -
 
     wandb.log({"sanity/logp_absdiff_mean": mean_abs, "sanity/logp_absdiff_max": max_abs}, step=int(step))
 
+
 # Training loop
-def train_ppo(
-    train_env: gym.Env,
-    eval_env: gym.Env,
-    agent,
-    rollout_buffer,
-    config
-) -> None:
-    """PPO sanity training loop for Pendulum-v1.
-    """
+def train_ppo(train_env: gym.Env, eval_env: gym.Env, agent, rollout_buffer, config) -> None:
+    """PPO sanity training loop for Pendulum-v1."""
     logging.info("Starting Pendulum training loop.")
-    
+
     opt_lr = agent.optimizers["policy"].param_groups[0]["lr"]
     # sanity logs because of problems with wrong learning rates in some runs
     logging.info(f"[CFG] effective optimizer lr: {opt_lr}")
-    logging.info(
-        f"[CFG] clip_eps={agent.clip_eps} ppo_epochs={agent.ppo_epochs} "
-        f"minibatch_size={agent.minibatch_size} target_kl={agent.target_kl}"
-    )
-    logging.info(
-        f"[CFG] buffer rollout_len={rollout_buffer.rollout_len} gamma={rollout_buffer.gamma} "
-        f"gae_lambda={rollout_buffer.gae_lambda}"
-    )
+    logging.info(f"[CFG] clip_eps={agent.clip_eps} ppo_epochs={agent.ppo_epochs} minibatch_size={agent.minibatch_size} target_kl={agent.target_kl}")
+    logging.info(f"[CFG] buffer rollout_len={rollout_buffer.rollout_len} gamma={rollout_buffer.gamma} gae_lambda={rollout_buffer.gae_lambda}")
 
     reward_scale = float(getattr(config, "reward_scale", 0.1))
     logging.info(f"[CFG] Pendulum sanity reward_scale={reward_scale}")
@@ -266,7 +253,7 @@ def train_ppo(
                         {"sanity/noise_autocorr_lag1": ac1, "sanity/noise_absdiff_mean": dx},
                         step=int(step),
                     )
-                    # sanity log 
+                    # sanity log
                     logging.info(f"[SANITY] noise lag1_autocorr={ac1:.4f} | absdiff_mean={dx:.6f}")
 
             if hasattr(rollout_buffer, "debug_summary"):
@@ -303,10 +290,7 @@ def train_ppo(
 
                     # check for early stopping based on KL divergence
                     if agent.target_kl is not None and last_metrics.get("approx_kl", 0.0) > 2.0 * float(agent.target_kl):
-                        logging.info(
-                            f"Early stop PPO update at epoch {epoch} due to KL: "
-                            f"{last_metrics['approx_kl']:.6f} > {2.0 * float(agent.target_kl):.6f}"
-                        )
+                        logging.info(f"Early stop PPO update at epoch {epoch} due to KL: {last_metrics['approx_kl']:.6f} > {2.0 * float(agent.target_kl):.6f}")
                         stop_early = True
                         break
                 if stop_early:

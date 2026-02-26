@@ -385,6 +385,7 @@ class PPOAgentConfig(AgentConfig):
         metadata={"help": "Reset noise state when episode terminates"},
     )
 
+
 @dataclass
 class Checkpoint:
     """Data modell for a checkpoint stored on W&B."""

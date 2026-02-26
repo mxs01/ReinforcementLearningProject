@@ -6,6 +6,7 @@ Multiple options:
 - Self-play pool: provide directory with .pth checkpoints.
 - Only weak/strong Basic Opponent
 """
+
 # ruff: noqa: ANN001, ANN202
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ import numpy as np
 import torch
 import wandb
 
-import src.opponents.base  # noqa: F401 
+import src.opponents.base  # noqa: F401
 
 from hockey.hockey_env import BasicOpponent, gym
 
@@ -79,8 +80,7 @@ def _online_logprob_check(
     step: int,
     tol: float = 1e-3,
 ) -> None:
-    """Recompute log-prob on the same step (state, action, noise, z) and log mismatch.
-    """
+    """Recompute log-prob on the same step (state, action, noise, z) and log mismatch."""
     if z_np is None:
         wandb.log({"sanity/online_logp_check_skipped_z_none": 1.0}, step=step)
         return
@@ -118,10 +118,7 @@ def _online_logprob_check(
     )
 
     if diff > tol:
-        logging.warning(
-            f"[ONLINE LOGP MISMATCH] step={step} diff={diff:.4e} "
-            f"lp_old={float(logp_old):.6f} lp_new={lp_new_f:.6f}"
-        )
+        logging.warning(f"[ONLINE LOGP MISMATCH] step={step} diff={diff:.4e} lp_old={float(logp_old):.6f} lp_new={lp_new_f:.6f}")
 
 
 # Reproducibility
@@ -181,9 +178,7 @@ def eval_vs_basic_opponent(
 
                 if log_every and ((ep + 1) % int(log_every) == 0):
                     logging.info(
-                        f"[{prefix}] ep {ep+1}/{n_episodes} wins={episode_wins.count(1)} "
-                        f"draws={episode_wins.count(0)} losses={episode_wins.count(-1)} "
-                        f"reward={total_r:.2f}"
+                        f"[{prefix}] ep {ep + 1}/{n_episodes} wins={episode_wins.count(1)} draws={episode_wins.count(0)} losses={episode_wins.count(-1)} reward={total_r:.2f}"
                     )
 
         rewards_np = np.array(episode_rewards, np.float32)
@@ -422,15 +417,14 @@ def train_ppo_hockey(
     eval_env_strong,
 ) -> None:
     """Main PPO training loop with curriculum opponent sampling.
-        - rollout collection
-        - PPO updates
-        - curriculum opponent switching
-        - sanity diagnostics
-        - evaluation + checkpointing
+    - rollout collection
+    - PPO updates
+    - curriculum opponent switching
+    - sanity diagnostics
+    - evaluation + checkpointing
     """
     logging.info("Starting PPO Hockey training.")
     agent._set_model_to_train()
-
 
     # Config logging (sanity, because of mismatches)
     try:
@@ -450,7 +444,6 @@ def train_ppo_hockey(
         f"gamma={getattr(rollout_buffer, 'gamma', None)} "
         f"gae_lambda={getattr(rollout_buffer, 'gae_lambda', None)}"
     )
-
 
     # Initial setup
     active_env, opponent_type = opponent_manager.get_env_for_episode(step=int(start_step))
@@ -479,7 +472,7 @@ def train_ppo_hockey(
     for step in range(int(start_step), int(config.timesteps)):
         agent._set_model_to_train()
 
-        # action selection 
+        # action selection
         action_policy_np, logp_np = agent.select_action(state=state)
         value_np = agent.get_value(state)
 
@@ -487,7 +480,7 @@ def train_ppo_hockey(
         logp = float(np.asarray(logp_np).reshape(-1)[0])
         value = float(np.asarray(value_np).reshape(-1)[0])
 
-        # env step with action repeat 
+        # env step with action repeat
         total_reward_for_action = 0.0
         terminated = False
         truncated = False
@@ -504,7 +497,7 @@ def train_ppo_hockey(
         done_for_gae = bool(terminated)
         last_obs_for_bootstrap = next_state
 
-        # rollout buffer 
+        # rollout buffer
         noise = getattr(agent, "last_noise", None)
         z = getattr(agent, "last_z", None)
 
@@ -604,10 +597,7 @@ def train_ppo_hockey(
                     metrics = agent.training_step_rollout(mb, step=step)
 
                     if agent.target_kl is not None and metrics.get("approx_kl", 0.0) > 2.0 * float(agent.target_kl):
-                        logging.info(
-                            f"Early stop PPO update at epoch {epoch} due to KL: "
-                            f"{metrics['approx_kl']:.6f} > {2.0 * float(agent.target_kl):.6f}"
-                        )
+                        logging.info(f"Early stop PPO update at epoch {epoch} due to KL: {metrics['approx_kl']:.6f} > {2.0 * float(agent.target_kl):.6f}")
                         stop_early = True
                         break
                 if stop_early:

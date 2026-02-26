@@ -23,6 +23,7 @@ from replay_buffer.registry import ROLLOUT_BUFFERS
 @dataclass
 class PPORollout:
     """Torch rollout batch for PPO updates."""
+
     states: torch.Tensor
     actions: torch.Tensor
     log_probs_old: torch.Tensor
@@ -109,7 +110,7 @@ class RolloutBuffer(AbstractRolloutBuffer):
             noise: exploration noise eps_t (optional, used for colored-noise PPO)
             z: pre-squash latent action z_t (optional, for tanh-squashed likelihood)
         """
-        # shape safety and dtype normalization 
+        # shape safety and dtype normalization
         state_np = np.asarray(state, dtype=np.float32)
         action_np = np.asarray(action, dtype=np.float32).reshape(self.act_dim)
 
@@ -173,7 +174,7 @@ class RolloutBuffer(AbstractRolloutBuffer):
 
         self.returns[:T, 0] = self.advantages[:T, 0] + self.values[:T, 0]
 
-        # debug safety: finite checks 
+        # debug safety: finite checks
         if not np.isfinite(self.advantages[:T]).all():
             raise ValueError("Non-finite advantages in RolloutBuffer.")
         if not np.isfinite(self.returns[:T]).all():

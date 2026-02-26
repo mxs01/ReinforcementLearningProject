@@ -15,6 +15,7 @@ Supports:
 - proper PPO logging (loss, KL, clip_frac, ...)
 - log-prob consistency for PPO correctness & Noise
 """
+
 # ruff: noqa: ANN001
 from __future__ import annotations
 
@@ -115,8 +116,7 @@ def train_league_ppo(
     exploiter_id: Optional[int] = None,
     exploiter_rollout_buffer=None,
 ) -> None:
-    """Run league training for MAIN (and optional exploiter).
-    """
+    """Run league training for MAIN (and optional exploiter)."""
     total_steps = 0
     main_steps = 0
     total_episodes = 0
@@ -234,21 +234,14 @@ def train_league_ppo(
                 worker.reset_exploiter_stats()
 
         # Evaluation
-        if (
-            evaluator is not None
-            and global_step - last_eval_step >= config.eval_frequency
-            and global_step > config.warmup_steps
-        ):
+        if evaluator is not None and global_step - last_eval_step >= config.eval_frequency and global_step > config.warmup_steps:
             last_eval_step = global_step
             main_agent = orchestrator.get_opponent_pool().get_opponent(main_agent_id)
             eval_metrics = evaluator.evaluate_all(main_agent, step=global_step)
             _wandb_log(eval_metrics, step=global_step)
 
         # Checkpoint
-        if (
-            global_step - last_checkpoint_step >= config.checkpoint_frequency
-            and global_step > config.warmup_steps
-        ):
+        if global_step - last_checkpoint_step >= config.checkpoint_frequency and global_step > config.warmup_steps:
             last_checkpoint_step = global_step
             main_agent = orchestrator.get_opponent_pool().get_opponent(main_agent_id)
             main_agent.save_checkpoint_without_eval(
