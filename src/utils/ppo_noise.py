@@ -141,7 +141,7 @@ class PinkNoiseProcess(BaseNoiseProcess):
 
 
 class OUNoiseProcess(BaseNoiseProcess):
-    """Ornstein–Uhlenbeck exploration noise (temporally correlated)."""
+    """Ornstein-Uhlenbeck exploration noise (temporally correlated)."""
 
     def __init__(self, config: NoiseConfig) -> None:
         self._cfg = config

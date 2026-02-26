@@ -44,9 +44,9 @@ from risk_models.registry import (
 from risk_models import neutral, power, cvar, wang
 
 __all__ = [
-    "BaseRiskDistortion",
     "RISK_DISTORTION_REGISTRY",
-    "register_risk_distortion",
-    "get_risk_distortion",
+    "BaseRiskDistortion",
     "available_distortions",
+    "get_risk_distortion",
+    "register_risk_distortion",
 ]

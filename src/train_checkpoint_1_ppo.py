@@ -2,12 +2,11 @@
 @author: Dominique Mayer
 @fileoverview: PPO training sanity script on Pendulum-v1 (Checkpoint 1).
 """
-
+# ruff: noqa: ANN001
 from __future__ import annotations
 
 import logging
 import os
-from typing import Any
 
 import gymnasium as gym
 import numpy as np
@@ -135,7 +134,7 @@ def train_ppo(
     eval_env: gym.Env,
     agent,
     rollout_buffer,
-    config: Any,
+    config
 ) -> None:
     """PPO sanity training loop for Pendulum-v1.
     """

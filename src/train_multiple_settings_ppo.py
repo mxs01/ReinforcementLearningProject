@@ -6,7 +6,7 @@ Multiple options:
 - Self-play pool: provide directory with .pth checkpoints.
 - Only weak/strong Basic Opponent
 """
-
+# ruff: noqa: ANN001, ANN202
 from __future__ import annotations
 
 import logging
@@ -20,7 +20,7 @@ import numpy as np
 import torch
 import wandb
 
-import src.opponents.base  # noqa: F401
+import src.opponents.base  # noqa: F401 
 
 from hockey.hockey_env import BasicOpponent, gym
 
@@ -31,9 +31,7 @@ from utils.custom_parser import TrainingCLIParser, TrainingConfig
 from utils.logger import setup_logger
 
 
-# =========================
 # Sanity helpers
-# =========================
 def _logprob_consistency_check(agent, rollout_buffer, step: int, n: int = 256) -> None:
     """Recomputes log-probs from buffer samples and logs absolute diffs to W&B.
 

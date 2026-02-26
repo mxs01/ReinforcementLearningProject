@@ -15,7 +15,7 @@ Supports:
 - proper PPO logging (loss, KL, clip_frac, ...)
 - log-prob consistency for PPO correctness & Noise
 """
-
+# ruff: noqa: ANN001
 from __future__ import annotations
 
 import logging

@@ -17,8 +17,7 @@ from typing import List, Dict, Any
 import numpy as np
 import torch
 
-import src.opponents.base  # register envs
-from hockey.hockey_env import gym, BasicOpponent
+from hockey.hockey_env import gym
 from agents import init_agent
 
 

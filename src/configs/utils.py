@@ -142,7 +142,7 @@ def add_dataclass_arguments(
         base_type = _get_base_type(f.type)
 
         # Handle boolean fields specially
-        if base_type == bool:
+        if base_type is bool:
             # Only add if not already present (avoid duplicates from inheritance)
             if arg_name not in [a.option_strings[0] for a in parser._actions if a.option_strings]:
                 parser.add_argument(
