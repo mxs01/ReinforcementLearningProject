@@ -16,7 +16,7 @@ fi
 
 echo "Distributional SAC with risk-neutral distortion"
 
-python3 src/train_checkpoint_1.py --no_display \
+python src/train_checkpoint_1.py SAC --no_display \
     --timesteps 500000 \
     --batch_size 256 \
     --policy_lr 0.0003 \
@@ -29,9 +29,7 @@ python3 src/train_checkpoint_1.py --no_display \
     --lr_warmup_steps 1000 \
     --warmup_steps 10000 \
     --train_frequency 1 \
-    --eval_frequency 5000 \
     --action_repeats 1 \
-    --checkpoint_frequency 5000 \
-    --agent_mode SAC \
-    --risk_distortion neutral
+    --checkpoint_frequency 5000 
+
 echo "DONE!"
